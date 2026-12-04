@@ -1,0 +1,12 @@
+.env
+.DS_Store
+node_modules/
+__pycache__/
+reference/
+results/
+drafts/
+
+# local agent tooling
+.agents/
+.claude/
+skills-lock.json

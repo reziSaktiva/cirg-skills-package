@@ -1,0 +1,33 @@
+# Cook It Real Good – admin skills (`cirg`)
+
+One npm package with the skills and the CLI for the CIRG editorial team. Decisions: `docs/adr/`. Vocabulary: `CONTEXT.md`.
+
+## For admins
+
+```bash
+mkdir cirg-work && cd cirg-work
+npx cirg init          # installs the skills into .claude/skills/
+```
+
+Open the folder in Claude Code and ask for "keyword research" or "draft a post for this recipe". If a credential is missing the skill tells you to run `npx cirg auth <notion|dataforseo|wp>`: a form opens in your browser, you type the secret there, and it goes to `.env`. Secrets never go through the chat. Manual alternative: copy `.env.example` to `.env`.
+
+## Commands
+
+| Command | Status |
+| --- | --- |
+| `cirg init [--agent claude\|agents\|all]` | done |
+| `cirg auth <notion\|dataforseo\|wp> [--terminal] [--no-verify]` | done |
+| `cirg check <skill> [--offline]` | done |
+| `cirg references fetch` | done |
+| `cirg keywords plan` / `apply <file>` | done, not tried live (ADR 0009) |
+| `cirg wp validate` / `create-draft <file>` | todo (ADR 0010, 0004) |
+
+## Develop
+
+```bash
+npm test
+node bin/cirg.mjs --help
+```
+
+Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Zero runtime dependencies (Node 20+).
+`cirg-recipe-draft` rules are ported (template, block markup, output format); not yet tried end to end with a real recipe.
