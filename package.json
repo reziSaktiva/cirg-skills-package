@@ -10,7 +10,8 @@
     "bin",
     "src",
     "skills",
-    ".env.example"
+    ".env.example",
+    "guides"
   ],
   "engines": {
     "node": ">=20"

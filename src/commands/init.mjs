@@ -88,6 +88,14 @@ export function copyEnvExample(cwd) {
   return true;
 }
 
+// Guides for editors: ours, so they are refreshed on every run (unlike .env.example).
+export function copyGuides(cwd) {
+  const src = path.join(PKG_DIR, 'guides');
+  if (path.resolve(cwd) === path.resolve(PKG_DIR) || !fs.existsSync(src)) return false;
+  fs.cpSync(src, path.join(cwd, 'guides'), { recursive: true });
+  return true;
+}
+
 export default async function init({ flags, cwd }) {
   let names, targets;
   if (!flags.agent && process.stdin.isTTY && process.stdout.isTTY) {
@@ -105,6 +113,7 @@ export default async function init({ flags, cwd }) {
     ({ names, targets } = installSkills(cwd, flags.agent || 'auto'));
   }
   const envCopied = copyEnvExample(cwd);
+  const guidesCopied = copyGuides(cwd);
   const added = ensureGitignore(cwd, IGNORED);
   if (!flags['no-install']) {
     console.log('\nInstalling the cirg tool into this folder (one time, can take a minute)...');
@@ -116,6 +125,7 @@ export default async function init({ flags, cwd }) {
   }
   console.log(`Installed ${names.length} skills into ${targets.join(' and ')}:`);
   for (const n of names) console.log(`  - ${n}`);
+  if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');
   if (envCopied) console.log('Added .env.example (the credentials template; `cirg auth` fills .env for you).');
   if (added.length) console.log(`Added to .gitignore: ${added.join(', ')}`);
   console.log('\nNext: open this folder in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode) and ask for a keyword research run or a recipe draft.');
