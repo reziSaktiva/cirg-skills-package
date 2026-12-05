@@ -39,8 +39,7 @@ const REPO = 'git+https://github.com/reziSaktiva/cook-it-real-good-skill.git';
 // without npx re-resolving the git tag on every call.
 export function installCli(cwd, { spec = process.env.CIRG_SPEC, spawn = spawnSync } = {}) {
   if (path.resolve(cwd) === path.resolve(PKG_DIR)) return { skipped: true };
-  const version = JSON.parse(fs.readFileSync(path.join(PKG_DIR, 'package.json'), 'utf8')).version;
-  const target = spec || `${REPO}#v${version}`;
+  const target = spec || REPO; // default branch = latest release, same as the install command
   const pkgFile = path.join(cwd, 'package.json');
   if (!fs.existsSync(pkgFile)) fs.writeFileSync(pkgFile, JSON.stringify({ name: 'cirg-work', private: true }, null, 2) + '\n');
   const r = spawn('npm', ['install', '--save-dev', '--no-audit', '--no-fund', target], { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
