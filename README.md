@@ -2,18 +2,77 @@
 
 One npm package with the skills and the CLI for the CIRG editorial team. Decisions: `docs/adr/`. Vocabulary: `CONTEXT.md`.
 
-## For admins
+## Install and start using the skills
 
-One-time: accept the GitHub invite to this private repo, then run `gh auth login` (or any way of giving git HTTPS access). Node 20+ is required.
+For editors. About 15 minutes the first time. You need a Mac or Windows computer and Claude Code (desktop app or terminal). Four skills are installed: keyword research, recipe draft, image edit and setup.
+
+### 1. Get access (once)
+
+1. Send your GitHub username to the team lead. No account? Make a free one at github.com.
+2. Open the invite email from GitHub (repository **cook-it-real-good-skill**) and click **Accept invitation**.
+
+### 2. Install the tools (once)
+
+Open **Terminal** (Mac) or **PowerShell** (Windows).
+
+| Tool | Mac | Windows |
+| --- | --- | --- |
+| Node 20 or newer | download from nodejs.org | download from nodejs.org |
+| Git | `brew install git` | `winget install Git.Git` |
+| GitHub CLI | `brew install gh` | `winget install GitHub.cli` |
+
+Close and reopen the terminal. Check: `node --version` shows v20 or higher.
+
+### 3. Sign in to GitHub (once)
 
 ```bash
-mkdir cirg-work && cd cirg-work
-npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git init     # installs the skills into .claude/skills/
+gh auth login
+gh auth setup-git
 ```
 
-To update, run the same `init` again in the folder (it overwrites the skills).
+Choose **GitHub.com**, **HTTPS**, **Login with a web browser**, and follow the steps. Check: `gh auth status` says "Logged in".
 
-Open the folder in Claude Code and ask for "keyword research" or "draft a post for this recipe". If a credential is missing the skill tells you to run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git auth <notion|dataforseo|wp>`: a form opens in your browser, you type the secret there, and it goes to `.env`. Secrets never go through the chat. Manual alternative: copy `.env.example` to `.env`.
+### 4. Install the skills
+
+```bash
+mkdir cirg-work
+cd cirg-work
+npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 init
+```
+
+It lists the four skills and installs the tool into the folder (the first time takes about a minute).
+
+### 5. Let Claude finish the setup
+
+Open the **cirg-work** folder in Claude Code and type **set me up**. Claude checks each skill and walks you through what is missing. A browser form opens for each password: type secrets there, never in the chat. You need:
+
+- Your own WordPress username and an application password (Claude explains where to make it).
+- The Notion and DataForSEO details from the team lead, through the password manager.
+
+Manual alternative: copy `.env.example` to `.env` and fill it in.
+
+### 6. Use them
+
+Ask Claude in the **cirg-work** folder:
+
+- "do keyword research" (checks the keywords you marked AI Processing in Notion)
+- "draft a post for this recipe" (then send the recipe document)
+- "make the images for this folder of photos"
+
+### Updating
+
+When the team lead announces a new version, run the command from step 4 again in the same folder. Your passwords stay.
+
+### If something goes wrong
+
+| You see | Do this |
+| --- | --- |
+| `repository not found` or `authentication failed` | Accept the GitHub invite (step 1), then repeat step 3 |
+| `command not found: npx` or `node` | Install Node (step 2), reopen the terminal |
+| `command not found: git` | Install Git (step 2), reopen the terminal |
+| `npx canceled` when a skill runs | Run the step 4 command again in this folder |
+| A skill says Notion can't see the table | Ask the team lead to share the table with the integration |
+| Anything else | Tell Claude "set me up" and paste nothing secret |
 
 ## Commands
 
@@ -35,13 +94,14 @@ node bin/cirg.mjs --help
 ```
 
 Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Two runtime dependencies, `sharp` and `opentype.js` (ADR 0011); Node 20+. The package is private and bundles the brand fonts (ADR 0013).
+Skills: cirg-keyword-research, cirg-recipe-draft, cirg-image-edit, cirg-setup (onboarding).
 `cirg-recipe-draft` rules are ported (template, block markup, output format); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.
 
 ## Release
 
 ```bash
 npm test
-# bump "version" in package.json AND the #v<version> pin in every skills/**/*.md (ADR 0006)
+# bump "version" in package.json AND the #v<version> tag in the README install command (step 4)
 git commit -am "Release v<version>" && git tag v<version> && git push && git push --tags
 ```
 

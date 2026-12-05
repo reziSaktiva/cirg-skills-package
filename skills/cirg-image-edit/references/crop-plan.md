@@ -1,6 +1,6 @@
 # crop-plan.json
 
-`npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 images plan <folder>` writes one per recipe to `results/images/<recipe>/crop-plan.json`. You fill the gaps; `apply` reads it.
+`npx --no-install cirg images plan <folder>` writes one per recipe to `results/images/<recipe>/crop-plan.json`. You fill the gaps; `apply` reads it.
 
 ```json
 {

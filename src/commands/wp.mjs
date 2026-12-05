@@ -39,7 +39,7 @@ export default async function wp({ args, cwd }) {
 
   const env = loadEnv(cwd);
   const missing = ['WP_URL', 'WP_USER', 'WP_APP_PASSWORD'].filter((k) => !env[k]);
-  if (missing.length) throw new Error(`Missing in .env: ${missing.join(', ')}. Run: npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git auth wp`);
+  if (missing.length) throw new Error(`Missing in .env: ${missing.join(', ')}. Run: npx --no-install cirg auth wp`);
   const result = await createDraft({ wp: createWp({ url: env.WP_URL, user: env.WP_USER, password: env.WP_APP_PASSWORD }), draft });
   result.warnings = [...warnings, ...result.warnings];
   console.log(JSON.stringify(result, null, 2));
