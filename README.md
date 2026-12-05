@@ -101,7 +101,7 @@ Skills: cirg-keyword-research, cirg-recipe-draft, cirg-image-edit, cirg-setup (o
 
 ```bash
 npm test
-# bump "version" in package.json AND the #v<version> pin in every skills/**/*.md (ADR 0006)
+# bump "version" in package.json AND the #v<version> tag in the README install command (step 4)
 git commit -am "Release v<version>" && git tag v<version> && git push && git push --tags
 ```
 

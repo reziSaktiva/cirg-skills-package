@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Step 1 of every skill is `npx -y cirg@<pinned> check <skill>`, returning JSON of missing/invalid variables (with a cheap live test call). If any are missing the skill stops, tells the admin which `cirg auth <service>` to run, and re-checks. Every `cirg` command also fails with the same machine-readable "missing credential" error as a backstop.
+Step 1 of every skill is `npx --no-install cirg check <skill>` (the CLI is installed in the working folder by `init`), returning JSON of missing/invalid variables (with a cheap live test call). If any are missing the skill stops, tells the admin which `cirg auth <service>` to run, and re-checks. Every `cirg` command also fails with the same machine-readable "missing credential" error as a backstop.
 
 `cirg auth <service> --form` starts a one-shot server on 127.0.0.1, opens a browser form with password fields and "where to find this" links, writes `.env`, verifies, closes, and prints only "saved and verified". A hidden terminal prompt is the fallback when no browser is available. Chat input is never used for secrets: anything typed in chat reaches the transcript and the model provider.
 
