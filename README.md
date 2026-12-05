@@ -4,7 +4,7 @@ One npm package with the skills and the CLI for the CIRG editorial team. Decisio
 
 ## Install and start using the skills
 
-For editors. About 15 minutes the first time. You need a Mac or Windows computer and Claude Code (desktop app or terminal). Four skills are installed: keyword research, recipe draft, image edit and setup.
+For editors. About 15 minutes the first time. You need a Mac or Windows computer and an AI agent: Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf or OpenCode. Four skills are installed: keyword research, recipe draft, image edit and setup.
 
 ### 1. Get access (once)
 
@@ -37,14 +37,16 @@ Choose **GitHub.com**, **HTTPS**, **Login with a web browser**, and follow the s
 ```bash
 mkdir cirg-work
 cd cirg-work
-npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 init
+npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.3.0 init
 ```
 
 It lists the four skills and installs the tool into the folder (the first time takes about a minute).
 
-### 5. Let Claude finish the setup
+A menu asks which AI agents you use (arrow keys and space to select, Enter to confirm). The skills go into the folder each agent reads: `.claude/skills`, `.cursor/skills`, `.gemini/skills`, `.github/skills` (Copilot), `.windsurf/skills`, `.opencode/skills` or the shared `.agents/skills` (Codex and others). Without a terminal menu (scripts), `init` uses the agent folders already in the folder, or `.claude` and `.agents` if there are none. To skip the menu, add `--agent`, for example `init --agent cursor` or `init --agent claude,cursor` (or `--agent all`).
 
-Open the **cirg-work** folder in Claude Code and type **set me up**. Claude checks each skill and walks you through what is missing. A browser form opens for each password: type secrets there, never in the chat. You need:
+### 5. Let your agent finish the setup
+
+Open the **cirg-work** folder in your agent and type **set me up**. Claude checks each skill and walks you through what is missing. A browser form opens for each password: type secrets there, never in the chat. You need:
 
 - Your own WordPress username and an application password (Claude explains where to make it).
 - The Notion and DataForSEO details from the team lead, through the password manager.
@@ -101,8 +103,9 @@ Skills: cirg-keyword-research, cirg-recipe-draft, cirg-image-edit, cirg-setup (o
 
 ```bash
 npm test
-# bump "version" in package.json AND the #v<version> tag in the README install command (step 4)
-git commit -am "Release v<version>" && git tag v<version> && git push && git push --tags
+# bump "version" in package.json (and package-lock.json) AND the #v<version> tag in the README install command (step 4)
 ```
+
+Open a PR into `staging` and test. Merge `staging` into `main`: the "Tag release" GitHub Action creates and pushes tag `v<version>` automatically (skipped if the tag exists).
 
 Admins get it through the private GitHub repo (no npm publish): add them under Settings → Collaborators.

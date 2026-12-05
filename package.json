@@ -1,6 +1,6 @@
 {
   "name": "cirg",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Cook It Real Good admin skills and CLI for Claude Code and similar agents",
   "type": "module",
   "bin": {
