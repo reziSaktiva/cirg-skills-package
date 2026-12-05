@@ -4,12 +4,16 @@ One npm package with the skills and the CLI for the CIRG editorial team. Decisio
 
 ## For admins
 
+One-time: accept the GitHub invite to this private repo, then run `gh auth login` (or any way of giving git HTTPS access). Node 20+ is required.
+
 ```bash
 mkdir cirg-work && cd cirg-work
-npx cirg init          # installs the skills into .claude/skills/
+npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git init     # installs the skills into .claude/skills/
 ```
 
-Open the folder in Claude Code and ask for "keyword research" or "draft a post for this recipe". If a credential is missing the skill tells you to run `npx cirg auth <notion|dataforseo|wp>`: a form opens in your browser, you type the secret there, and it goes to `.env`. Secrets never go through the chat. Manual alternative: copy `.env.example` to `.env`.
+To update, run the same `init` again in the folder (it overwrites the skills).
+
+Open the folder in Claude Code and ask for "keyword research" or "draft a post for this recipe". If a credential is missing the skill tells you to run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git auth <notion|dataforseo|wp>`: a form opens in your browser, you type the secret there, and it goes to `.env`. Secrets never go through the chat. Manual alternative: copy `.env.example` to `.env`.
 
 ## Commands
 
@@ -32,3 +36,13 @@ node bin/cirg.mjs --help
 
 Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Two runtime dependencies, `sharp` and `opentype.js` (ADR 0011); Node 20+. The package is private and bundles the brand fonts (ADR 0013).
 `cirg-recipe-draft` rules are ported (template, block markup, output format); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.
+
+## Release
+
+```bash
+npm test
+# bump "version" in package.json AND the #v<version> pin in every skills/**/*.md (ADR 0006)
+git commit -am "Release v<version>" && git tag v<version> && git push && git push --tags
+```
+
+Admins get it through the private GitHub repo (no npm publish): add them under Settings → Collaborators.
