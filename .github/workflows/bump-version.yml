@@ -1,0 +1,44 @@
+name: Bump version
+
+# When a PR from staging into main is opened or updated, bump the version in
+# package.json so the merge releases a new version (the Tag release workflow tags it).
+# Default is patch; add the label "minor" or "major" to the PR for a bigger bump.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  bump:
+    if: github.head_ref == 'staging' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: staging
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Bump version if needed
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          LEVEL=patch
+          case ",$LABELS," in *,major,*) LEVEL=major;; *,minor,*) LEVEL=minor;; esac
+          MAIN=$(git show origin/main:package.json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version")
+          CURRENT=$(node -p "require('./package.json').version")
+          NEXT=$(node scripts/next-version.mjs "$MAIN" "$CURRENT" "$LEVEL")
+          if [ -z "$NEXT" ]; then echo "Version $CURRENT needs no change (main is $MAIN)"; exit 0; fi
+          npm version "$NEXT" --no-git-tag-version --allow-same-version
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Bump version to $NEXT"
+          git push origin staging
+          # Pushes by GITHUB_TOKEN don't start other workflows, so run the tests on the new commit.
+          gh workflow run test.yml --ref staging
