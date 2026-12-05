@@ -18,7 +18,15 @@ export function fitCrop(crop, aspect, imgW, imgH) {
   height *= k;
   left = Math.min(Math.max(0, cx - width / 2), imgW - width);
   top = Math.min(Math.max(0, cy - height / 2), imgH - height);
-  return { left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height) };
+  left = Math.round(left);
+  top = Math.round(top);
+  // Rounding left and width separately can push the sum one pixel past the edge.
+  return { left, top, width: Math.min(Math.round(width), imgW - left), height: Math.min(Math.round(height), imgH - top) };
+}
+
+// Pixel size as the photo looks upright: EXIF orientation 5-8 swaps width and height.
+export function uprightSize(meta) {
+  return meta.orientation >= 5 ? { width: meta.height, height: meta.width } : { width: meta.width, height: meta.height };
 }
 
 export function resolveCrop(spec, imgW, imgH, aspect) {
@@ -46,14 +54,16 @@ async function labelBuffer(text) {
 /** Renders one role to a JPEG buffer. Returns { buffer, crop, fitted }. */
 export async function renderRole(roleName, spec, recipe, sourceFile) {
   const role = ROLES[roleName];
-  const meta = await sharp(sourceFile).metadata();
-  const crop = resolveCrop(spec, meta.width, meta.height, role.width / role.height);
-  let img = sharp(sourceFile).extract(crop).resize(role.width, role.height, { fit: 'cover' });
+  const size = uprightSize(await sharp(sourceFile).metadata());
+  const crop = resolveCrop(spec, size.width, size.height, role.width / role.height);
+  let img = sharp(sourceFile).rotate().extract(crop).resize(role.width, role.height, { fit: 'cover' });
   const layers = [];
   let fitted = {};
+  let missing = [];
   if (role.pattern) {
-    const { svg, fitted: f } = fillPattern(readPattern(role.pattern), role.text(recipe));
+    const { svg, fitted: f, missing: m } = fillPattern(readPattern(role.pattern), role.text(recipe));
     fitted = f;
+    missing = m;
     const box = role.box;
     layers.push({
       input: await svgPng(svg),
@@ -73,7 +83,7 @@ export async function renderRole(roleName, spec, recipe, sourceFile) {
     }
   }
   if (layers.length) img = sharp(await img.png().toBuffer()).composite(layers);
-  return { buffer: await img.jpeg({ quality: QUALITY, mozjpeg: true }).toBuffer(), crop, fitted };
+  return { buffer: await img.jpeg({ quality: QUALITY, mozjpeg: true }).toBuffer(), crop, fitted, missing };
 }
 
 /** Grid of every output with its role name, so the whole set can be checked at once. */

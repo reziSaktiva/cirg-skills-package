@@ -1,21 +1,28 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildPlan, findRecipeFolders, validatePlan } from '../images/plan.mjs';
+import { buildPlan, findRecipeFolders, slugify, validatePlan } from '../images/plan.mjs';
 import { ROLE_NAMES } from '../images/roles.mjs';
 import { contactSheet, renderRole } from '../images/render.mjs';
 
 const OUT_ROOT = path.join('results', 'images');
 const PLAN_FILE = 'crop-plan.json';
 
-async function plan({ args, cwd }) {
+async function plan({ args, flags, cwd }) {
   if (!args[0]) throw new Error('Usage: cirg images plan <photo-folder>   (one recipe, or a folder of recipe folders)');
   const dir = path.resolve(cwd, args[0]);
   if (!fs.existsSync(dir)) throw new Error(`Folder not found: ${args[0]}`);
   const folders = findRecipeFolders(dir);
   if (!folders.length) throw new Error(`No photos (jpg, png, webp) found in ${args[0]} or its subfolders.`);
+  const slugs = folders.map((f, i) => slugify(path.basename(f)) || `recipe-${i + 1}`);
+  const dupes = slugs.filter((s, i) => slugs.indexOf(s) !== i);
+  if (dupes.length) throw new Error(`Two folders make the same recipe name (${[...new Set(dupes)].join(', ')}). Rename one.`);
+  if (!flags.force) {
+    const existing = slugs.filter((s) => fs.existsSync(path.join(cwd, OUT_ROOT, s, PLAN_FILE)));
+    if (existing.length) throw new Error(`A crop plan already exists for: ${existing.join(', ')}. Planning again would erase its choices. Use --force to start over.`);
+  }
   const out = [];
-  for (const f of folders) {
-    const p = await buildPlan(f, cwd);
+  for (const [i, f] of folders.entries()) {
+    const p = await buildPlan(f, cwd, slugs[i]);
     const outDir = path.join(cwd, OUT_ROOT, p.recipe);
     fs.mkdirSync(outDir, { recursive: true });
     const planFile = path.join(outDir, PLAN_FILE);
@@ -38,7 +45,7 @@ function findPlans(target) {
 
 async function applyOne(planFile, cwd, only) {
   const p = JSON.parse(fs.readFileSync(planFile, 'utf8'));
-  const problems = validatePlan(p);
+  const problems = validatePlan(p, only);
   if (problems.length) return { recipe: p.recipe, ok: false, problems };
   const outDir = path.dirname(planFile);
   const written = [];
@@ -49,10 +56,10 @@ async function applyOne(planFile, cwd, only) {
     const spec = p.outputs[role];
     if (!spec?.source) { skipped.push(role); continue; }
     try {
-      const { buffer, crop, fitted } = await renderRole(role, spec, p, path.resolve(cwd, p.sourceDir, spec.source));
+      const { buffer, crop, fitted, missing } = await renderRole(role, spec, p, path.resolve(cwd, p.sourceDir, spec.source));
       const file = path.join(outDir, `${role}.jpg`);
       fs.writeFileSync(file, buffer);
-      written.push({ role, file: path.relative(cwd, file), crop, ...(Object.keys(fitted).length ? { fontSizes: fitted } : {}) });
+      written.push({ role, file: path.relative(cwd, file), crop, ...(Object.keys(fitted).length ? { fontSizes: fitted } : {}), ...(missing.length ? { warning: `The font has no glyph for: ${missing.join(' ')}. Those characters are drawn as empty boxes.` } : {}) });
     } catch (e) {
       failed.push({ role, error: e.message });
     }
@@ -69,6 +76,7 @@ async function applyOne(planFile, cwd, only) {
 async function apply({ args, flags, cwd }) {
   const target = path.resolve(cwd, args[0] ?? OUT_ROOT);
   if (!fs.existsSync(target)) throw new Error(`Not found: ${args[0] ?? OUT_ROOT}. Run: npx cirg images plan <photo-folder>`);
+  if (flags.only === true) throw new Error('Use --only=role,role (with an equals sign).');
   const only = typeof flags.only === 'string' ? flags.only.split(',').map((s) => s.trim()) : null;
   if (only) {
     const bad = only.filter((r) => !ROLE_NAMES.includes(r));

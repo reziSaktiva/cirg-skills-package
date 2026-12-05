@@ -59,7 +59,7 @@ export function measureText({ family, weight, text, size, letterSpacing = 0 }) {
   return layout(loadFont(family, weight), text, size, letterSpacing).width;
 }
 
-// Returns { d, width, size }. Shrinks the size so the text fits maxWidth.
+// Returns { d, width, size, missing } (missing: characters the font lacks). Shrinks the size so the text fits maxWidth.
 export function textPath({ family, weight, text, size, x, y, anchor = 'start', letterSpacing = 0, maxWidth }) {
   const font = loadFont(family, weight);
   let s = size;
@@ -72,6 +72,7 @@ export function textPath({ family, weight, text, size, x, y, anchor = 'start', l
     l = layout(font, text, s, ls);
   }
   const x0 = anchor === 'middle' ? x - l.width / 2 : anchor === 'end' ? x - l.width : x;
+  const missing = [...new Set([...text].filter((ch) => ch.trim() && font.charToGlyphIndex(ch) === 0))];
   const d = l.items.map(({ g, x: gx }) => g.getPath(x0 + gx, y, s).toPathData(2)).join('');
-  return { d, width: l.width, size: s };
+  return { d, width: l.width, size: s, missing };
 }

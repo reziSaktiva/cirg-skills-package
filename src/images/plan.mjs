@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { ROLES, ROLE_NAMES } from './roles.mjs';
+import { uprightSize } from './render.mjs';
 
 const IMAGE_EXT = /\.(jpe?g|png|webp|heic|tiff?)$/i;
 const SKIP_CATEGORIES = new Set(['recipes', 'uncategorized']);
@@ -31,13 +32,12 @@ export function recipeFromDraft(cwd, slug) {
   return { title: d.title, category: cats[cats.length - 1] ?? null, ingredients: names, draft: `drafts/${slug}.json` };
 }
 
-export async function buildPlan(folder, cwd) {
-  const slug = slugify(path.basename(folder));
+export async function buildPlan(folder, cwd, slug = slugify(path.basename(folder))) {
   const files = listImages(folder);
   const sources = [];
   for (const f of files) {
     const m = await sharp(path.join(folder, f)).metadata();
-    sources.push({ file: f, width: m.width, height: m.height });
+    sources.push({ file: f, ...uprightSize(m) });
   }
   const facts = recipeFromDraft(cwd, slug);
   const outputs = {};
@@ -57,10 +57,12 @@ export async function buildPlan(folder, cwd) {
   };
 }
 
-export function validatePlan(plan) {
+// title and category are only needed when a selected role draws text.
+export function validatePlan(plan, only = null) {
   const problems = [];
-  if (!plan.title) problems.push('title is missing');
-  if (!plan.category) problems.push('category is missing');
+  const needsText = Object.entries(plan.outputs ?? {}).some(([r, s]) => s?.source && ROLES[r]?.text && (!only || only.includes(r)));
+  if (needsText && !plan.title) problems.push('title is missing');
+  if (needsText && !plan.category) problems.push('category is missing');
   for (const [role, spec] of Object.entries(plan.outputs ?? {})) {
     if (!ROLES[role]) problems.push(`unknown output role "${role}". Known: ${ROLE_NAMES.join(', ')}`);
     else if (spec.source && !(plan.sources ?? []).some((s) => s.file === spec.source)) {

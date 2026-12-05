@@ -118,6 +118,9 @@ test('apply says what is wrong when the plan has no title or an ingredient has n
   await photo(path.join(cwd, 'p', 'a.png'), 900, 900);
   await quiet(() => images({ args: ['plan', 'p'], flags: {}, cwd }));
   const f = path.join(cwd, 'results/images/p/crop-plan.json');
+  const p0 = JSON.parse(fs.readFileSync(f, 'utf8'));
+  p0.outputs.pinterest.source = 'a.png';
+  fs.writeFileSync(f, JSON.stringify(p0));
   let r = await quiet(() => images({ args: ['apply', f], flags: {}, cwd }));
   assert.equal(r.code, 1);
   assert.match(r.out, /title is missing/);
