@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample } from '../src/commands/init.mjs';
+import { installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample, copyGuides } from '../src/commands/init.mjs';
 import { formServer, renderForm } from '../src/commands/auth.mjs';
 import { SERVICES } from '../src/services.mjs';
 
@@ -129,4 +129,22 @@ test('init copies .env.example into the work folder once and never overwrites it
   fs.writeFileSync(path.join(d, '.env.example'), 'mine');
   assert.equal(copyEnvExample(d), false);
   assert.equal(fs.readFileSync(path.join(d, '.env.example'), 'utf8'), 'mine');
+});
+
+test('init copies guides into the work folder and refreshes them each run', () => {
+  const d = tmp();
+  assert.equal(copyGuides(d), true);
+  for (const f of ['START-HERE', 'RECIPE-INPUT', 'PHOTO-GUIDE', 'PUBLISH-CHECKLIST', 'TROUBLESHOOTING']) assert.ok(fs.existsSync(path.join(d, 'guides', `${f}.md`)), f);
+  fs.writeFileSync(path.join(d, 'guides/START-HERE.md'), 'edited');
+  copyGuides(d);
+  assert.notEqual(fs.readFileSync(path.join(d, 'guides/START-HERE.md'), 'utf8'), 'edited');
+});
+
+test('PHOTO-GUIDE image sizes match skills/cirg-image-edit/references/formats.md', () => {
+  const root = new URL('..', import.meta.url).pathname;
+  const formats = fs.readFileSync(path.join(root, 'skills/cirg-image-edit/references/formats.md'), 'utf8');
+  const guide = fs.readFileSync(path.join(root, 'guides/PHOTO-GUIDE.md'), 'utf8');
+  const rows = [...formats.matchAll(/^\| ([a-z-]+) \| (\d+x\d+) \|/gm)];
+  assert.equal(rows.length, 8);
+  for (const [, role, size] of rows) assert.ok(guide.includes(`| ${role} | ${size} |`), `${role} ${size}`);
 });

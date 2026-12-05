@@ -67,14 +67,7 @@ When the team lead announces a new version, run the command from step 4 again in
 
 ### If something goes wrong
 
-| You see | Do this |
-| --- | --- |
-| `repository not found` or `authentication failed` | Accept the GitHub invite (step 1), then repeat step 3 |
-| `command not found: npx` or `node` | Install Node (step 2), reopen the terminal |
-| `command not found: git` | Install Git (step 2), reopen the terminal |
-| `npx canceled` when a skill runs | Run the step 4 command again in this folder |
-| A skill says Notion can't see the table | Ask the team lead to share the table with the integration |
-| Anything else | Tell Claude "set me up" and paste nothing secret |
+See `guides/TROUBLESHOOTING.md` (installed into your work folder). Start with `guides/START-HERE.md` for the full flow, recipe template, photo guide and publish checklist.
 
 ## Commands
 
