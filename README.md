@@ -37,7 +37,7 @@ Choose **GitHub.com**, **HTTPS**, **Login with a web browser**, and follow the s
 ```bash
 mkdir cirg-work
 cd cirg-work
-npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.3.0 init
+npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git init
 ```
 
 It lists the four skills and installs the tool into the folder (the first time takes about a minute).
@@ -103,9 +103,9 @@ Skills: cirg-keyword-research, cirg-recipe-draft, cirg-image-edit, cirg-setup (o
 
 ```bash
 npm test
-# bump "version" in package.json (and package-lock.json) AND the #v<version> tag in the README install command (step 4)
+# bump "version" in package.json (and package-lock.json)
 ```
 
-Open a PR into `staging` and test. Merge `staging` into `main`: the "Tag release" GitHub Action creates and pushes tag `v<version>` automatically (skipped if the tag exists).
+Open a PR into `staging` and test. Merge `staging` into `main`: the "Tag release" GitHub Action creates and pushes tag `v<version>` automatically (skipped if the tag exists). The install command has no version: editors always get `main`, and tags are for rollback (`...git#v<version> init`).
 
 Admins get it through the private GitHub repo (no npm publish): add them under Settings → Collaborators.

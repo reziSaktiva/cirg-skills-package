@@ -13,6 +13,6 @@ Admins need npm access to the private package. Confirm the Lovelo and Gabriola l
 
 ## Distribution (update)
 
-No npm publish: private npm packages need a paid plan. Admins run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git init` with read access to this private repo; skills pin a git tag (`#v0.3.0`). Replaces the private-npm distribution.
+No npm publish: private npm packages need a paid plan. Admins run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git init` with read access to this private repo; the command has no version, so editors get `main`; git tags exist for rollback. Replaces the private-npm distribution.
 
 `init` also runs `npm install --save-dev` of this package into the working folder, so skills call `npx --no-install cirg ...` (about 0.5 s) instead of `npx -y git+...#tag` (about 5 s per call). `--no-install` is required: without it npx would fetch an unrelated package named `cirg` from the npm registry.
