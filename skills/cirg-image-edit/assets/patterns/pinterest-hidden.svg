@@ -1,0 +1,7 @@
+<svg width="1080" height="1080" viewBox="0 0 1080 1080" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="bot" x1="0" y1="1080" x2="0" y2="920" gradientUnits="userSpaceOnUse"><stop stop-color="#585564" stop-opacity="0.75"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+</defs>
+<rect y="920" width="1080" height="160" fill="url(#bot)"/>
+<text id="website" x="540" y="1040" text-anchor="middle" font-family="Khula" font-weight="800" font-size="64" letter-spacing="3" fill="white">COOKITREALGOOD.COM</text>
+</svg>

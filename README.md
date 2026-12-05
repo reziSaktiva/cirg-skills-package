@@ -20,6 +20,7 @@ Open the folder in Claude Code and ask for "keyword research" or "draft a post f
 | `cirg check <skill> [--offline]` | done |
 | `cirg references fetch` | done (articles, link index, tag list) |
 | `cirg keywords plan` / `apply <file>` | done, not tried live (ADR 0009) |
+| `cirg images plan <folder>` / `apply [plan] [--only=roles]` | done, tuned against the chocolate fudge cake examples; not yet tried with real source photos |
 | `cirg wp validate` / `create-draft <file>` | done, tried live with one draft (ADR 0010, 0004) |
 
 ## Develop
@@ -29,5 +30,5 @@ npm test
 node bin/cirg.mjs --help
 ```
 
-Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Zero runtime dependencies (Node 20+).
+Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Two runtime dependencies, `sharp` and `opentype.js` (ADR 0011); Node 20+. The package is private and bundles the brand fonts (ADR 0013).
 `cirg-recipe-draft` rules are ported (template, block markup, output format); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.

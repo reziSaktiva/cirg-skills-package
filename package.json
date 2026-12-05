@@ -3,9 +3,23 @@
   "version": "0.1.0",
   "description": "Cook It Real Good admin skills and CLI for Claude Code and similar agents",
   "type": "module",
-  "bin": { "cirg": "bin/cirg.mjs" },
-  "files": ["bin", "src", "skills"],
-  "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test test/" },
-  "license": "UNLICENSED"
+  "bin": {
+    "cirg": "bin/cirg.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "opentype.js": "^2.0.0",
+    "sharp": "^0.35.6"
+  }
 }

@@ -1,0 +1,5 @@
+<svg width="286" height="83" viewBox="0 0 286 83" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="286" height="83" rx="20" fill="white"/>
+<!-- text role: ingredient (Gabriola, black). Replaced at render time; the box widens for long names. -->
+<text id="ingredient" x="143" y="56" text-anchor="middle" font-family="Gabriola" font-size="48" fill="black">Ingredient</text>
+</svg>
