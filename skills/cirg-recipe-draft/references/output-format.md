@@ -35,7 +35,7 @@ You write one file, `drafts/<slug>.json`. `npx -y cirg wp validate` checks it an
 | title | the recipe name with hyphens turned into spaces (same words as the keyphrase), at most one qualifier ("Easy", "Homemade") |
 | slug | keyphrase, hyphenated |
 | categories | `Recipes` plus sub-categories, by exact names (template section 4) |
-| tags | only tags the editor named; they must already exist, otherwise `[]` |
+| tags | 0 to 5 names from `reference/tags.md`, exactly as listed; otherwise `[]` |
 | seo.focus_keyphrase | lower case recipe name |
 | seo.meta_description | 120 to 140 characters, starts with an action verb, includes the total time and 3 or 4 key ingredients |
 | SEO title | not sent; the site default `{title} - Cook it Real Good` is used |

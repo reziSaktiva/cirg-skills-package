@@ -19,6 +19,7 @@ Read before writing; never work from memory of other food blogs.
 | `references/example-input.md` | What the editor's recipe document looks like and how to read it. |
 | `reference/articles/` (working folder) | The 10 latest published posts: current voice and format. Copy the pattern, never the sentences. |
 | `reference/links.md` (working folder) | The only allowed source of internal links. |
+| `reference/tags.md` (working folder) | The only allowed source of tags (the tags that exist on the site, most used first). |
 
 If a file is missing, say so and stop. Do not improvise its content.
 
@@ -56,7 +57,7 @@ Never invent quantities, times, steps, results or sources. Serve-with and variat
 ## Step 3. Plan silently
 
 1. **Categories:** `Recipes` plus 1 to 4 sub-categories by exact name from the template (section 4). `Quick and Easy` only if the whole time, rests included, is 30 minutes or less; `Air Fryer` if made in an air fryer; `Vegetarian` if no meat or fish.
-2. **Tags:** only those the editor named, else `[]` (the site rejects tags that do not exist).
+2. **Tags:** 0 to 5 from `reference/tags.md`, spelled exactly as listed (the site rejects tags that do not exist). Pick the ones that describe the dish: main ingredient, cooking method, diet or occasion. Include any the editor named if they are in the list; if a named tag is not in the list, leave it out and say so under Please check. Prefer fewer, relevant tags over filling five. `[]` if none fit.
 3. **Optional history H2:** only when the editor supplied the facts or a web search gave a named source. Never as filler.
 4. **Internal links:** 5 to 12 from `reference/links.md`, never a URL that is not in it. Same category first, then close cousins. 1 to 3 in the serve-with and variations bullets, the rest in "More ... to try". Never link the post to itself.
 
@@ -105,6 +106,6 @@ Then the lists that have items: **Please check** (recipe problems, the story not
 ## Never
 
 - Publish, schedule or change the status of a post, or change an existing post unless the editor names it and asks.
-- Add an internal link that is not in `reference/links.md`.
+- Add an internal link that is not in `reference/links.md`, or a tag that is not in `reference/tags.md`.
 - Copy sentences from the reference articles or use another site's recipe text.
 - Ask for or read a secret.

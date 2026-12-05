@@ -90,7 +90,7 @@ Facebook group "Air Fryer Fun" (facebook.com/groups/airfryerfun/).
 | Meta description | 112-140 characters on live posts; the skill aims for 120-140. Shape: "Make {keyphrase} in {time} with {3-4 key ingredients}. {Benefit or occasion}." Also stored as the WPRM summary. |
 | Slug | The keyphrase, hyphenated. 5 of 20 end in `-recipe`, when the keyphrase itself contains "recipe". |
 | Categories | Always `Recipes` (id 4) plus 1-4 sub-categories, by exact site name. Meal: `Dinner`, `Lunch`, `Breakfast`, `Dessert`, `Side Dishes`, `Snacks`, `Appetisers`, `Salads`, `Soups`, `Smoothies`, `Sauces and Condiments`, `Beverage`. Other: `Quick and Easy` (177 posts), `Air Fryer`, `Vegetarian`, `Vegan`, `Baking Recipes`, `Christmas`, `Fall Recipes`, `Whole30`, `Greek`, `Aussie Recipes`, `Banana Recipes`, `Two Ingredient Dough`. `Recipe Roundups` is for list posts only. If the name you need is not in this list, use only `Recipes` and the meal-type category. |
-| Tags | 0-5, lower case, loosely used (the newest posts have 0-3). |
+| Tags | 0-5, chosen only from `reference/tags.md` (the newest posts have 0-3). |
 | Internal links | 5-21 per post, median about 10. Mostly the "More..." list, plus the serve-with and variations bullets. Same-category posts. Older posts use relative paths (`/slug/`); the newest post uses absolute `https://www.cookitrealgood.com/slug/` with `target="_blank"`, so new posts use absolute links. |
 | External links | 1 per post, `target="_blank"`, `rel="noreferrer noopener nofollow"`. |
 | Images | Featured alt = keyphrase. Ingredient image alt = "ingredients for {recipe}". Step images alt = what the step shows. |

@@ -21,6 +21,7 @@ test('ok when everything is set (offline)', async () => {
   const d = tmp();
   fs.mkdirSync(path.join(d, 'reference/articles'), { recursive: true });
   fs.writeFileSync(path.join(d, 'reference/articles/a.md'), 'x');
+  fs.writeFileSync(path.join(d, 'reference/tags.md'), 'x');
   const r = await check('cirg-recipe-draft', { cwd: d, offline: true, env });
   assert.equal(r.ok, true);
   assert.equal(r.references.status, 'fresh');
@@ -32,6 +33,8 @@ test('references: missing, fresh, stale', () => {
   fs.mkdirSync(path.join(d, 'reference/articles'), { recursive: true });
   const f = path.join(d, 'reference/articles/a.md');
   fs.writeFileSync(f, 'x');
+  assert.equal(referencesStatus(d), 'missing'); // no tags.md yet
+  fs.writeFileSync(path.join(d, 'reference/tags.md'), 'x');
   assert.equal(referencesStatus(d), 'fresh');
   assert.equal(referencesStatus(d, Date.now() + 8 * 86400000), 'stale');
 });
