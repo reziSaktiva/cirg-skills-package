@@ -79,6 +79,15 @@ export function skillsInstalled(cwd) {
     && fs.existsSync(path.join(cwd, d.name, 'skills', 'cirg-setup', 'SKILL.md')));
 }
 
+// Put the credentials template next to the user's work so the README's manual steps work.
+export function copyEnvExample(cwd) {
+  const dest = path.join(cwd, '.env.example');
+  const src = path.join(PKG_DIR, '.env.example');
+  if (path.resolve(cwd) === path.resolve(PKG_DIR) || fs.existsSync(dest) || !fs.existsSync(src)) return false;
+  fs.copyFileSync(src, dest);
+  return true;
+}
+
 export default async function init({ flags, cwd }) {
   let names, targets;
   if (!flags.agent && process.stdin.isTTY && process.stdout.isTTY) {
@@ -95,6 +104,7 @@ export default async function init({ flags, cwd }) {
   } else {
     ({ names, targets } = installSkills(cwd, flags.agent || 'auto'));
   }
+  const envCopied = copyEnvExample(cwd);
   const added = ensureGitignore(cwd, IGNORED);
   if (!flags['no-install']) {
     console.log('\nInstalling the cirg tool into this folder (one time, can take a minute)...');
@@ -106,6 +116,7 @@ export default async function init({ flags, cwd }) {
   }
   console.log(`Installed ${names.length} skills into ${targets.join(' and ')}:`);
   for (const n of names) console.log(`  - ${n}`);
+  if (envCopied) console.log('Added .env.example (the credentials template; `cirg auth` fills .env for you).');
   if (added.length) console.log(`Added to .gitignore: ${added.join(', ')}`);
   console.log('\nNext: open this folder in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode) and ask for a keyword research run or a recipe draft.');
   console.log('The skill will tell you if a credential is missing (you can also run: npx --no-install cirg auth <notion|dataforseo|wp>).');
