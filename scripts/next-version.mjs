@@ -6,6 +6,8 @@ const bump = (v, l) => {
   const [a, b, c] = v.split('.').map(Number);
   return l === 'major' ? `${a + 1}.0.0` : l === 'minor' ? `${a}.${b + 1}.0` : `${a}.${b}.${c + 1}`;
 };
+const gt = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 const candidates = ['patch', 'minor', 'major'].map((l) => bump(main, l));
 const target = bump(main, level);
-if ((current === main || candidates.includes(current)) && current !== target) console.log(target);
+// Never lowers a version: only raise when target is higher than what staging has.
+if ((current === main || candidates.includes(current)) && gt(target, current)) console.log(target);
