@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnv } from '../env.mjs';
 import { SERVICES, SKILL_SERVICES } from '../services.mjs';
+import { missingFonts } from '../images/text.mjs';
 
 const REFERENCE_MAX_AGE_DAYS = 7;
 
@@ -35,6 +36,11 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
   if (skill === 'cirg-recipe-draft') {
     const status = referencesStatus(cwd);
     out.references = { status, fix: status === 'fresh' ? null : 'npx cirg references fetch' };
+  }
+  if (skill === 'cirg-image-edit') {
+    const fonts = missingFonts();
+    out.fonts = { missing: fonts, fix: fonts.length ? 'Put the files in skills/cirg-image-edit/assets/fonts/ (see its README.md).' : null };
+    out.ok = out.ok && !fonts.length;
   }
   return out;
 }

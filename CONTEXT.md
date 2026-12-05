@@ -12,3 +12,10 @@ Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 - **`drafts/`**: gitignored folder in the working folder for recipe drafts (`<slug>.json`) before they are sent to WordPress.
 - **`reference/`**: gitignored folder in the working folder, filled by the fetch-references step. Organised by type: `reference/articles/` (10 latest published posts as markdown) now; `reference/images/` later.
 - **`assets/`**: future gitignored folder for thumbnail/video skills. Out of scope for now.
+- **Source photo**: a photo the admin cooked and shot, input to image editing. One source photo can feed several outputs.
+- **Output role**: one of eight named image outputs made from source photos: `pinterest` (1000x1500), `pinterest-hidden` (1080x1080, URL only), `story` (1080x1920, also used for reels), `instagram-post` (1080x1080, no text), `tiktok-cover` (1080x1920), `featured` (1024x683, no text), `ingredient` (1922x1281, labelled flat lay), `cover` (720x960, WordPress).
+- **Photo type**: what a source photo shows, which decides its roles: close-up (pinterest, pinterest-hidden, story, instagram-post, cover), wide shot (tiktok-cover), side view (featured), flat lay (ingredient).
+- **Recipe folder**: a folder of source photos named after one recipe. A bulk run takes a parent folder of recipe folders; a single-photo run is a bulk run of one.
+- **Crop plan**: the agent's per-output choice of crop area and text placement for a source photo, saved as JSON and applied exactly by `cirg images`.
+- **Contact sheet**: one image per recipe showing all its outputs side by side, for review.
+- **`results/images/<recipe>/`**: where outputs are written, one JPEG per output role.

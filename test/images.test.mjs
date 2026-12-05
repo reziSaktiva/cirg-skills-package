@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import sharp from 'sharp';
+import { fitCrop, resolveCrop } from '../src/images/render.mjs';
+import { fillPattern, readPattern, splitTitle } from '../src/images/pattern.mjs';
+import { ROLES, ROLE_NAMES } from '../src/images/roles.mjs';
+import { check } from '../src/commands/check.mjs';
+import images from '../src/commands/images.mjs';
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-img-'));
+
+async function photo(file, w, h) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  await sharp({ create: { width: w, height: h, channels: 3, background: '#8a5a3a' } }).png().toFile(file);
+}
+
+async function quiet(fn) {
+  const log = console.log;
+  let out = '';
+  console.log = (s) => { out += s; };
+  try { return { code: await fn(), out }; } finally { console.log = log; }
+}
+
+test('fitCrop reshapes a rough crop to the output aspect and keeps it inside the photo', () => {
+  const c = fitCrop({ left: 900, top: 600, width: 400, height: 400 }, 2 / 3, 1000, 800);
+  assert.ok(Math.abs(c.width / c.height - 2 / 3) < 0.01);
+  assert.ok(c.left >= 0 && c.top >= 0 && c.left + c.width <= 1000 && c.top + c.height <= 800);
+});
+
+test('resolveCrop without a crop takes the largest centred area', () => {
+  const c = resolveCrop({}, 3000, 2000, 1);
+  assert.deepEqual(c, { left: 500, top: 0, width: 2000, height: 2000 });
+});
+
+test('splitTitle balances two lines and keeps one word whole', () => {
+  assert.deepEqual(splitTitle('Chocolate Fudge Cake'), ['Chocolate', 'Fudge Cake']);
+  assert.deepEqual(splitTitle('Brownies'), ['Brownies', '']);
+});
+
+test('fillPattern outlines the text and stretches the rules to the words', () => {
+  const base = readPattern('pinterest');
+  const { svg, fitted } = fillPattern(base, {
+    'recipe-title-1': 'CHOCOLATE', 'recipe-title-2': 'FUDGE CAKE', 'category-recipe': 'Desserts Recipe', website: 'COOKITREALGOOD.COM',
+  });
+  assert.ok(!svg.includes('<text'));
+  assert.equal((svg.match(/<path id=/g) ?? []).length, 4);
+  assert.equal(fitted['recipe-title-1'], 120);
+  assert.notEqual(svg.match(/<rect x="30" y="1333" width="(\d+)"/)[1], '298');
+});
+
+test('fillPattern shrinks text that is too wide and drops empty lines', () => {
+  const { svg, fitted } = fillPattern(readPattern('pinterest'), {
+    'recipe-title-1': { text: 'EXTRAORDINARILY LONG RECIPE', maxWidth: 400 }, 'recipe-title-2': '',
+  });
+  assert.ok(fitted['recipe-title-1'] < 120);
+  assert.ok(!svg.includes('id="recipe-title-2"'));
+});
+
+test('check reports the image skill as ready when fonts are bundled', async () => {
+  const r = await check('cirg-image-edit', { cwd: tmp(), offline: true, env: {} });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.fonts.missing, []);
+});
+
+test('plan reads recipe facts from the draft, then apply writes all eight roles and a contact sheet', async () => {
+  const cwd = tmp();
+  await photo(path.join(cwd, 'photos', 'Fudge Cake', 'a.png'), 1800, 1200);
+  fs.mkdirSync(path.join(cwd, 'drafts'));
+  fs.writeFileSync(path.join(cwd, 'drafts', 'fudge-cake.json'), JSON.stringify({
+    title: 'Fudge Cake', categories: ['Recipes', 'Desserts'],
+    recipe: { ingredients: [{ name: 'Cake', items: [{ name: 'Plain Flour' }, { name: 'Cocoa' }] }] },
+  }));
+  const planned = await quiet(() => images({ args: ['plan', 'photos'], flags: {}, cwd }));
+  assert.equal(planned.code, 0);
+  const planFile = path.join(cwd, 'results/images/fudge-cake/crop-plan.json');
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  assert.equal(plan.title, 'Fudge Cake');
+  assert.equal(plan.category, 'Desserts');
+  assert.deepEqual(plan.ingredients, ['Plain Flour', 'Cocoa']);
+  for (const r of ROLE_NAMES) plan.outputs[r].source = 'a.png';
+  plan.outputs.ingredient.labels = [{ text: 'Plain Flour', x: 400, y: 300 }, { text: 'Cocoa', x: 1200, y: 800 }];
+  fs.writeFileSync(planFile, JSON.stringify(plan));
+  const applied = await quiet(() => images({ args: ['apply', 'results/images'], flags: {}, cwd }));
+  assert.equal(applied.code, 0, applied.out);
+  for (const r of ROLE_NAMES) {
+    const m = await sharp(path.join(cwd, 'results/images/fudge-cake', `${r}.jpg`)).metadata();
+    assert.equal(`${m.width}x${m.height}`, `${ROLES[r].width}x${ROLES[r].height}`, r);
+  }
+  assert.ok(fs.existsSync(path.join(cwd, 'results/images/fudge-cake/contact-sheet.jpg')));
+});
+
+test('bulk plan makes one plan per recipe folder; --only renders just those roles', async () => {
+  const cwd = tmp();
+  await photo(path.join(cwd, 'bulk', 'one', 'a.png'), 900, 900);
+  await photo(path.join(cwd, 'bulk', 'two', 'b.png'), 900, 900);
+  await quiet(() => images({ args: ['plan', 'bulk'], flags: {}, cwd }));
+  for (const name of ['one', 'two']) {
+    const f = path.join(cwd, 'results/images', name, 'crop-plan.json');
+    const p = JSON.parse(fs.readFileSync(f, 'utf8'));
+    p.title = name.toUpperCase();
+    p.category = 'Dinner';
+    p.outputs['instagram-post'].source = name === 'one' ? 'a.png' : 'b.png';
+    p.outputs.featured.source = name === 'one' ? 'a.png' : 'b.png';
+    fs.writeFileSync(f, JSON.stringify(p));
+  }
+  const r = await quiet(() => images({ args: ['apply'], flags: { only: 'instagram-post' }, cwd }));
+  assert.equal(r.code, 0, r.out);
+  assert.ok(fs.existsSync(path.join(cwd, 'results/images/one/instagram-post.jpg')));
+  assert.ok(!fs.existsSync(path.join(cwd, 'results/images/one/featured.jpg')));
+  assert.ok(fs.existsSync(path.join(cwd, 'results/images/two/instagram-post.jpg')));
+});
+
+test('apply says what is wrong when the plan has no title or an ingredient has no labels', async () => {
+  const cwd = tmp();
+  await photo(path.join(cwd, 'p', 'a.png'), 900, 900);
+  await quiet(() => images({ args: ['plan', 'p'], flags: {}, cwd }));
+  const f = path.join(cwd, 'results/images/p/crop-plan.json');
+  let r = await quiet(() => images({ args: ['apply', f], flags: {}, cwd }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /title is missing/);
+  const p = JSON.parse(fs.readFileSync(f, 'utf8'));
+  Object.assign(p, { title: 'X Y', category: 'Dinner' });
+  p.outputs.ingredient.source = 'a.png';
+  fs.writeFileSync(f, JSON.stringify(p));
+  r = await quiet(() => images({ args: ['apply', f], flags: {}, cwd }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /needs .*labels/);
+});

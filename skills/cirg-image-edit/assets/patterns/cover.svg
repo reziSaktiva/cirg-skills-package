@@ -1,0 +1,14 @@
+<svg width="720" height="960" viewBox="0 0 720 960" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="top" x1="0" y1="0" x2="0" y2="300" gradientUnits="userSpaceOnUse"><stop stop-color="#585564" stop-opacity="0.9"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+<linearGradient id="bot" x1="0" y1="960" x2="0" y2="830" gradientUnits="userSpaceOnUse"><stop stop-color="#585564" stop-opacity="0.75"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="720" height="300" fill="url(#top)"/>
+<rect y="830" width="720" height="130" fill="url(#bot)"/>
+<text id="recipe-title-1" x="360" y="95" text-anchor="middle" font-family="Lovelo" font-weight="700" font-size="74" letter-spacing="3.7" fill="white">TITLE</text>
+<text id="recipe-title-2" x="360" y="170" text-anchor="middle" font-family="Lovelo" font-weight="700" font-size="74" letter-spacing="3.7" fill="white">TITLE</text>
+<rect x="72" y="237" width="298" height="3" fill="white"/>
+<rect x="350" y="237" width="298" height="3" fill="white"/>
+<text id="category-recipe" x="360" y="249" text-anchor="middle" font-family="'Ms Madi'" font-size="56" fill="white">Category Recipe</text>
+<text id="website" x="360" y="903" text-anchor="middle" font-family="Khula" font-weight="800" font-size="48" letter-spacing="3" fill="white">COOKITREALGOOD.COM</text>
+</svg>
