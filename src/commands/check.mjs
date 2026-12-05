@@ -24,18 +24,18 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
     const svc = SERVICES[name];
     const absent = svc.fields.filter((f) => !env[f.key]).map((f) => f.key);
     if (absent.length) {
-      missing.push({ service: name, vars: absent, fix: `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git auth ${name}` });
+      missing.push({ service: name, vars: absent, fix: `npx --no-install cirg auth ${name}` });
       continue;
     }
     if (!offline) {
       const r = await svc.verify(env);
-      if (!r.ok) invalid.push({ service: name, reason: r.reason ?? 'Check failed.', fix: `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git auth ${name}` });
+      if (!r.ok) invalid.push({ service: name, reason: r.reason ?? 'Check failed.', fix: `npx --no-install cirg auth ${name}` });
     }
   }
   const out = { skill, ok: !missing.length && !invalid.length, missing, invalid };
   if (skill === 'cirg-recipe-draft') {
     const status = referencesStatus(cwd);
-    out.references = { status, fix: status === 'fresh' ? null : 'npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git references fetch' };
+    out.references = { status, fix: status === 'fresh' ? null : 'npx --no-install cirg references fetch' };
   }
   if (skill === 'cirg-image-edit') {
     const fonts = missingFonts();

@@ -13,7 +13,7 @@ npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git init     #
 
 Step-by-step guide for non-developers: [SETUP.md](SETUP.md). After `init`, say "set me up" in Claude Code and the `cirg-setup` skill finishes the credentials.
 
-To update, run the same `init` again in the folder (it overwrites the skills).
+To update, run the same `init` again (it also installs the CLI into the folder so skills start instantly) in the folder (it overwrites the skills).
 
 Open the folder in Claude Code and ask for "keyword research" or "draft a post for this recipe". If a credential is missing the skill tells you to run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git auth <notion|dataforseo|wp>`: a form opens in your browser, you type the secret there, and it goes to `.env`. Secrets never go through the chat. Manual alternative: copy `.env.example` to `.env`.
 

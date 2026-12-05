@@ -16,11 +16,11 @@ export function createDfs({ login, password, fetchImpl = fetch }) {
     } catch (e) {
       return { ok: false, cost: 0, items: [], reason: `network: ${e.message}` };
     }
-    if (res.status === 401) throw new DfsAuthError('DataForSEO rejected the login. Run: npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git auth dataforseo');
+    if (res.status === 401) throw new DfsAuthError('DataForSEO rejected the login. Run: npx --no-install cirg auth dataforseo');
     const json = await res.json().catch(() => ({}));
     const task = json.tasks?.[0];
     const code = task?.status_code ?? json.status_code;
-    if (code === 40100) throw new DfsAuthError('DataForSEO rejected the login. Run: npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git auth dataforseo');
+    if (code === 40100) throw new DfsAuthError('DataForSEO rejected the login. Run: npx --no-install cirg auth dataforseo');
     if (code === 40200) throw new DfsBalanceError('DataForSEO has no credit left. Ask the site admin to top up the account.');
     const cost = Number(json.cost ?? task?.cost ?? 0) || 0;
     if (code !== 20000) return { ok: false, cost, items: [], reason: `status ${code}` };

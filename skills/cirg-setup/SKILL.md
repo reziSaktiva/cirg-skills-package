@@ -11,11 +11,13 @@ The user is a content editor, not a developer: plain English, one step at a time
 
 Run these three and keep the results (names of problems only):
 
-- `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 check cirg-keyword-research`
-- `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 check cirg-recipe-draft`
-- `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 check cirg-image-edit`
+- `npx --no-install cirg check cirg-keyword-research`
+- `npx --no-install cirg check cirg-recipe-draft`
+- `npx --no-install cirg check cirg-image-edit`
 
 If `npx` itself fails with "repository not found", "authentication" or "permission denied": they have no GitHub access yet. Tell them to accept the invite email from GitHub for the cook-it-real-good-skill repo, then run `gh auth login` and `gh auth setup-git` in their terminal (steps in `references/github-access.md`), and say "done". Then run Step 1 again. If `npx` is not found, they need Node 20 or newer; give the steps in `references/github-access.md`.
+
+If the command says "npx canceled" or "could not determine executable", the tool is not installed in this folder: have them run the install command from SETUP.md step 4 again here (it installs the tool), then re-run Step 1.
 
 If all three report `ok: true` and nothing under `references.fix`: skip to Step 4.
 
@@ -31,7 +33,7 @@ After each one, ask them to say "done" and re-run the matching check. If a servi
 ## Step 3. Fonts and references
 
 - `fonts.missing` not empty (image skill): the install is incomplete. Say "Run the install command again in this folder; if it still fails, tell the team lead." Do not try to download fonts.
-- `references.status` is `missing` or `stale`: run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 references fetch` yourself.
+- `references.status` is `missing` or `stale`: run `npx --no-install cirg references fetch` yourself.
 
 ## Step 4. Confirm
 

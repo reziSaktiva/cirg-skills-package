@@ -1,6 +1,6 @@
 # Brand fonts
 
-Shipped with the skill so `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 init` installs everything the image command needs (ADR 0013). Expected files:
+Shipped with the skill so `npx --no-install cirg init` installs everything the image command needs (ADR 0013). Expected files:
 
 | Role | Font | File |
 | --- | --- | --- |
