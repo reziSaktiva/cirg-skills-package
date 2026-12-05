@@ -5,7 +5,32 @@ import { spawnSync } from 'node:child_process';
 import { ensureGitignore } from '../env.mjs';
 
 const SKILLS_DIR = fileURLToPath(new URL('../../skills', import.meta.url));
-const TARGETS = { claude: '.claude/skills', agents: '.agents/skills' };
+// Every agent reads the same SKILL.md format; only the folder differs.
+// `agents` is the shared folder several tools read (Codex, Gemini CLI, Copilot, Cursor, OpenCode).
+export const TARGETS = {
+  claude: '.claude/skills',
+  agents: '.agents/skills',
+  cursor: '.cursor/skills',
+  gemini: '.gemini/skills',
+  copilot: '.github/skills',
+  windsurf: '.windsurf/skills',
+  opencode: '.opencode/skills',
+};
+// Marker folders that tell us which agents the user already works with.
+const DETECT = { claude: '.claude', cursor: '.cursor', gemini: '.gemini', windsurf: '.windsurf', opencode: '.opencode', agents: '.agents', copilot: '.github/skills' };
+
+// --agent accepts: auto (default), all, or a comma list such as claude,cursor.
+export function resolveAgents(cwd, agent = 'auto') {
+  if (agent === 'all') return Object.keys(TARGETS);
+  if (agent === 'auto') {
+    const found = Object.keys(DETECT).filter((k) => fs.existsSync(path.join(cwd, DETECT[k])));
+    return found.length ? found : ['claude'];
+  }
+  const list = agent.split(',').map((a) => a.trim()).filter(Boolean);
+  const bad = list.filter((a) => !TARGETS[a]);
+  if (bad.length || !list.length) throw new Error(`Unknown --agent "${bad.join(',') || agent}". Use auto, all or any of: ${Object.keys(TARGETS).join(', ')}.`);
+  return list;
+}
 export const IGNORED = ['.env', 'reference/', 'results/', 'drafts/', 'node_modules/'];
 const PKG_DIR = fileURLToPath(new URL('../..', import.meta.url));
 const REPO = 'git+https://github.com/reziSaktiva/cook-it-real-good-skill.git';
@@ -22,9 +47,8 @@ export function installCli(cwd, { spec = process.env.CIRG_SPEC, spawn = spawnSyn
   return { ok: r.status === 0, target };
 }
 
-export function installSkills(cwd, agent = 'claude') {
-  const targets = agent === 'all' ? Object.values(TARGETS) : [TARGETS[agent]];
-  if (targets.includes(undefined)) throw new Error(`Unknown --agent "${agent}". Use claude, agents or all.`);
+export function installSkills(cwd, agent = 'auto') {
+  const targets = resolveAgents(cwd, agent).map((a) => TARGETS[a]);
   const names = fs.readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   for (const t of targets) {
     for (const name of names) {
@@ -36,8 +60,42 @@ export function installSkills(cwd, agent = 'claude') {
   return { names, targets };
 }
 
+// The `skills` CLI shows an interactive "which agents?" picker. Pinned to a tested version.
+const SKILLS_CLI = 'skills@1.10.1';
+// Quote a path for cmd.exe (shell:true on Windows) so folders with spaces stay one argument.
+export const shellArg = (p, platform = process.platform) => (platform === 'win32' ? `"${p}"` : p);
+
+export function installSkillsInteractive(cwd, { spawn = spawnSync, platform = process.platform } = {}) {
+  const lock = path.join(cwd, 'skills-lock.json');
+  const hadLock = fs.existsSync(lock);
+  const r = spawn('npx', ['-y', SKILLS_CLI, 'add', shellArg(PKG_DIR, platform), '--skill', '*', '--copy'], { cwd, stdio: 'inherit', shell: platform === 'win32' });
+  // The lock it writes points at this temporary package folder, so drop it if we created it.
+  if (!hadLock) fs.rmSync(lock, { force: true });
+  return r.status === 0;
+}
+
+// True when at least one agent folder (.something/skills/cirg-setup) now has the skills.
+export function skillsInstalled(cwd) {
+  return fs.readdirSync(cwd, { withFileTypes: true }).some((d) => d.isDirectory() && d.name.startsWith('.')
+    && fs.existsSync(path.join(cwd, d.name, 'skills', 'cirg-setup', 'SKILL.md')));
+}
+
 export default async function init({ flags, cwd }) {
-  const { names, targets } = installSkills(cwd, flags.agent || 'claude');
+  let names, targets;
+  if (!flags.agent && process.stdin.isTTY && process.stdout.isTTY) {
+    if (!installSkillsInteractive(cwd)) {
+      console.error('\nCould not install the skills. Check your internet, then run the same install command again.');
+      return 1;
+    }
+    if (!skillsInstalled(cwd)) {
+      console.error('\nNo agent was selected, so no skills were installed. Run the same install command again and press space to select at least one agent, then Enter.');
+      return 1;
+    }
+    names = fs.readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+    targets = ['the agent folders you chose'];
+  } else {
+    ({ names, targets } = installSkills(cwd, flags.agent || 'auto'));
+  }
   const added = ensureGitignore(cwd, IGNORED);
   if (!flags['no-install']) {
     console.log('\nInstalling the cirg tool into this folder (one time, can take a minute)...');
@@ -50,7 +108,7 @@ export default async function init({ flags, cwd }) {
   console.log(`Installed ${names.length} skills into ${targets.join(' and ')}:`);
   for (const n of names) console.log(`  - ${n}`);
   if (added.length) console.log(`Added to .gitignore: ${added.join(', ')}`);
-  console.log('\nNext: open this folder in Claude Code and ask for a keyword research run or a recipe draft.');
+  console.log('\nNext: open this folder in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode) and ask for a keyword research run or a recipe draft.');
   console.log('The skill will tell you if a credential is missing (you can also run: npx --no-install cirg auth <notion|dataforseo|wp>).');
   return 0;
 }

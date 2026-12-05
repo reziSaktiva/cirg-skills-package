@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installSkills, installCli } from '../src/commands/init.mjs';
+import { installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg } from '../src/commands/init.mjs';
 import { formServer, renderForm } from '../src/commands/auth.mjs';
 import { SERVICES } from '../src/services.mjs';
 
@@ -16,6 +16,28 @@ test('init copies skills to .claude/skills', () => {
   assert.ok(names.includes('cirg-keyword-research'));
   assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-recipe-draft/SKILL.md')));
   assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-image-edit/assets/fonts/Lovelo-Black.otf')));
+});
+
+test('init auto-detects agent folders and supports lists and all', () => {
+  const d = tmp();
+  fs.mkdirSync(path.join(d, '.cursor'));
+  installSkills(d);
+  assert.ok(fs.existsSync(path.join(d, '.cursor/skills/cirg-setup/SKILL.md')));
+  assert.ok(!fs.existsSync(path.join(d, '.claude/skills')));
+  const e = tmp();
+  installSkills(e);
+  assert.ok(fs.existsSync(path.join(e, '.claude/skills/cirg-setup/SKILL.md')));
+  assert.ok(!fs.existsSync(path.join(e, '.agents')));
+  const h = tmp();
+  fs.mkdirSync(path.join(h, '.github/skills'), { recursive: true });
+  installSkills(h);
+  assert.ok(fs.existsSync(path.join(h, '.github/skills/cirg-setup/SKILL.md')));
+  const f = tmp();
+  installSkills(f, 'claude,gemini');
+  assert.ok(fs.existsSync(path.join(f, '.gemini/skills/cirg-setup/SKILL.md')));
+  const g = tmp();
+  installSkills(g, 'all');
+  for (const t of ['.github/skills', '.windsurf/skills', '.opencode/skills']) assert.ok(fs.existsSync(path.join(g, t, 'cirg-setup/SKILL.md')));
 });
 
 test('init rejects unknown agent', () => {
@@ -73,4 +95,29 @@ test('installCli reports a failed npm install and keeps an existing package.json
   fs.writeFileSync(path.join(d, 'package.json'), '{"name":"mine"}');
   assert.equal(installCli(d, { spec: 'X', spawn: () => ({ status: 1 }) }).ok, false);
   assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).name, 'mine');
+});
+
+test('only cirg skills ship: no third-party skills in skills/ or the install', () => {
+  const root = new URL('../skills', import.meta.url).pathname;
+  const names = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  assert.ok(names.length > 0 && names.every((n) => n.startsWith('cirg-')), `unexpected skills: ${names}`);
+  const d = tmp();
+  const { names: installed } = installSkills(d, 'all');
+  assert.deepEqual(installed.sort(), names.sort());
+});
+
+test('interactive install: pinned args, quoted path on Windows, lock cleanup, failure and cancel detection', () => {
+  const d = tmp();
+  let call;
+  const spawn = (cmd, args, opts) => { call = { cmd, args, opts }; fs.writeFileSync(path.join(opts.cwd, 'skills-lock.json'), '{}'); return { status: 0 }; };
+  assert.equal(installSkillsInteractive(d, { spawn, platform: 'win32' }), true);
+  assert.match(call.args[1], /^skills@\d+\.\d+\.\d+$/);
+  assert.match(call.args[3], /^".*"$/);
+  assert.equal(call.opts.shell, true);
+  assert.ok(!fs.existsSync(path.join(d, 'skills-lock.json')), 'lock created by the run is removed');
+  assert.equal(installSkillsInteractive(tmp(), { spawn: () => ({ status: 1 }) }), false);
+  assert.equal(shellArg('/a b', 'darwin'), '/a b');
+  assert.equal(skillsInstalled(tmp()), false);
+  installSkills(d, 'cursor');
+  assert.equal(skillsInstalled(d), true);
 });
