@@ -11,10 +11,12 @@ Glossary (explain on first use): KD = how hard it is to rank (lower is easier); 
 
 ## Step 1. Preflight
 
+Start with: "I'll check the keywords you marked AI Processing in Notion, show you the results, and only write them back after you say yes."
+
 Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 check cirg-keyword-research`.
 
 - Exit 0: continue.
-- Anything under `missing` or `invalid`: stop. Tell the editor in one sentence which service is the problem and to run the `fix` command from the output in their own terminal (a browser form opens; they type the secret there). Never ask them to paste a secret into this chat and never read `.env`. Once they say it is done, run the check again.
+- Anything under `missing` or `invalid`: stop. Tell the editor in one sentence which service is the problem and to run the `fix` command from the output in their own terminal (a browser form opens; they type the secret there). Show the `fix` command in a code block they can copy. Never ask them to paste a secret into this chat and never read `.env`. Once they say it is done, run the check again.
 
 ## Step 2. Plan (writes nothing to Notion)
 

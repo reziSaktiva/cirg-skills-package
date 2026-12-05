@@ -21,7 +21,9 @@ One question per message, then wait. Use clickable single-choice options if the 
 
 ## Step 1. Preflight
 
-Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 check cirg-image-edit`. If `fonts.missing` is not empty, stop and say the brand fonts are missing from the install and the team lead must supply them (`fonts.fix`).
+Start with: "I'll look at your photos, pick the best one for each image, show you my choices, then make all eight images." If the editor has not named a photo folder yet, ask for it as the only question.
+
+Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 check cirg-image-edit`. If `fonts.missing` is not empty, stop and say the brand fonts are missing from the install: they should run the install command again in this folder (`init`), and tell the team lead if it still fails.
 
 ## Step 2. What you need
 

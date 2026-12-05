@@ -5,7 +5,7 @@ description: Walk a Cook It Real Good teammate through first-time setup until th
 
 # CIRG Setup
 
-The user is a content editor, not a developer: plain English, one step at a time, no raw JSON. Never ask them to paste a secret into this chat and never read `.env`. Secrets are typed only into the browser form that `cirg auth` opens.
+The user is a content editor, not a developer: plain English, one step at a time, no raw JSON. Start with: "I'll check what's ready and guide you through the rest. It takes a few minutes." Put every command they must run in its own code block they can copy, and say what they should see when it works. Never ask them to paste a secret into this chat and never read `.env`. Secrets are typed only into the browser form that `cirg auth` opens.
 
 ## Step 1. Check everything
 
@@ -15,7 +15,7 @@ Run these three and keep the results (names of problems only):
 - `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 check cirg-recipe-draft`
 - `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 check cirg-image-edit`
 
-If `npx` itself fails with "repository not found", "authentication" or "permission denied": they have no GitHub access yet. Tell them to accept the invite email from GitHub for the cook-it-real-good-skill repo, then run `gh auth login` and `gh auth setup-git` in their terminal (full steps in SETUP.md at the repo root), and say "done". Then run Step 1 again. If `npx` is not found, they need Node 20 or newer from nodejs.org.
+If `npx` itself fails with "repository not found", "authentication" or "permission denied": they have no GitHub access yet. Tell them to accept the invite email from GitHub for the cook-it-real-good-skill repo, then run `gh auth login` and `gh auth setup-git` in their terminal (steps in `references/github-access.md`), and say "done". Then run Step 1 again. If `npx` is not found, they need Node 20 or newer; give the steps in `references/github-access.md`.
 
 If all three report `ok: true` and nothing under `references.fix`: skip to Step 4.
 
