@@ -37,4 +37,4 @@ After each one, ask them to say "done" and re-run the matching check. If a servi
 
 ## Step 4. Confirm
 
-Re-run the three checks once more. When all pass, tell them in two or three sentences what works now, with one example ask for each skill: "do keyword research", "draft a post for this recipe", "make the images for this folder of photos". If something still fails, name the one thing left and what to do; do not list everything.
+Re-run the three checks once more. When all pass, tell them in two or three sentences what works now, with one example ask for each skill: "do keyword research", "draft a post for this recipe", "make the images for this folder of photos". If something still fails, name the one thing left and what to do; do not list everything. Finish with: "Open `guides/START-HERE.md` for the full step-by-step, and `guides/TROUBLESHOOTING.md` if anything goes wrong."

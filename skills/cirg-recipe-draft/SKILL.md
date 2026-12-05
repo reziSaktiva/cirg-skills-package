@@ -31,7 +31,7 @@ One question per message, then wait. Use clickable single-choice options if the 
 
 Run `npx --no-install cirg check cirg-recipe-draft`.
 
-- `missing` or `invalid`: stop. Say in one sentence which service is the problem and to run the `fix` command in their own terminal, inside the work folder (the folder this session is open in) (a browser form opens; they type the secret there). Show the `fix` command in a code block they can copy. Never ask for a secret in chat and never read `.env`. Re-run the check afterwards.
+- `missing` or `invalid`: stop. Say in one sentence which service is the problem and to run the `fix` command in their own terminal, inside the work folder (the folder this session is open in) (a browser form opens; they type the secret there). Show the `fix` command in a code block they can copy. Never ask for a secret in chat and never read `.env`. For any other problem, point them to `guides/TROUBLESHOOTING.md`. Re-run the check afterwards.
 - `references.status` is `missing` or `stale`: run `npx --no-install cirg references fetch` yourself, then say "Refreshed the 10 latest articles."
 
 ## Step 2. What the editor must give you
