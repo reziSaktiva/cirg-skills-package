@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg } from '../src/commands/init.mjs';
+import { installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample } from '../src/commands/init.mjs';
 import { formServer, renderForm } from '../src/commands/auth.mjs';
 import { SERVICES } from '../src/services.mjs';
 
@@ -120,4 +120,13 @@ test('interactive install: pinned args, quoted path on Windows, lock cleanup, fa
   assert.equal(skillsInstalled(tmp()), false);
   installSkills(d, 'cursor');
   assert.equal(skillsInstalled(d), true);
+});
+
+test('init copies .env.example into the work folder once and never overwrites it', () => {
+  const d = tmp();
+  assert.equal(copyEnvExample(d), true);
+  assert.match(fs.readFileSync(path.join(d, '.env.example'), 'utf8'), /NOTION_TOKEN=/);
+  fs.writeFileSync(path.join(d, '.env.example'), 'mine');
+  assert.equal(copyEnvExample(d), false);
+  assert.equal(fs.readFileSync(path.join(d, '.env.example'), 'utf8'), 'mine');
 });
