@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnv } from '../env.mjs';
 import { createWp } from '../wp/client.mjs';
-import { validateDraft, parseLinkIndex } from '../wp/validate.mjs';
+import { validateDraft, parseLinkIndex, parseTagIndex } from '../wp/validate.mjs';
 import { createDraft } from '../wp/create.mjs';
 
 function readDraft(cwd, file) {
@@ -19,12 +19,17 @@ function linkIndex(cwd) {
   return fs.existsSync(f) ? parseLinkIndex(fs.readFileSync(f, 'utf8')) : null;
 }
 
+function tagIndex(cwd) {
+  const f = path.join(cwd, 'reference', 'tags.md');
+  return fs.existsSync(f) ? parseTagIndex(fs.readFileSync(f, 'utf8')) : null;
+}
+
 export default async function wp({ args, cwd }) {
   const [sub, file] = args;
   if (sub !== 'validate' && sub !== 'create-draft') throw new Error('Usage: cirg wp validate|create-draft <draft.json>');
   const draft = readDraft(cwd, file);
   const index = linkIndex(cwd);
-  const { errors, warnings } = validateDraft(draft, { linkIndex: index });
+  const { errors, warnings } = validateDraft(draft, { linkIndex: index, tagIndex: tagIndex(cwd) });
   if (!index) warnings.push('reference/links.md not found: internal links were not checked.');
 
   if (sub === 'validate' || errors.length) {

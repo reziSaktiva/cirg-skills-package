@@ -14,7 +14,7 @@ export default async function references({ args, flags, cwd }) {
   const base = loadEnv(cwd).WP_URL || DEFAULT_BASE;
   try {
     const r = await fetchReferences({ cwd, base, count });
-    console.log(`Saved ${r.articles} articles to reference/articles/ and ${r.links} links to reference/links.md.`);
+    console.log(`Saved ${r.articles} articles to reference/articles/, ${r.links} links to reference/links.md and ${r.tags} tags to reference/tags.md.`);
     return 0;
   } catch (e) {
     console.error(`Could not fetch references: ${e.message}`);

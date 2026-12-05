@@ -5,7 +5,8 @@ const str = (v) => typeof v === 'string' && v.trim().length > 0;
 
 // Returns {errors, warnings}. Errors block sending; warnings are shown but do not.
 // linkIndex: optional Set of allowed internal URLs (from reference/links.md).
-export function validateDraft(d, { linkIndex = null } = {}) {
+// tagIndex: optional Set of lower-cased existing tag names (from reference/tags.md).
+export function validateDraft(d, { linkIndex = null, tagIndex = null } = {}) {
   const errors = [];
   const warnings = [];
   if (!d || typeof d !== 'object') return { errors: ['The draft file is not a JSON object.'], warnings };
@@ -27,6 +28,9 @@ export function validateDraft(d, { linkIndex = null } = {}) {
     }
   }
   for (const k of ['categories', 'tags']) if (d[k] !== undefined && !(Array.isArray(d[k]) && d[k].every(str))) errors.push(`${k} must be a list of names.`);
+  if (tagIndex && Array.isArray(d.tags)) {
+    for (const t of d.tags) if (str(t) && !tagIndex.has(t.toLowerCase())) errors.push(`Tag not on the site: "${t}". Use a tag from reference/tags.md or remove it.`);
+  }
   if (!Array.isArray(d.categories) || !d.categories.length) warnings.push('No categories set (normally "Recipes" plus sub-categories).');
 
   const r = d.recipe;
@@ -60,4 +64,9 @@ export function validateDraft(d, { linkIndex = null } = {}) {
 // Reads reference/links.md (written by `cirg references fetch`): every absolute site URL in it is allowed.
 export function parseLinkIndex(markdown) {
   return new Set([...markdown.matchAll(/https:\/\/www\.cookitrealgood\.com\/[^\s)"'<>]*/g)].map((m) => m[0]));
+}
+
+// Reads reference/tags.md: lines of the form "- name (count)".
+export function parseTagIndex(markdown) {
+  return new Set([...markdown.matchAll(/^- (.+?) \(\d+\)$/gm)].map((m) => m[1].toLowerCase()));
 }

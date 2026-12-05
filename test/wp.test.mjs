@@ -105,3 +105,13 @@ test('yoastArgs returns null when it cannot map the fields', () => {
   assert.deepEqual(real.unset, ['focus keyphrase']);
   assert.equal(yoastArgs(null, 1, good().seo), null);
 });
+
+test('validate: tags must exist in the tag index', async () => {
+  const { parseTagIndex } = await import('../src/wp/validate.mjs');
+  const tagIndex = parseTagIndex('# Tags\n\n- Beef (9)\n- air fryer (2)\n');
+  const d = good();
+  d.tags = ['beef', 'Air Fryer', 'unicorn'];
+  const { errors } = validateDraft(d, { tagIndex });
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /Tag not on the site: "unicorn"/);
+});

@@ -53,6 +53,19 @@ export async function fetchReferences({ cwd, base = DEFAULT_BASE, count = 10, fe
   }
   const cats = new Map((await getJson(`${api}/categories?per_page=100&_fields=id,name`, fetchFn)).json.map((c) => [c.id, decode(c.name)]));
 
+  const tags = [];
+  for (let page = 1; ; page++) {
+    let r;
+    try {
+      r = await getJson(`${api}/tags?per_page=100&page=${page}&_fields=name,count`, fetchFn);
+    } catch (e) {
+      if (page === 1) throw e;
+      break;
+    }
+    tags.push(...r.json);
+    if (r.json.length < 100) break;
+  }
+
   const dir = path.join(cwd, 'reference', 'articles');
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
@@ -74,5 +87,18 @@ export async function fetchReferences({ cwd, base = DEFAULT_BASE, count = 10, fe
     '',
   ];
   fs.writeFileSync(path.join(cwd, 'reference', 'links.md'), lines.join('\n'));
-  return { articles: latest.length, links: posts.length };
+
+  const tagLines = [
+    '# Tags that exist on the site',
+    '',
+    `Generated ${now.toISOString().slice(0, 10)} from the WordPress API. ${tags.length} tags, most used first. Use tags only from this list, spelled exactly; the site rejects any other.`,
+    '',
+    ...tags
+      .map((t) => ({ name: decode(t.name), count: t.count ?? 0 }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+      .map((t) => `- ${t.name} (${t.count})`),
+    '',
+  ];
+  fs.writeFileSync(path.join(cwd, 'reference', 'tags.md'), tagLines.join('\n'));
+  return { articles: latest.length, links: posts.length, tags: tags.length };
 }
