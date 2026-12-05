@@ -29,10 +29,10 @@ One question per message, then wait. Use clickable single-choice options if the 
 
 ## Step 1. Preflight
 
-Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 check cirg-recipe-draft`.
+Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 check cirg-recipe-draft`.
 
 - `missing` or `invalid`: stop. Say in one sentence which service is the problem and to run the `fix` command in their own terminal (a browser form opens; they type the secret there). Never ask for a secret in chat and never read `.env`. Re-run the check afterwards.
-- `references.status` is `missing` or `stale`: run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 references fetch` yourself, then say "Refreshed the 10 latest articles."
+- `references.status` is `missing` or `stale`: run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 references fetch` yourself, then say "Refreshed the 10 latest articles."
 
 ## Step 2. What the editor must give you
 
@@ -80,8 +80,8 @@ Follow the 16 blocks of the template, in order, using `references/block-markup.m
 
 ## Step 5. Validate, then send
 
-1. Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 wp validate drafts/<slug>.json`. Fix every error it reports and re-run until it passes. Fix problems silently; report only what you could not fix. Also check by hand what the validator cannot: the keyphrase appears in the first sentence, the title, the meta description, the slug, the featured image alt and at least two H2s; no invented anecdote, quantity, time or source; spelling and units follow the style above.
-2. Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 wp create-draft drafts/<slug>.json`.
+1. Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 wp validate drafts/<slug>.json`. Fix every error it reports and re-run until it passes. Fix problems silently; report only what you could not fix. Also check by hand what the validator cannot: the keyphrase appears in the first sentence, the title, the meta description, the slug, the featured image alt and at least two H2s; no invented anecdote, quantity, time or source; spelling and units follow the style above.
+2. Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 wp create-draft drafts/<slug>.json`.
    - Slug already exists: offer question 1's variant title and a new slug.
    - Any other error: tell the editor in one sentence that the site needs the site admin's help, quote the error text, and stop. Do not retry with changed content.
    - A line saying the site is not ready for drafts (ability missing): "The website is not ready for automatic drafts yet. Please ask whoever manages the website to install the draft plugin, then try again." Stop; do not offer text to paste.

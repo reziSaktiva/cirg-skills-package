@@ -11,14 +11,14 @@ Glossary (explain on first use): KD = how hard it is to rank (lower is easier); 
 
 ## Step 1. Preflight
 
-Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 check cirg-keyword-research`.
+Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 check cirg-keyword-research`.
 
 - Exit 0: continue.
 - Anything under `missing` or `invalid`: stop. Tell the editor in one sentence which service is the problem and to run the `fix` command from the output in their own terminal (a browser form opens; they type the secret there). Never ask them to paste a secret into this chat and never read `.env`. Once they say it is done, run the check again.
 
 ## Step 2. Plan (writes nothing to Notion)
 
-Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 keywords plan`. It costs about 20 cents of DataForSEO credit; say so first: "Checking the keywords with DataForSEO (about 20 cents)." Never run it twice for the same keywords.
+Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 keywords plan`. It costs about 20 cents of DataForSEO credit; say so first: "Checking the keywords with DataForSEO (about 20 cents)." Never run it twice for the same keywords.
 
 - Exit 3: nothing is waiting. Say: "No keywords are waiting. In Notion, set Keyword Status to AI Processing on the keywords you want checked, then ask me again." Stop.
 - Other failure: say in one sentence what the message means and what to do. Nothing was changed in Notion.
@@ -35,7 +35,7 @@ Never ask by typing "yes/no". If they want rows left out, tell them to say which
 
 ## Step 4. Apply
 
-Only after "Yes": `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 keywords apply <planFile>`. Report from its output: how many rows were written, skipped, failed, and which stay in AI Processing and why. For failures say "run this again; the failed rows are still in AI Processing". End with: "To see the best keywords first, open the Keyword Ranking view in Notion."
+Only after "Yes": `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 keywords apply <planFile>`. Report from its output: how many rows were written, skipped, failed, and which stay in AI Processing and why. For failures say "run this again; the failed rows are still in AI Processing". End with: "To see the best keywords first, open the Keyword Ranking view in Notion."
 
 ## Rules
 

@@ -13,4 +13,4 @@ Admins need npm access to the private package. Confirm the Lovelo and Gabriola l
 
 ## Distribution (update)
 
-No npm publish: private npm packages need a paid plan. Admins run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git init` with read access to this private repo; skills pin a git tag (`#v0.1.0`). Replaces the private-npm distribution.
+No npm publish: private npm packages need a paid plan. Admins run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git init` with read access to this private repo; skills pin a git tag (`#v0.2.0`). Replaces the private-npm distribution.

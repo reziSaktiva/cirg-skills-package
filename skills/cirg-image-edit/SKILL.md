@@ -21,17 +21,17 @@ One question per message, then wait. Use clickable single-choice options if the 
 
 ## Step 1. Preflight
 
-Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 check cirg-image-edit`. If `fonts.missing` is not empty, stop and say the brand fonts are missing from the install and the team lead must supply them (`fonts.fix`).
+Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 check cirg-image-edit`. If `fonts.missing` is not empty, stop and say the brand fonts are missing from the install and the team lead must supply them (`fonts.fix`).
 
 ## Step 2. What you need
 
 - The folder of photos. One recipe: photos directly inside. Several recipes: one subfolder per recipe, named after the recipe.
-- Per recipe: title, category and ingredient list. `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 images plan <folder>` fills them from `drafts/<slug>.json` when a draft exists. Ask only for what is still empty (`titleKnown`, `categoryKnown`, `ingredients` in its result). The category is one word like Desserts or Dinner.
+- Per recipe: title, category and ingredient list. `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 images plan <folder>` fills them from `drafts/<slug>.json` when a draft exists. Ask only for what is still empty (`titleKnown`, `categoryKnown`, `ingredients` in its result). The category is one word like Desserts or Dinner.
 - Once per run: how many seconds the video recipe takes (default 30). Ask in one question. Put the answer in `seconds` for every recipe.
 
 ## Step 3. Plan
 
-Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 images plan <folder>`. It writes `results/images/<recipe>/crop-plan.json` for each recipe. Fill it as the next steps say (format in `references/crop-plan.md`).
+Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 images plan <folder>`. It writes `results/images/<recipe>/crop-plan.json` for each recipe. Fill it as the next steps say (format in `references/crop-plan.md`).
 
 ## Step 4. Look and choose
 
@@ -51,11 +51,11 @@ Show the editor one table per run before rendering: recipe, role, chosen photo f
 
 For the ingredient photo, write `labels`: one per ingredient visible, text the short common name (1 to 3 words, "Plain Flour", not "plain flour, sifted"), plus `x`,`y` the label's centre in the 1922x1281 output. Place each label just above or beside its item, never over it, never overlapping another label or leaving the image.
 
-Then render only this image: `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 images apply <plan> --only=ingredient`. Open `ingredient.jpg`, fix any label that overlaps something or sits far from its item, and render again until it is clean. This is the only image with a check before the final render.
+Then render only this image: `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 images apply <plan> --only=ingredient`. Open `ingredient.jpg`, fix any label that overlaps something or sits far from its item, and render again until it is clean. This is the only image with a check before the final render.
 
 ## Step 6. Render
 
-Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 images apply <plan or results/images>`. It writes `results/images/<recipe>/<role>.jpg` and `contact-sheet.jpg`. Open the contact sheet: check each title fits and is readable, no text sits on a bright patch, and nothing important is cut off. Fix a single image by editing its `crop` and running again with `--only=<role>`.
+Run `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.2.0 images apply <plan or results/images>`. It writes `results/images/<recipe>/<role>.jpg` and `contact-sheet.jpg`. Open the contact sheet: check each title fits and is readable, no text sits on a bright patch, and nothing important is cut off. Fix a single image by editing its `crop` and running again with `--only=<role>`.
 
 If a role fails, the result says why in `failed`; fix the plan and run again.
 
