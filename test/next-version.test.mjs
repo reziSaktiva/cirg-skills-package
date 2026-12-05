@@ -19,3 +19,9 @@ test('leaves a matching or hand-set version alone', () => {
   assert.equal(next('0.3.0', '0.3.1', 'patch'), '');
   assert.equal(next('0.3.0', '2.0.0', 'patch'), '');
 });
+
+test('never lowers a version that is already ahead of main', () => {
+  assert.equal(next('0.2.0', '0.3.0', 'patch'), '');
+  assert.equal(next('0.2.0', '0.3.0', 'minor'), '');
+  assert.equal(next('0.2.0', '0.2.0', 'minor'), '0.3.0');
+});
