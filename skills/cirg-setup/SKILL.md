@@ -17,7 +17,7 @@ Run these three and keep the results (names of problems only):
 
 If `npx` itself fails with "repository not found", "authentication" or "permission denied": they have no GitHub access yet. Tell them to accept the invite email from GitHub for the cook-it-real-good-skill repo, then run `gh auth login` and `gh auth setup-git` in their terminal (steps in `references/github-access.md`), and say "done". Then run Step 1 again. If `npx` is not found, they need Node 20 or newer; give the steps in `references/github-access.md`.
 
-If the command says "npx canceled" or "could not determine executable", the tool is not installed in this folder: have them run the install command from SETUP.md step 4 again here (it installs the tool), then re-run Step 1.
+If the command says "npx canceled" or "could not determine executable", the tool is not installed in this folder: have them run the install command from the README (step 4) again here (it installs the tool), then re-run Step 1.
 
 If all three report `ok: true` and nothing under `references.fix`: skip to Step 4.
 
