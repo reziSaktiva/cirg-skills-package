@@ -19,6 +19,28 @@ First time here, or something is missing? Say **"set me up"**.
 - **Recipe draft:** A finished, tested recipe in the team layout, and the focus keyphrase (the search phrase the post should rank for). The agent suggests one if you are unsure.
 - **Images:** A folder of your photos. One recipe: photos directly inside. Several recipes: one subfolder per recipe, named after the recipe.
 
+## Two ways to add your passwords
+
+You need Notion, DataForSEO and WordPress details once. Choose one way. Never paste a secret into the chat.
+
+**Way 1: the browser form (easiest).** In a terminal inside this folder, run one command per service. A form opens, you type the secret there, and it is checked and saved for you:
+
+```bash
+npx --no-install cirg auth wp
+npx --no-install cirg auth notion
+npx --no-install cirg auth dataforseo
+```
+
+Your agent can also tell you which one is missing: say **"set me up"**.
+
+**Way 2: edit the file yourself.** Copy `.env.example` to `.env` in this folder, then fill in the values. Each line has a comment saying where to find it.
+
+```bash
+cp .env.example .env
+```
+
+Notion and DataForSEO details come from the team lead through the password manager. Your WordPress login and application password are your own. `.env` stays on your computer and is never committed.
+
 ## Good to know
 
 - Answer the agent's questions one at a time. It asks only what it cannot work out.
