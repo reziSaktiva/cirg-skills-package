@@ -1,7 +1,7 @@
 {
   "name": "cirg",
   "version": "0.3.0",
-  "description": "Cook It Real Good admin skills and CLI for Claude Code and similar agents",
+  "description": "Cook It Real Good admin skills and CLI for Claude Code, Cursor, Codex and other AI agents",
   "type": "module",
   "bin": {
     "cirg": "bin/cirg.mjs"

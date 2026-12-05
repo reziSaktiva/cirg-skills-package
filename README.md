@@ -42,13 +42,13 @@ npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.3.0 ini
 
 It lists the four skills and installs the tool into the folder (the first time takes about a minute).
 
-A menu asks which AI agents you use (arrow keys and space to select, Enter to confirm). The skills go into the folder each agent reads: `.claude/skills`, `.cursor/skills`, `.gemini/skills`, `.github/skills` (Copilot), `.windsurf/skills`, `.opencode/skills` or the shared `.agents/skills` (Codex and others). Without a terminal menu (scripts), `init` uses the agent folders already in the folder, or `.claude` and `.agents` if there are none. To skip the menu, add `--agent`, for example `init --agent cursor` or `init --agent claude,cursor` (or `--agent all`).
+A menu asks which AI agents you use (arrow keys and space to select, Enter to confirm). The skills go into the folder each agent reads: `.claude/skills`, `.cursor/skills`, `.gemini/skills`, `.github/skills` (Copilot), `.windsurf/skills`, `.opencode/skills` or the shared `.agents/skills` (Codex and others). Without a terminal menu (scripts), `init` uses the agent folders already in the folder, or `.claude` if there are none. To skip the menu, add `--agent`, for example `init --agent cursor` or `init --agent claude,cursor` (or `--agent all`).
 
 ### 5. Let your agent finish the setup
 
-Open the **cirg-work** folder in your agent and type **set me up**. Claude checks each skill and walks you through what is missing. A browser form opens for each password: type secrets there, never in the chat. You need:
+Open the **cirg-work** folder in your agent and type **set me up**. Your agent checks each skill and walks you through what is missing. A browser form opens for each password: type secrets there, never in the chat. You need:
 
-- Your own WordPress username and an application password (Claude explains where to make it).
+- Your own WordPress username and an application password (your agent explains where to make it).
 - The Notion and DataForSEO details from the team lead, through the password manager.
 
 Manual alternative: copy `.env.example` to `.env` and fill it in.

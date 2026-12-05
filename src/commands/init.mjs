@@ -17,14 +17,14 @@ export const TARGETS = {
   opencode: '.opencode/skills',
 };
 // Marker folders that tell us which agents the user already works with.
-const DETECT = { claude: '.claude', cursor: '.cursor', gemini: '.gemini', windsurf: '.windsurf', opencode: '.opencode', agents: '.agents' };
+const DETECT = { claude: '.claude', cursor: '.cursor', gemini: '.gemini', windsurf: '.windsurf', opencode: '.opencode', agents: '.agents', copilot: '.github/skills' };
 
 // --agent accepts: auto (default), all, or a comma list such as claude,cursor.
 export function resolveAgents(cwd, agent = 'auto') {
   if (agent === 'all') return Object.keys(TARGETS);
   if (agent === 'auto') {
     const found = Object.keys(DETECT).filter((k) => fs.existsSync(path.join(cwd, DETECT[k])));
-    return found.length ? found : ['claude', 'agents'];
+    return found.length ? found : ['claude'];
   }
   const list = agent.split(',').map((a) => a.trim()).filter(Boolean);
   const bad = list.filter((a) => !TARGETS[a]);
@@ -60,10 +60,24 @@ export function installSkills(cwd, agent = 'auto') {
   return { names, targets };
 }
 
-// The `skills` CLI shows an interactive "which agents?" picker.
-export function installSkillsInteractive(cwd, { spawn = spawnSync } = {}) {
-  const r = spawn('npx', ['-y', 'skills@latest', 'add', PKG_DIR, '--skill', '*', '--copy'], { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
+// The `skills` CLI shows an interactive "which agents?" picker. Pinned to a tested version.
+const SKILLS_CLI = 'skills@1.10.1';
+// Quote a path for cmd.exe (shell:true on Windows) so folders with spaces stay one argument.
+export const shellArg = (p, platform = process.platform) => (platform === 'win32' ? `"${p}"` : p);
+
+export function installSkillsInteractive(cwd, { spawn = spawnSync, platform = process.platform } = {}) {
+  const lock = path.join(cwd, 'skills-lock.json');
+  const hadLock = fs.existsSync(lock);
+  const r = spawn('npx', ['-y', SKILLS_CLI, 'add', shellArg(PKG_DIR, platform), '--skill', '*', '--copy'], { cwd, stdio: 'inherit', shell: platform === 'win32' });
+  // The lock it writes points at this temporary package folder, so drop it if we created it.
+  if (!hadLock) fs.rmSync(lock, { force: true });
   return r.status === 0;
+}
+
+// True when at least one agent folder (.something/skills/cirg-setup) now has the skills.
+export function skillsInstalled(cwd) {
+  return fs.readdirSync(cwd, { withFileTypes: true }).some((d) => d.isDirectory() && d.name.startsWith('.')
+    && fs.existsSync(path.join(cwd, d.name, 'skills', 'cirg-setup', 'SKILL.md')));
 }
 
 export default async function init({ flags, cwd }) {
@@ -71,6 +85,10 @@ export default async function init({ flags, cwd }) {
   if (!flags.agent && process.stdin.isTTY && process.stdout.isTTY) {
     if (!installSkillsInteractive(cwd)) {
       console.error('\nCould not install the skills. Check your internet, then run the same install command again.');
+      return 1;
+    }
+    if (!skillsInstalled(cwd)) {
+      console.error('\nNo agent was selected, so no skills were installed. Run the same install command again and press space to select at least one agent, then Enter.');
       return 1;
     }
     names = fs.readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);

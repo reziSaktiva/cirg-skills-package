@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installSkills, installCli } from '../src/commands/init.mjs';
+import { installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg } from '../src/commands/init.mjs';
 import { formServer, renderForm } from '../src/commands/auth.mjs';
 import { SERVICES } from '../src/services.mjs';
 
@@ -27,7 +27,11 @@ test('init auto-detects agent folders and supports lists and all', () => {
   const e = tmp();
   installSkills(e);
   assert.ok(fs.existsSync(path.join(e, '.claude/skills/cirg-setup/SKILL.md')));
-  assert.ok(fs.existsSync(path.join(e, '.agents/skills/cirg-setup/SKILL.md')));
+  assert.ok(!fs.existsSync(path.join(e, '.agents')));
+  const h = tmp();
+  fs.mkdirSync(path.join(h, '.github/skills'), { recursive: true });
+  installSkills(h);
+  assert.ok(fs.existsSync(path.join(h, '.github/skills/cirg-setup/SKILL.md')));
   const f = tmp();
   installSkills(f, 'claude,gemini');
   assert.ok(fs.existsSync(path.join(f, '.gemini/skills/cirg-setup/SKILL.md')));
@@ -100,4 +104,20 @@ test('only cirg skills ship: no third-party skills in skills/ or the install', (
   const d = tmp();
   const { names: installed } = installSkills(d, 'all');
   assert.deepEqual(installed.sort(), names.sort());
+});
+
+test('interactive install: pinned args, quoted path on Windows, lock cleanup, failure and cancel detection', () => {
+  const d = tmp();
+  let call;
+  const spawn = (cmd, args, opts) => { call = { cmd, args, opts }; fs.writeFileSync(path.join(opts.cwd, 'skills-lock.json'), '{}'); return { status: 0 }; };
+  assert.equal(installSkillsInteractive(d, { spawn, platform: 'win32' }), true);
+  assert.match(call.args[1], /^skills@\d+\.\d+\.\d+$/);
+  assert.match(call.args[3], /^".*"$/);
+  assert.equal(call.opts.shell, true);
+  assert.ok(!fs.existsSync(path.join(d, 'skills-lock.json')), 'lock created by the run is removed');
+  assert.equal(installSkillsInteractive(tmp(), { spawn: () => ({ status: 1 }) }), false);
+  assert.equal(shellArg('/a b', 'darwin'), '/a b');
+  assert.equal(skillsInstalled(tmp()), false);
+  installSkills(d, 'cursor');
+  assert.equal(skillsInstalled(d), true);
 });
