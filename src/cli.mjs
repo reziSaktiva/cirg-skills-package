@@ -1,7 +1,7 @@
 const HELP = `cirg: Cook It Real Good admin CLI
 
 Usage:
-  cirg init [--agent claude|agents|all]   Install skills into this folder
+  cirg init [--agent auto|all|claude,cursor,...]   Install skills into this folder
   cirg auth <notion|dataforseo|wp> [--terminal]
                                           Save credentials to .env via a local form
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)
