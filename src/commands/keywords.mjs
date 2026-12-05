@@ -8,7 +8,7 @@ import { applyPlan } from '../keywords/apply.mjs';
 
 function need(env, keys) {
   const missing = keys.filter((k) => !env[k]);
-  if (missing.length) throw new Error(`Missing in .env: ${missing.join(', ')}. Run: npx cirg check cirg-keyword-research`);
+  if (missing.length) throw new Error(`Missing in .env: ${missing.join(', ')}. Run: npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git check cirg-keyword-research`);
 }
 
 export default async function keywords({ args, cwd }) {

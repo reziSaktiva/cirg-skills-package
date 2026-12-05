@@ -28,6 +28,6 @@ export default async function init({ flags, cwd }) {
   for (const n of names) console.log(`  - ${n}`);
   if (added.length) console.log(`Added to .gitignore: ${added.join(', ')}`);
   console.log('\nNext: open this folder in Claude Code and ask for a keyword research run or a recipe draft.');
-  console.log('The skill will tell you if a credential is missing (you can also run: npx cirg auth <notion|dataforseo|wp>).');
+  console.log('The skill will tell you if a credential is missing (you can also run: npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git auth <notion|dataforseo|wp>).');
   return 0;
 }

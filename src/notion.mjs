@@ -29,7 +29,7 @@ export function createNotion({ token, fetchImpl = fetch, pauseMs = 350 }) {
       await sleep((Number(res.headers?.get?.('retry-after')) || 2) * 1000);
       return call(method, path, body, attempt + 1);
     }
-    if (res.status === 401) throw new Error('Notion rejected the token. Run: npx cirg auth notion');
+    if (res.status === 401) throw new Error('Notion rejected the token. Run: npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git auth notion');
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(`Notion ${res.status}: ${json.message ?? 'request failed'}`);
     if (pauseMs) await sleep(pauseMs);

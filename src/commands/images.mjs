@@ -29,7 +29,7 @@ async function plan({ args, flags, cwd }) {
     fs.writeFileSync(planFile, JSON.stringify(p, null, 2));
     out.push({ recipe: p.recipe, planFile: path.relative(cwd, planFile), photos: p.sources.length, titleKnown: !!p.title, categoryKnown: !!p.category, ingredients: p.ingredients.length });
   }
-  console.log(JSON.stringify({ recipes: out, nextStep: 'View each photo, fill outputs[role].source and crop, then: npx cirg images apply <planFile or results/images>' }, null, 2));
+  console.log(JSON.stringify({ recipes: out, nextStep: 'View each photo, fill outputs[role].source and crop, then: npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git images apply <planFile or results/images>' }, null, 2));
   return 0;
 }
 
@@ -75,7 +75,7 @@ async function applyOne(planFile, cwd, only) {
 
 async function apply({ args, flags, cwd }) {
   const target = path.resolve(cwd, args[0] ?? OUT_ROOT);
-  if (!fs.existsSync(target)) throw new Error(`Not found: ${args[0] ?? OUT_ROOT}. Run: npx cirg images plan <photo-folder>`);
+  if (!fs.existsSync(target)) throw new Error(`Not found: ${args[0] ?? OUT_ROOT}. Run: npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git images plan <photo-folder>`);
   if (flags.only === true) throw new Error('Use --only=role,role (with an equals sign).');
   const only = typeof flags.only === 'string' ? flags.only.split(',').map((s) => s.trim()) : null;
   if (only) {
@@ -83,7 +83,7 @@ async function apply({ args, flags, cwd }) {
     if (bad.length) throw new Error(`Unknown role(s): ${bad.join(', ')}. Known: ${ROLE_NAMES.join(', ')}`);
   }
   const plans = findPlans(target);
-  if (!plans.length) throw new Error(`No ${PLAN_FILE} under ${path.relative(cwd, target) || '.'}. Run: npx cirg images plan <photo-folder>`);
+  if (!plans.length) throw new Error(`No ${PLAN_FILE} under ${path.relative(cwd, target) || '.'}. Run: npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git images plan <photo-folder>`);
   const results = [];
   for (const f of plans) results.push(await applyOne(f, cwd, only));
   console.log(JSON.stringify(results, null, 2));

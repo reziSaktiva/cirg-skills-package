@@ -12,7 +12,7 @@ test('reports missing variables by name and the fix command', async () => {
   assert.equal(r.ok, false);
   assert.deepEqual(r.missing.map((m) => m.service), ['notion', 'dataforseo']);
   assert.deepEqual(r.missing[0].vars, ['NOTION_KEYWORDS_DB']);
-  assert.equal(r.missing[1].fix, 'npx cirg auth dataforseo');
+  assert.equal(r.missing[1].fix, 'npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git auth dataforseo');
   assert.ok(!JSON.stringify(r).includes('"x"'), 'must not echo values');
 });
 

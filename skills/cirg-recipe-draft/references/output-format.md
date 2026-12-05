@@ -1,6 +1,6 @@
 # Output format
 
-You write one file, `drafts/<slug>.json`. `npx -y cirg wp validate` checks it and `npx -y cirg wp create-draft` sends it. The editor never sees the JSON; they see the message from SKILL.md step 6.
+You write one file, `drafts/<slug>.json`. `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 wp validate` checks it and `npx -y git+https://github.com/reziSaktiva/cook-it-real-good-skill.git#v0.1.0 wp create-draft` sends it. The editor never sees the JSON; they see the message from SKILL.md step 6.
 
 ```json
 {
