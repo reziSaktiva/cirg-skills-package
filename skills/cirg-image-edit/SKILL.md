@@ -62,7 +62,7 @@ If the command says a crop plan already exists, that recipe was done before: ask
 
 ## Step 3. Check and correct the choices
 
-`auto` wrote `sources-sheet.jpg` (every photo with its file name) and `contact-sheet.jpg` (the finished images). Open both. Name each photo's kind: close-up, wide shot, side view or flat lay (`references/formats.md`). Reject blurry, dark or cluttered photos. If a role has no suitable photo, say so; never stretch a wrong kind of photo to fill it.
+Open `contact-sheet.jpg` (the finished images) and look at the original photos in the folder. Name each photo's kind: close-up, wide shot, side view or flat lay (`references/formats.md`). Reject blurry, dark or cluttered photos. If a role has no suitable photo, say so; never stretch a wrong kind of photo to fill it.
 
 If a choice is wrong, run `auto` again with `--force` and name the photos: `--close-up=a.jpg --wide=b.jpg --side=c.jpg --flat=d.jpg` (one recipe at a time; add the title flags again if there is no draft). To fix only one image, edit that role's `source` or `crop` in `crop-plan.json` and run `apply <plan> --only=<role>`.
 
