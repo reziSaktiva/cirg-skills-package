@@ -117,10 +117,10 @@ async function applyOne(planFile, cwd, only) {
     const spec = p.outputs[role];
     if (!spec?.source) { skipped.push(role); continue; }
     try {
-      const { buffer, crop, fitted, missing } = await renderRole(role, spec, p, path.resolve(cwd, p.sourceDir, spec.source));
+      const { buffer, crop, fitted, missing, warnings } = await renderRole(role, spec, p, path.resolve(cwd, p.sourceDir, spec.source));
       const file = path.join(outDir, `${role}.jpg`);
       fs.writeFileSync(file, buffer);
-      written.push({ role, file: path.relative(cwd, file), crop, ...(Object.keys(fitted).length ? { fontSizes: fitted } : {}), ...(missing.length ? { warning: `The font has no glyph for: ${missing.join(' ')}. Those characters are drawn as empty boxes.` } : {}) });
+      written.push({ role, file: path.relative(cwd, file), crop, ...(Object.keys(fitted).length ? { fontSizes: fitted } : {}), ...(warnings.length ? { warnings } : {}), ...(missing.length ? { warning: `The font has no glyph for: ${missing.join(' ')}. Those characters are drawn as empty boxes.` } : {}) });
     } catch (e) {
       failed.push({ role, error: e.message });
     }

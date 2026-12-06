@@ -84,7 +84,7 @@ Then render only this image: `npx --no-install cirg images apply <plan> --only=i
 
 ## Step 5. Render
 
-`auto` already rendered everything except the ingredient image. Use `npx --no-install cirg images apply <plan or results/images>` for the rest: after hand edits, and with `--only=<role,role>` in "some images only" mode. It writes `results/images/<recipe>/<role>.jpg` and `contact-sheet.jpg`. Open the contact sheet: check each title fits and is readable, no text sits on a bright patch, and nothing important is cut off. (The command may also list warnings on an image; fix those too.) Fix a single image by editing its `crop` and running again with `--only=<role>`.
+`auto` already rendered everything except the ingredient image. Use `npx --no-install cirg images apply <plan or results/images>` for the rest: after hand edits, and with `--only=<role,role>` in "some images only" mode. It writes `results/images/<recipe>/<role>.jpg` and `contact-sheet.jpg`. The command checks every image itself and lists `warnings` (with a plain-English `message`) on any image that has a problem: `small-photo` (the crop is small, so it looks soft), `text-shrunk` (a long title or category was shrunk a lot), `text-on-bright` (white text on a bright area). Fix each warning before you report: crop so the text sits on a darker or blurrier area, use a larger photo or a wider crop, or ask the editor for a shorter title. Then open the contact sheet and check that nothing important is cut off. Fix a single image by editing its `crop` and running again with `--only=<role>`. If a warning cannot be fixed, tell the editor which image and why in one sentence.
 
 If a role fails, the result says why in `failed`; fix the plan and run again.
 

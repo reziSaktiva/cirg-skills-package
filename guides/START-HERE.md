@@ -6,8 +6,8 @@ Four things you can ask your AI agent to do for Cook It Real Good. Open this fol
 
 | Step | You say | What happens | Where the result lands |
 | --- | --- | --- | --- |
-| 1. Pick a keyword | "do keyword research" | Checks the keywords you set to **AI Processing** in Notion, shows difficulty and searches per month, and writes them back only after you say yes | `results/` (a table you can read), then Notion |
-| 2. Draft the post | "draft a post for this recipe", then send the recipe document (see `RECIPE-INPUT.md`) | Asks a few short questions, writes the article in our house style and saves it as a **draft** in WordPress | `drafts/<slug>.json`, then a link to the WordPress draft |
+| 1. Pick a keyword | "do keyword research" | Checks the keywords you set to **AI Processing** in Notion, shows difficulty and searches per month, and writes them back only after you say yes | `results/keywords/` (a table you can read), then Notion |
+| 2. Draft the post | "draft a post for this recipe", then send the recipe document (see `RECIPE-INPUT.md`) | Asks a few short questions, writes the article in our house style and saves it as a **draft** in WordPress | `results/drafts/<slug>.json`, then a link to the WordPress draft |
 | 3. Make the images | "make the images for this folder of photos" (see `PHOTO-GUIDE.md`) | Picks the best photo for each of the eight images, shows you its choices, then makes them | `results/images/<recipe>/` |
 | 4. Review and publish | Work through `PUBLISH-CHECKLIST.md` in WordPress | You add photos, read the draft and press Publish | WordPress |
 
