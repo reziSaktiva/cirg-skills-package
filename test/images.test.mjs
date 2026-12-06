@@ -68,8 +68,8 @@ test('check reports the image skill as ready when fonts are bundled', async () =
 test('plan reads recipe facts from the draft, then apply writes all eight roles and a contact sheet', async () => {
   const cwd = tmp();
   await photo(path.join(cwd, 'photos', 'Fudge Cake', 'a.png'), 1800, 1200);
-  fs.mkdirSync(path.join(cwd, 'drafts'));
-  fs.writeFileSync(path.join(cwd, 'drafts', 'fudge-cake.json'), JSON.stringify({
+  fs.mkdirSync(path.join(cwd, 'results/drafts'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'results/drafts', 'fudge-cake.json'), JSON.stringify({
     title: 'Fudge Cake', categories: ['Recipes', 'Desserts'],
     recipe: { ingredients: [{ name: 'Cake', items: [{ name: 'Plain Flour' }, { name: 'Cocoa' }] }] },
   }));
@@ -131,4 +131,12 @@ test('apply says what is wrong when the plan has no title or an ingredient has n
   r = await quiet(() => images({ args: ['apply', f], flags: {}, cwd }));
   assert.equal(r.code, 1);
   assert.match(r.out, /needs .*labels/);
+});
+
+test('text outlines never contain NaN (category line "Desserts Recipe")', async () => {
+  const { textPath } = await import('../src/images/text.mjs');
+  for (const family of ['Ms Madi', 'Lovelo', 'Khula', 'Gabriola']) {
+    const p = textPath({ family, weight: 400, text: 'Desserts Recipe CHOCOLATE', size: 96, x: 500, y: 1353, anchor: 'middle' });
+    assert.ok(!/NaN|undefined|Infinity/.test(p.d), family);
+  }
 });
