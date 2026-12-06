@@ -6,10 +6,10 @@ Sizes and layout come from the team's example folder.
 
 | Role | Example | Font | Colour | Source |
 | --- | --- | --- | --- | --- |
-| recipe title | CHOCOLATE FUDGE CAKE | Lovelo, caps | white (tiktok box: #585564) | `drafts/<slug>.json` title, else asked |
+| recipe title | CHOCOLATE FUDGE CAKE | Lovelo, caps | white (tiktok box: #585564) | `results/drafts/<slug>.json` title, else asked |
 | category line | Desserts Recipe | Ms Madi (script), between two white 298x3 lines | white | recipe category + "Recipe" |
 | website | COOKITREALGOOD.COM | Khula, bold, caps | white | fixed |
-| ingredient label | Plain Flour | Gabriola, on a white rounded box (`ingredient-label.svg`, 286x83, radius 20) | black | `drafts/<slug>.json` recipe.ingredients |
+| ingredient label | Plain Flour | Gabriola, on a white rounded box (`ingredient-label.svg`, 286x83, radius 20) | black | `results/drafts/<slug>.json` recipe.ingredients |
 | tiktok line | 30 SECONDS RECIPE WITH + logo | Lovelo | #585564 | "<N> SECONDS RECIPE WITH", N asked, default 30 |
 | tiktok script line | Chocolate (first line of the box) | Ms Madi (script) | #585564 | first word of the title |
 | tiktok recipe name | FUDGE CAKE (second line) | Lovelo, caps | #585564 | rest of the title |

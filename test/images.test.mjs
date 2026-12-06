@@ -323,3 +323,23 @@ test('text outlines never contain NaN (category line "Desserts Recipe")', async 
     assert.ok(!/NaN|undefined|Infinity/.test(p.d), family);
   }
 });
+
+test('a one-word title on a medium-dark photo gets no bright-text warning, and a cut-short photo is reported', async () => {
+  const cwd = tmp();
+  await solid(path.join(cwd, 'mid.jpg'), 2000, 3000, '#555555');
+  const r = await renderRole('cover', { source: 'mid.jpg', crop: null }, recipe('Brownies'), path.join(cwd, 'mid.jpg'));
+  assert.ok(!codes(r).includes('text-on-bright'), JSON.stringify(r.warnings));
+  const whole = fs.readFileSync(path.join(cwd, 'mid.jpg'));
+  fs.writeFileSync(path.join(cwd, 'cut.jpg'), whole.subarray(0, Math.floor(whole.length * 0.5)));
+  const cut = await renderRole('pinterest', { source: 'cut.jpg', crop: null }, recipe(), path.join(cwd, 'cut.jpg'));
+  assert.ok(codes(cut).includes('damaged-photo'), JSON.stringify(cut.warnings));
+});
+
+test('plan asks title and category for every recipe in a bulk folder', async () => {
+  const cwd = tmp();
+  await photo(path.join(cwd, 'bulk', 'One', 'a.png'), 900, 900);
+  await photo(path.join(cwd, 'bulk', 'Two', 'a.png'), 900, 900);
+  const r = await quiet(() => images({ args: ['plan', 'bulk'], flags: {}, cwd }));
+  const need = JSON.parse(r.out).needsInput.filter((n) => !n.optional).map((n) => `${n.need}:${n.recipe}`);
+  assert.deepEqual(need, ['title:one', 'category:one', 'title:two', 'category:two']);
+});

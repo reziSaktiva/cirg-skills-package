@@ -48,7 +48,8 @@ export async function brightTextWarnings(roleName, base, boxes) {
     const { channels } = await sharp(base).extract({ left, top, width, height }).stats();
     const lum = luminance({ r: channels[0].mean, g: channels[1].mean, b: channels[2].mean });
     if (lum > BRIGHT_LIMIT) {
-      out.push({ code: 'text-on-bright', message: `${roleName}: the ${id.startsWith('recipe') ? 'title' : id === 'website' ? 'website' : 'category line'} sits on a bright area and may be hard to read. Crop so that part of the photo is darker or blurred.` });
+      const message = `${roleName}: the ${id.startsWith('recipe') ? 'title' : id === 'website' ? 'website' : 'category line'} sits on a bright area and may be hard to read. Crop so that part of the photo is darker or blurred.`;
+      if (!out.some((w) => w.message === message)) out.push({ code: 'text-on-bright', message });
     }
   }
   return out;
