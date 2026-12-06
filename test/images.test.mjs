@@ -132,3 +132,31 @@ test('apply says what is wrong when the plan has no title or an ingredient has n
   assert.equal(r.code, 1);
   assert.match(r.out, /needs .*labels/);
 });
+
+test('plan lists what to ask in needsInput, and nothing when the draft has it all', async () => {
+  const cwd = tmp();
+  await photo(path.join(cwd, 'bare', 'a.png'), 900, 900);
+  let r = await quiet(() => images({ args: ['plan', 'bare'], flags: {}, cwd }));
+  let out = JSON.parse(r.out);
+  assert.deepEqual(out.needsInput.map((n) => n.need), ['title', 'category', 'ingredients']);
+  assert.equal(out.needsInput[2].optional, true);
+  assert.equal(out.needsInput[0].recipe, 'bare');
+
+  await photo(path.join(cwd, 'full', 'Fudge Cake', 'a.png'), 900, 900);
+  fs.mkdirSync(path.join(cwd, 'drafts'));
+  fs.writeFileSync(path.join(cwd, 'drafts', 'fudge-cake.json'), JSON.stringify({
+    title: 'Fudge Cake', categories: ['Desserts'], recipe: { ingredients: [{ name: 'Cake', items: [{ name: 'Flour' }] }] },
+  }));
+  r = await quiet(() => images({ args: ['plan', 'full'], flags: {}, cwd }));
+  out = JSON.parse(r.out);
+  assert.deepEqual(out.needsInput, []);
+});
+
+test('plan flags a folder that mixes its own photos with recipe subfolders', async () => {
+  const cwd = tmp();
+  await photo(path.join(cwd, 'mix', 'loose.png'), 900, 900);
+  await photo(path.join(cwd, 'mix', 'other', 'b.png'), 900, 900);
+  const r = await quiet(() => images({ args: ['plan', 'mix'], flags: {}, cwd }));
+  const out = JSON.parse(r.out);
+  assert.deepEqual(out.needsInput[0], { need: 'mixed-folder', subfolders: ['other'] });
+});
