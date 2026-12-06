@@ -50,7 +50,7 @@ Run `npx --no-install cirg images auto <folder>`. It makes the crop plan, picks 
 
 Read `needsInput` in the result. If it lists anything that is not optional, nothing was rendered: ask about each item, one question at a time, then run the same command again with `--force` and the answers as flags (one recipe at a time): `--title="Chocolate Cake" --category=Desserts --seconds=30 --ingredients="Flour,Eggs"`.
 
-- `mixed-folder`: the folder holds photos and also recipe subfolders. Ask which to use: the loose photos as one recipe, or the subfolders as separate recipes.
+- `mixed-folder`: the folder holds photos and also recipe subfolders. Ask which to use. Loose photos as one recipe: run again with `--force --loose-only`. Subfolders as separate recipes: run `auto` on each subfolder path.
 - `title`, `category`: ask for it for that recipe. The category is one word like Desserts or Dinner.
 - `ingredients`: optional. Ask for the ingredient list only if an ingredient image will be made.
 

@@ -56,8 +56,11 @@ export function assignRoles(analyses, kinds = {}) {
   const byName = (name) => (name ? analyses.find((a) => a.file === name) : null);
   const ranked = [...analyses].sort((a, b) => b.score - a.score);
   // Photo kinds named by the editor or the agent win over the guesses below.
-  const main = byName(kinds.closeUp) ?? ranked[0];
-  const rest = ranked.filter((a) => a !== main);
+  // A photo the editor named is taken: the guesses for the other roles skip it.
+  const taken = new Set([kinds.closeUp, kinds.wide, kinds.side, kinds.flat].map(byName).filter(Boolean));
+  const free = ranked.filter((a) => !taken.has(a));
+  const main = byName(kinds.closeUp) ?? free[0] ?? ranked[0];
+  const rest = free.filter((a) => a !== main);
   const decent = rest.filter((a) => a.score >= main.score * 0.5);
   const tiktok = byName(kinds.wide) ?? [...decent].sort((a, b) => a.spread - b.spread)[0] ?? main;
   const featured = byName(kinds.side) ?? rest.find((a) => a !== tiktok && a.landscape) ?? rest.find((a) => a !== tiktok) ?? main;

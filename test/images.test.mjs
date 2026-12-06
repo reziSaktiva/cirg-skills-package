@@ -235,3 +235,54 @@ test('plan and auto take title, category, seconds and ingredients as flags', asy
   await assert.rejects(() => quiet(() => images({ args: ['plan', 'photos'], flags: { title: true, force: true }, cwd })), /equals sign/);
   await assert.rejects(() => quiet(() => images({ args: ['plan', 'photos'], flags: { seconds: 'soon', force: true }, cwd })), /number/);
 });
+
+test('auto: mixed folder blocks until --loose-only, and bulk runs render every recipe', async () => {
+  const cwd = tmp();
+  await dish(path.join(cwd, 'mix', 'a.jpg'), 0.5);
+  await dish(path.join(cwd, 'mix', 'raw', 'b.jpg'), 0.5);
+  const facts = { title: 'Pie', category: 'Dinner' };
+  let r = await quiet(() => images({ args: ['auto', 'mix'], flags: facts, cwd }));
+  let out = JSON.parse(r.out);
+  assert.equal(out.rendered, false);
+  assert.equal(out.needsInput[0].need, 'mixed-folder');
+  r = await quiet(() => images({ args: ['auto', 'mix'], flags: { ...facts, force: true, 'loose-only': true }, cwd }));
+  assert.equal(JSON.parse(r.out).rendered, true);
+
+  fs.mkdirSync(path.join(cwd, 'drafts'));
+  for (const [slug, title] of [['one', 'One'], ['two', 'Two']]) {
+    await dish(path.join(cwd, 'bulk', slug, 'a.jpg'), 0.5);
+    fs.writeFileSync(path.join(cwd, 'drafts', `${slug}.json`), JSON.stringify({ title, categories: ['Dinner'] }));
+  }
+  r = await quiet(() => images({ args: ['auto', 'bulk'], flags: {}, cwd }));
+  out = JSON.parse(r.out);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(out.rendered, true);
+  for (const slug of ['one', 'two']) assert.ok(fs.existsSync(path.join(cwd, 'results/images', slug, 'pinterest.jpg')), slug);
+});
+
+test('auto: a named photo is not reused for other roles; damaged JPEGs still analyse', async () => {
+  const { analyzePhoto, assignRoles } = await import('../src/images/auto.mjs');
+  const cwd = tmp();
+  const files = ['a', 'b', 'c'];
+  const a = [];
+  for (const [i, n] of files.entries()) {
+    await dish(path.join(cwd, `${n}.jpg`), 0.3 + i * 0.1);
+    a.push(await analyzePhoto(path.join(cwd, `${n}.jpg`), `${n}.jpg`));
+  }
+  const { outputs } = assignRoles(a, { flat: 'c.jpg' });
+  for (const [role, v] of Object.entries(outputs)) assert.notEqual(v.source, 'c.jpg', role);
+
+  const bad = path.join(cwd, 'bad.jpg');
+  const whole = fs.readFileSync(path.join(cwd, 'a.jpg'));
+  fs.writeFileSync(bad, whole.subarray(0, Math.floor(whole.length * 0.6)));
+  const got = await analyzePhoto(bad, 'bad.jpg');
+  assert.ok(Number.isFinite(got.score));
+});
+
+test('--seconds must be a whole number from 1 to 3600', async () => {
+  const cwd = tmp();
+  await dish(path.join(cwd, 'photos', 'Soup', 'a.jpg'), 0.5);
+  for (const bad of ['0.5', '1e3', '0', '-5', '99999']) {
+    await assert.rejects(() => quiet(() => images({ args: ['plan', 'photos'], flags: { seconds: bad, force: true }, cwd })), /whole number/, bad);
+  }
+});
