@@ -28,7 +28,7 @@ Run `npx --no-install cirg keywords plan`. It costs about 20 cents of DataForSEO
 
 ## Step 3. Review, then confirm
 
-Read `tableFile` and show its table in chat, then tell the editor they can also open it in `results/`. Mention how many rows were not checked and stay in AI Processing, and the cost. Then ask one question with clickable options (single choice, recommended first):
+Read `tableFile` and show its table in chat, then tell the editor they can also open it in `results/keywords/`. Mention how many rows were not checked and stay in AI Processing, and the cost. Then ask one question with clickable options (single choice, recommended first):
 
 1. "Yes, write them to Notion"
 2. "Cancel" (nothing is written; DataForSEO was already charged)

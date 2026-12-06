@@ -22,7 +22,7 @@ export default async function keywords({ args, cwd }) {
       databaseId: env.NOTION_KEYWORDS_DB,
     });
     const stamp = plan.createdAt.replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
-    const dir = path.join(cwd, 'results');
+    const dir = path.join(cwd, 'results', 'keywords');
     fs.mkdirSync(dir, { recursive: true });
     const jsonFile = path.join(dir, `keywords-${stamp}.json`);
     const mdFile = jsonFile.replace(/\.json$/, '.md');
