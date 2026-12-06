@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample, copyGuides } from '../src/commands/init.mjs';
+import { installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample, copyGuides, createResultFolders } from '../src/commands/init.mjs';
 import { formServer, renderForm } from '../src/commands/auth.mjs';
 import { SERVICES } from '../src/services.mjs';
 
@@ -147,4 +147,16 @@ test('PHOTO-GUIDE image sizes match skills/cirg-image-edit/references/formats.md
   const rows = [...formats.matchAll(/^\| ([a-z-]+) \| (\d+x\d+) \|/gm)];
   assert.equal(rows.length, 8);
   for (const [, role, size] of rows) assert.ok(guide.includes(`| ${role} | ${size} |`), `${role} ${size}`);
+});
+
+test('init makes results/<skill>/README.md for each output skill and never overwrites one', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-res-'));
+  const made = createResultFolders(dir);
+  assert.deepEqual(made.sort(), ['results/drafts/', 'results/images/', 'results/keywords/']);
+  for (const f of ['keywords', 'drafts', 'images']) assert.ok(fs.readFileSync(path.join(dir, 'results', f, 'README.md'), 'utf8').length > 50, f);
+  fs.writeFileSync(path.join(dir, 'results/images/README.md'), 'mine');
+  fs.writeFileSync(path.join(dir, 'results/images/keep.txt'), 'x');
+  assert.deepEqual(createResultFolders(dir), []);
+  assert.equal(fs.readFileSync(path.join(dir, 'results/images/README.md'), 'utf8'), 'mine');
+  assert.ok(fs.existsSync(path.join(dir, 'results/images/keep.txt')));
 });

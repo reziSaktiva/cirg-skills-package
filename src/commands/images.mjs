@@ -76,13 +76,11 @@ async function auto(ctx) {
     const { outputs, ingredientCandidate } = assignRoles(analyses, kinds);
     for (const [role, v] of Object.entries(outputs)) Object.assign(p.outputs[role], v);
     const planFile = writePlan(p, cwd);
-    const sourcesSheet = path.join(path.dirname(planFile), 'sources-sheet.jpg');
-    await contactSheet(p.sources.map((src) => ({ role: src.file, file: path.join(folder, src.file) })), sourcesSheet);
-    recipes.push({ recipe: p.recipe, planFile: path.relative(cwd, planFile), sourcesSheet: path.relative(cwd, sourcesSheet), assigned: Object.fromEntries(Object.entries(outputs).map(([r, v]) => [r, v.source])), ingredientCandidate });
+    recipes.push({ recipe: p.recipe, planFile: path.relative(cwd, planFile), assigned: Object.fromEntries(Object.entries(outputs).map(([r, v]) => [r, v.source])), ingredientCandidate });
   }
   const ask = needsInput(built.map((b) => b.plan), flags['loose-only'] ? [] : strayFolders(dir));
   const confidence = named.length ? 'named' : built.some((b) => b.plan.sources.length > 1) ? 'low' : 'high';
-  const note = confidence === 'low' ? 'Photo kinds were guessed from sharpness only. Check the assigned photos against sources-sheet.jpg before using the images.' : undefined;
+  const note = confidence === 'low' ? 'Photo kinds were guessed from sharpness only. Check the assigned photos by looking at the original photos before using the images.' : undefined;
   const blocking = ask.filter((n) => !n.optional);
   if (blocking.length) {
     console.log(JSON.stringify({ confidence, note, recipes, needsInput: ask, rendered: false, nextStep: 'Ask about each item in needsInput (one question at a time), put the answers in the crop plans, then run: npx --no-install cirg images apply results/images' }, null, 2));
