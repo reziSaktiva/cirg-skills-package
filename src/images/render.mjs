@@ -97,7 +97,7 @@ export async function contactSheet(files, outFile) {
   for (let i = 0; i < files.length; i++) {
     const x = (i % cols) * (cellW + 20) + 20;
     const y = Math.floor(i / cols) * (cellH + 60) + 20;
-    const thumb = await sharp(files[i].file).resize(cellW, cellH, { fit: 'inside' }).png().toBuffer();
+    const thumb = await sharp(files[i].file, { failOn: 'none' }).resize(cellW, cellH, { fit: 'inside' }).png().toBuffer();
     const m = await sharp(thumb).metadata();
     layers.push({ input: thumb, left: x + Math.round((cellW - m.width) / 2), top: y });
     labels.push(`<path d="${textPath({ family: 'Khula', weight: 700, text: files[i].role, size: 22, x, y: y + cellH + 30 }).d}" fill="#333"/>`);

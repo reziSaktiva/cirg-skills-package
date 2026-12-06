@@ -44,25 +44,29 @@ Start with: "I'll look at your photos, pick the best one for each image, show yo
 
 Run `npx --no-install cirg check cirg-image-edit`. If `fonts.missing` is not empty, stop and say the brand fonts are missing from the install: they should run the install command again in this folder (`init`), and tell the team lead if it still fails. For any other problem, point them to `guides/TROUBLESHOOTING.md`.
 
-## Step 2. Plan and ask
+## Step 2. Plan, pick and ask
 
-Run `npx --no-install cirg images plan <folder>`. It writes `results/images/<recipe>/crop-plan.json` for each recipe (format in `references/crop-plan.md`) and fills title, category and ingredients from `drafts/<slug>.json` when a draft exists.
+Run `npx --no-install cirg images auto <folder>`. It makes the crop plan, picks a photo and crop centre for each image from sharpness and where the detail is, and renders straight away when nothing is missing. It fills title, category and ingredients from `drafts/<slug>.json` when a draft exists.
 
-Read `needsInput` in the result and ask about each item, one question at a time:
+Read `needsInput` in the result. If it lists anything that is not optional, nothing was rendered: ask about each item, one question at a time, then run the same command again with `--force` and the answers as flags (one recipe at a time): `--title="Chocolate Cake" --category=Desserts --seconds=30 --ingredients="Flour,Eggs"`.
 
 - `mixed-folder`: the folder holds photos and also recipe subfolders. Ask which to use: the loose photos as one recipe, or the subfolders as separate recipes.
 - `title`, `category`: ask for it for that recipe. The category is one word like Desserts or Dinner.
 - `ingredients`: optional. Ask for the ingredient list only if an ingredient image will be made.
 
-Also ask once per run how many seconds the video recipe takes (default 30), and put the answer in `seconds` for every recipe. Skip it when the tiktok cover is not being made.
+Also ask once per run how many seconds the video recipe takes (default 30), unless the tiktok cover is not being made. In a bulk run the flags do not work: put the answers in each recipe's `crop-plan.json` instead (format in `references/crop-plan.md`) and run `apply results/images`.
 
 If the command says a crop plan already exists, that recipe was done before: ask whether to change it (use Edit mode) or start over (`--force`).
 
-## Step 3. Look and choose
+`auto` cannot tell a close-up from a flat lay, so check its photo choices (Step 3).
 
-Open every photo in the recipe's folder and name its kind: close-up, wide shot, side view or flat lay (`references/formats.md`). Pick the sharpest, best-lit photo of each kind for the roles that need it. Reject blurry, dark, or cluttered photos. If a role has no suitable photo, leave its `source` as null and say so; never stretch a wrong kind of photo to fill it.
+## Step 3. Check and correct the choices
 
-Crop each role so the text has room, in source-photo pixels (`crop`):
+`auto` wrote `sources-sheet.jpg` (every photo with its file name) and `contact-sheet.jpg` (the finished images). Open both. Name each photo's kind: close-up, wide shot, side view or flat lay (`references/formats.md`). Reject blurry, dark or cluttered photos. If a role has no suitable photo, say so; never stretch a wrong kind of photo to fill it.
+
+If a choice is wrong, run `auto` again with `--force` and name the photos: `--close-up=a.jpg --wide=b.jpg --side=c.jpg --flat=d.jpg` (one recipe at a time; add the title flags again if there is no draft). To fix only one image, edit that role's `source` or `crop` in `crop-plan.json` and run `apply <plan> --only=<role>`.
+
+Crop rules, when you set a `crop` yourself (source-photo pixels):
 
 - pinterest, story, cover: keep the top third calm (title goes there) and the dish in the middle; for pinterest and cover keep the bottom 10% free of important detail (website goes there).
 - pinterest-hidden: dish in the middle; bottom 15% free.
@@ -70,17 +74,17 @@ Crop each role so the text has room, in source-photo pixels (`crop`):
 - instagram-post, featured: no text; centre the dish.
 - cover and pinterest white text needs a darker or blurred area behind the title; prefer a crop where the top is the background, not a white plate.
 
-Show the editor one table per run before rendering: recipe, role, chosen photo file. In a bulk run, one table for all recipes. Ask: "Render these?" and change what they correct.
+Show the editor one table per run: recipe, role, chosen photo file. In a bulk run, one table for all recipes. Ask: "Happy with these?" and change what they correct.
 
 ## Step 4. Ingredient labels
 
-Only when the ingredient image is being made. Write `labels`: one per ingredient visible, text the short common name (1 to 3 words, "Plain Flour", not "plain flour, sifted"), plus `x`,`y` the label's centre in the 1922x1281 output. Place each label just above or beside its item, never over it, never overlapping another label or leaving the image.
+Only when the ingredient image is being made. `auto` never renders it, because it needs labels; it only suggests a photo as `ingredientCandidate` (check that it really is the flat lay of separate ingredients). Set `outputs.ingredient.source` to that photo in `crop-plan.json`, then write `labels`: one per ingredient visible, text the short common name (1 to 3 words, "Plain Flour", not "plain flour, sifted"), plus `x`,`y` the label's centre in the 1922x1281 output. Place each label just above or beside its item, never over it, never overlapping another label or leaving the image.
 
 Then render only this image: `npx --no-install cirg images apply <plan> --only=ingredient`. Open `ingredient.jpg`, fix any label that overlaps something or sits far from its item, and render again until it is clean. This is the only image with a check before the final render. If the labels cannot be made clean after 3 tries, render the other images anyway and tell the editor the ingredient image needs a look.
 
 ## Step 5. Render
 
-Run `npx --no-install cirg images apply <plan or results/images>`, adding `--only=<role,role>` in "some images only" mode. It writes `results/images/<recipe>/<role>.jpg` and `contact-sheet.jpg`. Open the contact sheet: check each title fits and is readable, no text sits on a bright patch, and nothing important is cut off. Fix a single image by editing its `crop` and running again with `--only=<role>`.
+`auto` already rendered everything except the ingredient image. Use `npx --no-install cirg images apply <plan or results/images>` for the rest: after hand edits, and with `--only=<role,role>` in "some images only" mode. It writes `results/images/<recipe>/<role>.jpg` and `contact-sheet.jpg`. Open the contact sheet: check each title fits and is readable, no text sits on a bright patch, and nothing important is cut off. (The command may also list warnings on an image; fix those too.) Fix a single image by editing its `crop` and running again with `--only=<role>`.
 
 If a role fails, the result says why in `failed`; fix the plan and run again.
 

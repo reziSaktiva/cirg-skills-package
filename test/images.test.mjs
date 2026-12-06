@@ -160,3 +160,78 @@ test('plan flags a folder that mixes its own photos with recipe subfolders', asy
   const out = JSON.parse(r.out);
   assert.deepEqual(out.needsInput[0], { need: 'mixed-folder', subfolders: ['other'] });
 });
+
+// A grey photo with a stripy "dish" whose centre is at xFrac; blur makes it unsharp.
+async function dish(file, xFrac, blur = 0, w = 1800, h = 1200) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const cx = Math.round(w * xFrac);
+  const stripes = Array.from({ length: 24 }, (_, i) => `<rect x="${cx - 240 + i * 20}" y="${h / 2 - 200}" width="10" height="400" fill="${i % 2 ? '#222' : '#eee'}"/>`).join('');
+  let img = sharp({ create: { width: w, height: h, channels: 3, background: '#808080' } })
+    .composite([{ input: Buffer.from(`<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">${stripes}</svg>`) }]);
+  if (blur) img = sharp(await img.png().toBuffer()).blur(blur);
+  await img.jpeg().toFile(file);
+}
+
+test('auto picks the sharpest photo for the close-ups and centres the crop on the dish', async () => {
+  const { analyzePhoto, assignRoles } = await import('../src/images/auto.mjs');
+  const cwd = tmp();
+  await dish(path.join(cwd, 'sharp-left.jpg'), 0.3);
+  await dish(path.join(cwd, 'blurry.jpg'), 0.5, 12);
+  const a = [await analyzePhoto(path.join(cwd, 'sharp-left.jpg'), 'sharp-left.jpg'), await analyzePhoto(path.join(cwd, 'blurry.jpg'), 'blurry.jpg')];
+  assert.ok(a[0].score > a[1].score);
+  const { outputs } = assignRoles(a);
+  assert.equal(outputs.pinterest.source, 'sharp-left.jpg');
+  assert.ok(outputs.pinterest.focus.x < 0.4, JSON.stringify(outputs.pinterest.focus));
+  assert.equal(outputs['instagram-post'].source, 'sharp-left.jpg');
+});
+
+test('auto stops with needsInput when title or category is missing, and renders when the draft has them', async () => {
+  const cwd = tmp();
+  await dish(path.join(cwd, 'photos', 'Fudge Cake', 'a.jpg'), 0.5);
+  await dish(path.join(cwd, 'photos', 'Fudge Cake', 'b.jpg'), 0.4);
+  let r = await quiet(() => images({ args: ['auto', 'photos'], flags: {}, cwd }));
+  let out = JSON.parse(r.out);
+  assert.equal(out.rendered, false);
+  assert.deepEqual(out.needsInput.filter((n) => !n.optional).map((n) => n.need), ['title', 'category']);
+  assert.ok(!fs.existsSync(path.join(cwd, 'results/images/fudge-cake/pinterest.jpg')));
+
+  fs.mkdirSync(path.join(cwd, 'drafts'));
+  fs.writeFileSync(path.join(cwd, 'drafts', 'fudge-cake.json'), JSON.stringify({ title: 'Fudge Cake', categories: ['Desserts'], recipe: { ingredients: [{ name: 'x', items: [{ name: 'Flour' }] }] } }));
+  r = await quiet(() => images({ args: ['auto', 'photos'], flags: { force: true }, cwd }));
+  out = JSON.parse(r.out);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(out.rendered, true);
+  const dir = path.join(cwd, 'results/images/fudge-cake');
+  for (const role of ROLE_NAMES.filter((n) => n !== 'ingredient')) assert.ok(fs.existsSync(path.join(dir, `${role}.jpg`)), role);
+  assert.ok(!fs.existsSync(path.join(dir, 'ingredient.jpg')));
+  assert.ok(fs.existsSync(path.join(dir, 'sources-sheet.jpg')));
+});
+
+test('auto honours photos named with --close-up/--wide/--side/--flat and rejects bad names', async () => {
+  const cwd = tmp();
+  for (const n of ['a', 'b', 'c', 'd']) await dish(path.join(cwd, 'photos', 'Pie', `${n}.jpg`), 0.5);
+  const flags = { 'close-up': 'a.jpg', wide: 'b.jpg', side: 'c.jpg', flat: 'd.jpg' };
+  const r = await quiet(() => images({ args: ['auto', 'photos'], flags, cwd }));
+  const out = JSON.parse(r.out);
+  assert.equal(out.recipes[0].assigned.pinterest, 'a.jpg');
+  assert.equal(out.recipes[0].assigned['tiktok-cover'], 'b.jpg');
+  assert.equal(out.recipes[0].assigned.featured, 'c.jpg');
+  assert.equal(out.recipes[0].ingredientCandidate, 'd.jpg');
+  await assert.rejects(() => quiet(() => images({ args: ['auto', 'photos'], flags: { 'close-up': 'nope.jpg', force: true }, cwd })), /not in/);
+  await dish(path.join(cwd, 'bulk', 'one', 'a.jpg'), 0.5);
+  await dish(path.join(cwd, 'bulk', 'two', 'a.jpg'), 0.5);
+  await assert.rejects(() => quiet(() => images({ args: ['auto', 'bulk'], flags: { wide: 'a.jpg' }, cwd })), /one recipe at a time/);
+});
+
+test('plan and auto take title, category, seconds and ingredients as flags', async () => {
+  const cwd = tmp();
+  await dish(path.join(cwd, 'photos', 'Soup', 'a.jpg'), 0.5);
+  const flags = { title: 'Tomato Soup', category: 'Dinner', seconds: '45', ingredients: 'Tomatoes, Basil' };
+  const r = await quiet(() => images({ args: ['plan', 'photos'], flags, cwd }));
+  const out = JSON.parse(r.out);
+  assert.deepEqual(out.needsInput, []);
+  const plan = JSON.parse(fs.readFileSync(path.join(cwd, 'results/images/soup/crop-plan.json'), 'utf8'));
+  assert.deepEqual([plan.title, plan.category, plan.seconds, plan.ingredients], ['Tomato Soup', 'Dinner', 45, ['Tomatoes', 'Basil']]);
+  await assert.rejects(() => quiet(() => images({ args: ['plan', 'photos'], flags: { title: true, force: true }, cwd })), /equals sign/);
+  await assert.rejects(() => quiet(() => images({ args: ['plan', 'photos'], flags: { seconds: 'soon', force: true }, cwd })), /number/);
+});
