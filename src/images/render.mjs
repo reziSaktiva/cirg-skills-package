@@ -57,7 +57,7 @@ export async function renderRole(roleName, spec, recipe, sourceFile) {
   const role = ROLES[roleName];
   const size = uprightSize(await sharp(sourceFile).metadata());
   const crop = resolveCrop(spec, size.width, size.height, role.width / role.height);
-  let img = sharp(sourceFile).rotate().extract(crop).resize(role.width, role.height, { fit: 'cover' });
+  let img = sharp(sourceFile, { failOn: 'none' }).rotate().extract(crop).resize(role.width, role.height, { fit: 'cover' });
   const layers = [];
   let fitted = {};
   let missing = [];

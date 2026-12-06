@@ -68,8 +68,8 @@ test('check reports the image skill as ready when fonts are bundled', async () =
 test('plan reads recipe facts from the draft, then apply writes all eight roles and a contact sheet', async () => {
   const cwd = tmp();
   await photo(path.join(cwd, 'photos', 'Fudge Cake', 'a.png'), 1800, 1200);
-  fs.mkdirSync(path.join(cwd, 'drafts'));
-  fs.writeFileSync(path.join(cwd, 'drafts', 'fudge-cake.json'), JSON.stringify({
+  fs.mkdirSync(path.join(cwd, 'results/drafts'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'results/drafts', 'fudge-cake.json'), JSON.stringify({
     title: 'Fudge Cake', categories: ['Recipes', 'Desserts'],
     recipe: { ingredients: [{ name: 'Cake', items: [{ name: 'Plain Flour' }, { name: 'Cocoa' }] }] },
   }));
@@ -160,4 +160,40 @@ test('render warns when the cropped area is small or the title had to shrink a l
   assert.ok(codes(long).includes('text-shrunk'), JSON.stringify(long.warnings));
   const ok = await renderRole('pinterest', { source: 'big.jpg', crop: null }, recipe(), path.join(cwd, 'big.jpg'));
   assert.deepEqual(ok.warnings, []);
+});
+
+test('plan lists what to ask in needsInput, and nothing when the draft has it all', async () => {
+  const cwd = tmp();
+  await photo(path.join(cwd, 'bare', 'a.png'), 900, 900);
+  let r = await quiet(() => images({ args: ['plan', 'bare'], flags: {}, cwd }));
+  let out = JSON.parse(r.out);
+  assert.deepEqual(out.needsInput.map((n) => n.need), ['title', 'category', 'ingredients']);
+  assert.equal(out.needsInput[2].optional, true);
+  assert.equal(out.needsInput[0].recipe, 'bare');
+
+  await photo(path.join(cwd, 'full', 'Fudge Cake', 'a.png'), 900, 900);
+  fs.mkdirSync(path.join(cwd, 'drafts'));
+  fs.writeFileSync(path.join(cwd, 'drafts', 'fudge-cake.json'), JSON.stringify({
+    title: 'Fudge Cake', categories: ['Desserts'], recipe: { ingredients: [{ name: 'Cake', items: [{ name: 'Flour' }] }] },
+  }));
+  r = await quiet(() => images({ args: ['plan', 'full'], flags: {}, cwd }));
+  out = JSON.parse(r.out);
+  assert.deepEqual(out.needsInput, []);
+});
+
+test('plan flags a folder that mixes its own photos with recipe subfolders', async () => {
+  const cwd = tmp();
+  await photo(path.join(cwd, 'mix', 'loose.png'), 900, 900);
+  await photo(path.join(cwd, 'mix', 'other', 'b.png'), 900, 900);
+  const r = await quiet(() => images({ args: ['plan', 'mix'], flags: {}, cwd }));
+  const out = JSON.parse(r.out);
+  assert.deepEqual(out.needsInput[0], { need: 'mixed-folder', subfolders: ['other'] });
+});
+
+test('text outlines never contain NaN (category line "Desserts Recipe")', async () => {
+  const { textPath } = await import('../src/images/text.mjs');
+  for (const family of ['Ms Madi', 'Lovelo', 'Khula', 'Gabriola']) {
+    const p = textPath({ family, weight: 400, text: 'Desserts Recipe CHOCOLATE', size: 96, x: 500, y: 1353, anchor: 'middle' });
+    assert.ok(!/NaN|undefined|Infinity/.test(p.d), family);
+  }
 });

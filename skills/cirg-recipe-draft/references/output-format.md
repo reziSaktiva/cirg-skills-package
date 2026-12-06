@@ -1,6 +1,6 @@
 # Output format
 
-You write one file, `drafts/<slug>.json`. `npx --no-install cirg wp validate` checks it and `npx --no-install cirg wp create-draft` sends it. The editor never sees the JSON; they see the message from SKILL.md step 6.
+You write one file, `results/drafts/<slug>.json`. `npx --no-install cirg wp validate` checks it and `npx --no-install cirg wp create-draft` sends it. The editor never sees the JSON; they see the message from SKILL.md step 6.
 
 ```json
 {
