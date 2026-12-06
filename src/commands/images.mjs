@@ -3,12 +3,14 @@ import path from 'node:path';
 import { buildPlan, findRecipeFolders, needsInput, slugify, strayFolders, validatePlan } from '../images/plan.mjs';
 import { ROLE_NAMES } from '../images/roles.mjs';
 import { contactSheet, renderRole } from '../images/render.mjs';
+import { analyzePhoto, assignRoles } from '../images/auto.mjs';
 
 const OUT_ROOT = path.join('results', 'images');
 const PLAN_FILE = 'crop-plan.json';
 
-async function plan({ args, flags, cwd }) {
-  if (!args[0]) throw new Error('Usage: cirg images plan <photo-folder>   (one recipe, or a folder of recipe folders)');
+/** Reads the folder and writes one crop plan per recipe. Returns { dir, built, summaries }. */
+async function makePlans({ args, flags, cwd }, usage) {
+  if (!args[0]) throw new Error(usage);
   const dir = path.resolve(cwd, args[0]);
   if (!fs.existsSync(dir)) throw new Error(`Folder not found: ${args[0]}`);
   const folders = findRecipeFolders(dir);
@@ -20,20 +22,76 @@ async function plan({ args, flags, cwd }) {
     const existing = slugs.filter((s) => fs.existsSync(path.join(cwd, OUT_ROOT, s, PLAN_FILE)));
     if (existing.length) throw new Error(`A crop plan already exists for: ${existing.join(', ')}. Planning again would erase its choices. Use --force to start over.`);
   }
-  const out = [];
+  const facts = { title: flags.title, category: flags.category, seconds: flags.seconds, ingredients: flags.ingredients };
+  const given = Object.entries(facts).filter(([, v]) => v !== undefined);
+  if (given.some(([, v]) => typeof v !== 'string')) throw new Error('Use --title="..." --category=... --seconds=30 --ingredients="Flour,Eggs" (with an equals sign).');
+  if (given.length && folders.length > 1) throw new Error('--title, --category, --seconds and --ingredients work for one recipe at a time. For several recipes, fill each crop-plan.json.');
+  if (facts.seconds !== undefined && !(/^\d{1,4}$/.test(facts.seconds) && Number(facts.seconds) >= 1 && Number(facts.seconds) <= 3600)) throw new Error('--seconds must be a whole number like 30.');
   const built = [];
+  const summaries = [];
   for (const [i, f] of folders.entries()) {
     const p = await buildPlan(f, cwd, slugs[i]);
-    built.push(p);
-    const outDir = path.join(cwd, OUT_ROOT, p.recipe);
-    fs.mkdirSync(outDir, { recursive: true });
-    const planFile = path.join(outDir, PLAN_FILE);
-    fs.writeFileSync(planFile, JSON.stringify(p, null, 2));
-    out.push({ recipe: p.recipe, planFile: path.relative(cwd, planFile), photos: p.sources.length, titleKnown: !!p.title, categoryKnown: !!p.category, ingredients: p.ingredients.length });
+    if (facts.title) p.title = facts.title;
+    if (facts.category) p.category = facts.category;
+    if (facts.seconds) p.seconds = Number(facts.seconds);
+    if (facts.ingredients) p.ingredients = facts.ingredients.split(',').map((x) => x.trim()).filter(Boolean);
+    built.push({ plan: p, folder: f });
+    summaries.push({ recipe: p.recipe, photos: p.sources.length, titleKnown: !!p.title, categoryKnown: !!p.category, ingredients: p.ingredients.length });
   }
-  const ask = needsInput(built, strayFolders(dir));
-  console.log(JSON.stringify({ recipes: out, needsInput: ask, nextStep: 'Ask about each item in needsInput (one question at a time). Then view each photo, fill outputs[role].source and crop, then: npx --no-install cirg images apply <planFile or results/images>' }, null, 2));
+  return { dir, built, summaries };
+}
+
+function writePlan(p, cwd) {
+  const outDir = path.join(cwd, OUT_ROOT, p.recipe);
+  fs.mkdirSync(outDir, { recursive: true });
+  const planFile = path.join(outDir, PLAN_FILE);
+  fs.writeFileSync(planFile, JSON.stringify(p, null, 2));
+  return planFile;
+}
+
+async function plan(ctx) {
+  const { flags } = ctx;
+  const { dir, built, summaries } = await makePlans(ctx, 'Usage: cirg images plan <photo-folder>   (one recipe, or a folder of recipe folders)');
+  const recipes = built.map(({ plan: p }, i) => ({ recipe: p.recipe, planFile: path.relative(ctx.cwd, writePlan(p, ctx.cwd)), ...summaries[i] }));
+  const ask = needsInput(built.map((b) => b.plan), flags['loose-only'] ? [] : strayFolders(dir));
+  console.log(JSON.stringify({ recipes, needsInput: ask, nextStep: 'Ask about each item in needsInput (one question at a time). Then view each photo, fill outputs[role].source and crop, then: npx --no-install cirg images apply <planFile or results/images>' }, null, 2));
   return 0;
+}
+
+// Plans, picks photos and crops by itself, and renders when nothing is missing.
+async function auto(ctx) {
+  const { cwd, flags } = ctx;
+  const { dir, built } = await makePlans(ctx, 'Usage: cirg images auto <photo-folder>   (one recipe, or a folder of recipe folders)');
+  const kinds = { closeUp: flags['close-up'], wide: flags.wide, side: flags.side, flat: flags.flat };
+  const named = Object.entries(kinds).filter(([, v]) => v !== undefined);
+  if (named.some(([, v]) => typeof v !== 'string')) throw new Error('Use --close-up=file --wide=file --side=file --flat=file (with an equals sign).');
+  if (named.length && built.length > 1) throw new Error('Naming photos with --close-up, --wide, --side or --flat works for one recipe at a time. Run auto once per recipe folder.');
+  const recipes = [];
+  for (const { plan: p, folder } of built) {
+    for (const [, v] of named) {
+      if (!p.sources.some((s) => s.file === v)) throw new Error(`Photo "${v}" is not in ${path.relative(cwd, folder) || '.'}. Photos: ${p.sources.map((s) => s.file).join(', ')}`);
+    }
+    const analyses = [];
+    for (const s of p.sources) analyses.push(await analyzePhoto(path.join(folder, s.file), s.file));
+    const { outputs, ingredientCandidate } = assignRoles(analyses, kinds);
+    for (const [role, v] of Object.entries(outputs)) Object.assign(p.outputs[role], v);
+    const planFile = writePlan(p, cwd);
+    const sourcesSheet = path.join(path.dirname(planFile), 'sources-sheet.jpg');
+    await contactSheet(p.sources.map((src) => ({ role: src.file, file: path.join(folder, src.file) })), sourcesSheet);
+    recipes.push({ recipe: p.recipe, planFile: path.relative(cwd, planFile), sourcesSheet: path.relative(cwd, sourcesSheet), assigned: Object.fromEntries(Object.entries(outputs).map(([r, v]) => [r, v.source])), ingredientCandidate });
+  }
+  const ask = needsInput(built.map((b) => b.plan), flags['loose-only'] ? [] : strayFolders(dir));
+  const confidence = named.length ? 'named' : built.some((b) => b.plan.sources.length > 1) ? 'low' : 'high';
+  const note = confidence === 'low' ? 'Photo kinds were guessed from sharpness only. Check the assigned photos against sources-sheet.jpg before using the images.' : undefined;
+  const blocking = ask.filter((n) => !n.optional);
+  if (blocking.length) {
+    console.log(JSON.stringify({ confidence, note, recipes, needsInput: ask, rendered: false, nextStep: 'Ask about each item in needsInput (one question at a time), put the answers in the crop plans, then run: npx --no-install cirg images apply results/images' }, null, 2));
+    return 0;
+  }
+  const results = [];
+  for (const r of recipes) results.push(await applyOne(path.resolve(cwd, r.planFile), cwd, null));
+  console.log(JSON.stringify({ confidence, note, recipes, needsInput: ask, rendered: true, results, nextStep: 'Open each contact sheet and fix warnings. The ingredient image needs labels: set outputs.ingredient.source to the ingredientCandidate and add labels, then apply --only=ingredient.' }, null, 2));
+  return results.every((r) => r.ok) ? 0 : 1;
 }
 
 function findPlans(target) {
@@ -97,6 +155,7 @@ export default async function images(ctx) {
   const sub = ctx.args[0];
   const rest = { ...ctx, args: ctx.args.slice(1) };
   if (sub === 'plan') return plan(rest);
+  if (sub === 'auto') return auto(rest);
   if (sub === 'apply') return apply(rest);
-  throw new Error('Usage: cirg images plan <photo-folder> | cirg images apply [plan.json|folder] [--only=role,role]');
+  throw new Error('Usage: cirg images plan <photo-folder> | cirg images auto <photo-folder> | cirg images apply [plan.json|folder] [--only=role,role]');
 }
