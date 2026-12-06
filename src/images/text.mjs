@@ -36,6 +36,20 @@ export function loadFont(family, weight = 400) {
   return cache.get(file);
 }
 
+// opentype.js's own toPathData can emit NaN for some glyphs (it drops letters
+// like "r" and "t" from the picture), so write the path data ourselves.
+const num = (v) => String(Math.round(v * 100) / 100);
+function pathData(commands) {
+  return commands.map((c) => {
+    switch (c.type) {
+      case 'M': case 'L': return `${c.type}${num(c.x)} ${num(c.y)}`;
+      case 'Q': return `Q${num(c.x1)} ${num(c.y1)} ${num(c.x)} ${num(c.y)}`;
+      case 'C': return `C${num(c.x1)} ${num(c.y1)} ${num(c.x2)} ${num(c.y2)} ${num(c.x)} ${num(c.y)}`;
+      default: return 'Z';
+    }
+  }).join('');
+}
+
 function layout(font, text, size, letterSpacing) {
   const scale = size / font.unitsPerEm;
   const glyphs = font.stringToGlyphs(text);
@@ -73,6 +87,6 @@ export function textPath({ family, weight, text, size, x, y, anchor = 'start', l
   }
   const x0 = anchor === 'middle' ? x - l.width / 2 : anchor === 'end' ? x - l.width : x;
   const missing = [...new Set([...text].filter((ch) => ch.trim() && font.charToGlyphIndex(ch) === 0))];
-  const d = l.items.map(({ g, x: gx }) => g.getPath(x0 + gx, y, s).toPathData(2)).join('');
-  return { d, width: l.width, size: s, missing };
+  const d = l.items.map(({ g, x: gx }) => pathData(g.getPath(x0 + gx, y, s).commands)).join('');
+  return { d, width: l.width, size: s, missing, anchorX: anchor === 'middle' ? x : anchor === 'end' ? x - l.width / 2 : x + l.width / 2 };
 }

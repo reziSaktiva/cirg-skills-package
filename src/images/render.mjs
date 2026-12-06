@@ -2,6 +2,7 @@ import sharp from 'sharp';
 import { ROLES } from './roles.mjs';
 import { fillPattern, readPattern } from './pattern.mjs';
 import { measureText, textPath } from './text.mjs';
+import { sizeWarnings, brightTextWarnings } from './checks.mjs';
 
 const QUALITY = 92;
 
@@ -55,15 +56,20 @@ async function labelBuffer(text) {
 export async function renderRole(roleName, spec, recipe, sourceFile) {
   const role = ROLES[roleName];
   const size = uprightSize(await sharp(sourceFile).metadata());
+  const damaged = await sharp(sourceFile, { failOn: 'warning' }).resize(16, 16, { fit: 'inside' }).raw().toBuffer().then(() => false, () => true);
   const crop = resolveCrop(spec, size.width, size.height, role.width / role.height);
-  let img = sharp(sourceFile).rotate().extract(crop).resize(role.width, role.height, { fit: 'cover' });
+  let img = sharp(sourceFile, { failOn: 'none' }).rotate().extract(crop).resize(role.width, role.height, { fit: 'cover' });
   const layers = [];
   let fitted = {};
   let missing = [];
+  let boxes = {};
+  let patternSvg = null;
   if (role.pattern) {
-    const { svg, fitted: f, missing: m } = fillPattern(readPattern(role.pattern), role.text(recipe));
+    const { svg, fitted: f, missing: m, boxes: b } = fillPattern(readPattern(role.pattern), role.text(recipe));
     fitted = f;
     missing = m;
+    boxes = b;
+    patternSvg = readPattern(role.pattern);
     const box = role.box;
     layers.push({
       input: await svgPng(svg),
@@ -82,8 +88,20 @@ export async function renderRole(roleName, spec, recipe, sourceFile) {
       });
     }
   }
-  if (layers.length) img = sharp(await img.png().toBuffer()).composite(layers);
-  return { buffer: await img.jpeg({ quality: QUALITY, mozjpeg: true }).toBuffer(), crop, fitted, missing };
+  const warnings = sizeWarnings(roleName, role, crop, fitted, role.pattern);
+  if (damaged) warnings.push({ code: 'damaged-photo', message: `${roleName}: the photo file is damaged or cut short, so part of the image may be missing or grey. Use another photo or export it again.` });
+  if (missing.length) warnings.push({ code: 'missing-glyph', message: `${roleName}: the font has no glyph for: ${missing.join(' ')}. Those characters are drawn as empty boxes.` });
+  if (layers.length) {
+    const photo = await img.png().toBuffer();
+    // White text on a bright patch: look at the picture with the gradients but without the text.
+    if (patternSvg && !role.box) {
+      const noText = fillPattern(patternSvg, Object.fromEntries([...patternSvg.matchAll(/<text\b[^>]*\bid="([^"]+)"/g)].map((m) => [m[1], ''])));
+      const base = await sharp(photo).composite([{ input: await svgPng(noText.svg), left: 0, top: 0 }]).png().toBuffer();
+      warnings.push(...await brightTextWarnings(roleName, base, boxes));
+    }
+    img = sharp(photo).composite(layers);
+  }
+  return { buffer: await img.jpeg({ quality: QUALITY, mozjpeg: true }).toBuffer(), crop, fitted, missing, warnings };
 }
 
 /** Grid of every output with its role name, so the whole set can be checked at once. */
@@ -97,7 +115,7 @@ export async function contactSheet(files, outFile) {
   for (let i = 0; i < files.length; i++) {
     const x = (i % cols) * (cellW + 20) + 20;
     const y = Math.floor(i / cols) * (cellH + 60) + 20;
-    const thumb = await sharp(files[i].file).resize(cellW, cellH, { fit: 'inside' }).png().toBuffer();
+    const thumb = await sharp(files[i].file, { failOn: 'none' }).resize(cellW, cellH, { fit: 'inside' }).png().toBuffer();
     const m = await sharp(thumb).metadata();
     layers.push({ input: thumb, left: x + Math.round((cellW - m.width) / 2), top: y });
     labels.push(`<path d="${textPath({ family: 'Khula', weight: 700, text: files[i].role, size: 22, x, y: y + cellH + 30 }).d}" fill="#333"/>`);
