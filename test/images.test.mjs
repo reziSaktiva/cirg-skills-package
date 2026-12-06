@@ -233,7 +233,7 @@ test('auto stops with needsInput when title or category is missing, and renders 
   const dir = path.join(cwd, 'results/images/fudge-cake');
   for (const role of ROLE_NAMES.filter((n) => n !== 'ingredient')) assert.ok(fs.existsSync(path.join(dir, `${role}.jpg`)), role);
   assert.ok(!fs.existsSync(path.join(dir, 'ingredient.jpg')));
-  assert.ok(fs.existsSync(path.join(dir, 'sources-sheet.jpg')));
+  assert.ok(!fs.existsSync(path.join(dir, 'sources-sheet.jpg')));
 });
 
 test('auto honours photos named with --close-up/--wide/--side/--flat and rejects bad names', async () => {
