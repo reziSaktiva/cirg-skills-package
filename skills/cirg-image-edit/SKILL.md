@@ -19,7 +19,7 @@ The user is a content editor, not a developer: plain English, no raw JSON, comma
 
 Ask one question per message, then stop and wait. Never put two questions in one message. Give 2 to 4 numbered options with the recommended one first, marked "(Recommended)", and say "Reply with the number, or tell me in your own words." Use clickable options only if the app has them. Say in one sentence why you ask. Skip any question already answered.
 
-When you are unsure what the editor wants, or a step cannot go on, do not guess: ask. After 3 questions in a row, stop asking and offer "Run it with my best guess?". Ask when any of these is true:
+When you are unsure what the editor wants, or a step cannot go on, do not guess: ask. After 3 questions in a row, stop asking and offer "Run it with my best guess?", except for required facts (`title`, `category`, `mixed-folder`): nothing can be rendered without them, so keep asking, and in a bulk run put one question per recipe in a single table message. Ask when any of these is true:
 
 - No photo folder was given, or no photos were found in it.
 - The request could mean more than one mode (see below).
@@ -33,8 +33,8 @@ Decide from the editor's words and from whether `results/images/<recipe>/crop-pl
 
 | Mode | When | Do |
 | --- | --- |
-| New run | A photo folder with one recipe, no plan yet. | Steps 1 to 7. |
-| Bulk run | A folder with one subfolder per recipe. | Steps 1 to 7, one table and one question set for all recipes. |
+| New run | A photo folder with one recipe, no plan yet. | Steps 1 to 6. |
+| Bulk run | A folder with one subfolder per recipe. | Steps 1 to 6, one table and one question set for all recipes. |
 | Some images only | "just the cover", "only the ingredient image". | Steps 1 to 5 for those images only, then render with `--only=<role,role>`. Report only those. |
 | Edit | Images exist and the editor wants a change. | Go to "Editing an existing run". Never run `plan` again. |
 
@@ -46,7 +46,7 @@ Run `npx --no-install cirg check cirg-image-edit`. If `fonts.missing` is not emp
 
 ## Step 2. Plan, pick and ask
 
-Run `npx --no-install cirg images auto <folder>`. It makes the crop plan, picks a photo and crop centre for each image from sharpness and where the detail is, and renders straight away when nothing is missing. It fills title, category and ingredients from `drafts/<slug>.json` when a draft exists.
+Run `npx --no-install cirg images auto <folder>`. It makes the crop plan, picks a photo and crop centre for each image from sharpness and where the detail is, and renders straight away when nothing is missing. It fills title, category and ingredients from `results/drafts/<slug>.json` when a draft exists.
 
 Read `needsInput` in the result. If it lists anything that is not optional, nothing was rendered: ask about each item, one question at a time, then run the same command again with `--force` and the answers as flags (one recipe at a time): `--title="Chocolate Cake" --category=Desserts --seconds=30 --ingredients="Flour,Eggs"`.
 
@@ -99,7 +99,7 @@ Use when images already exist and the editor wants a change. The plan file `resu
 | The editor says | Change in `crop-plan.json` | Then run |
 | --- | --- | --- |
 | a different title | `title` (for the tiktok cover only: `tiktokTitle`) | `apply <plan> --only=pinterest,story,cover,tiktok-cover` |
-| a different category | `category` | `apply <plan> --only=pinterest,story,cover` |
+| a different category | `category` | `apply <plan> --only=pinterest,story,cover` (add `tiktok-cover` when the title is one word, because then the category is printed there) |
 | a different number of seconds | `seconds` | `apply <plan> --only=tiktok-cover` |
 | use another photo for one image | that role's `source` and `crop` | `apply <plan> --only=<role>` |
 | move or resize the crop of one image | that role's `crop` | `apply <plan> --only=<role>` |

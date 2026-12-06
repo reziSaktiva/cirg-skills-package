@@ -9,7 +9,7 @@ Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 - **`.env`**: per-admin credentials and IDs, in the working folder, gitignored. Created lazily by `cirg auth`, never by the model.
 - **Link index**: internal-link list generated at runtime from the WordPress API (replaces `build-link-index.py`).
 - **`results/`**: gitignored folder in the working folder for reviewable output (keyword plans as `.json` + `.md` table) before anything is written to Notion.
-- **`drafts/`**: gitignored folder in the working folder for recipe drafts (`<slug>.json`) before they are sent to WordPress.
+- **`results/drafts/`**: gitignored folder in the working folder for recipe drafts (`<slug>.json`) before they are sent to WordPress.
 - **`reference/`**: gitignored folder in the working folder, filled by the fetch-references step. Organised by type: `reference/articles/` (10 latest published posts as markdown) now; `reference/images/` later.
 - **`assets/`**: future gitignored folder for thumbnail/video skills. Out of scope for now.
 - **Source photo**: a photo the admin cooked and shot, input to image editing. One source photo can feed several outputs.

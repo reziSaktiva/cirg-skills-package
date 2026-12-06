@@ -56,6 +56,7 @@ async function labelBuffer(text) {
 export async function renderRole(roleName, spec, recipe, sourceFile) {
   const role = ROLES[roleName];
   const size = uprightSize(await sharp(sourceFile).metadata());
+  const damaged = await sharp(sourceFile, { failOn: 'warning' }).resize(16, 16, { fit: 'inside' }).raw().toBuffer().then(() => false, () => true);
   const crop = resolveCrop(spec, size.width, size.height, role.width / role.height);
   let img = sharp(sourceFile, { failOn: 'none' }).rotate().extract(crop).resize(role.width, role.height, { fit: 'cover' });
   const layers = [];
@@ -88,11 +89,13 @@ export async function renderRole(roleName, spec, recipe, sourceFile) {
     }
   }
   const warnings = sizeWarnings(roleName, role, crop, fitted, role.pattern);
+  if (damaged) warnings.push({ code: 'damaged-photo', message: `${roleName}: the photo file is damaged or cut short, so part of the image may be missing or grey. Use another photo or export it again.` });
+  if (missing.length) warnings.push({ code: 'missing-glyph', message: `${roleName}: the font has no glyph for: ${missing.join(' ')}. Those characters are drawn as empty boxes.` });
   if (layers.length) {
     const photo = await img.png().toBuffer();
     // White text on a bright patch: look at the picture with the gradients but without the text.
     if (patternSvg && !role.box) {
-      const noText = fillPattern(patternSvg, Object.fromEntries(Object.keys(boxes).map((id) => [id, ''])));
+      const noText = fillPattern(patternSvg, Object.fromEntries([...patternSvg.matchAll(/<text\b[^>]*\bid="([^"]+)"/g)].map((m) => [m[1], ''])));
       const base = await sharp(photo).composite([{ input: await svgPng(noText.svg), left: 0, top: 0 }]).png().toBuffer();
       warnings.push(...await brightTextWarnings(roleName, base, boxes));
     }
