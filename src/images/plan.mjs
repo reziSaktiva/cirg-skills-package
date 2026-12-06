@@ -72,3 +72,27 @@ export function validatePlan(plan, only = null) {
   }
   return problems;
 }
+
+/** Subfolders with photos that are ignored because the folder also holds photos itself. */
+export function strayFolders(dir) {
+  if (!listImages(dir).length) return [];
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && listImages(path.join(dir, e.name)).length)
+    .map((e) => e.name)
+    .sort();
+}
+
+/**
+ * What the skill must ask the editor before it can go on. Each item is one
+ * question: { need, recipe?, ... }. An empty list means nothing to ask.
+ */
+export function needsInput(plans, stray = []) {
+  const out = [];
+  if (stray.length) out.push({ need: 'mixed-folder', subfolders: stray });
+  for (const p of plans) {
+    if (!p.title) out.push({ need: 'title', recipe: p.recipe });
+    if (!p.category) out.push({ need: 'category', recipe: p.recipe });
+    if (!p.ingredients?.length) out.push({ need: 'ingredients', recipe: p.recipe, optional: true });
+  }
+  return out;
+}

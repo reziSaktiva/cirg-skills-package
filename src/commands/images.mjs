@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildPlan, findRecipeFolders, slugify, validatePlan } from '../images/plan.mjs';
+import { buildPlan, findRecipeFolders, needsInput, slugify, strayFolders, validatePlan } from '../images/plan.mjs';
 import { ROLE_NAMES } from '../images/roles.mjs';
 import { contactSheet, renderRole } from '../images/render.mjs';
 
@@ -21,15 +21,18 @@ async function plan({ args, flags, cwd }) {
     if (existing.length) throw new Error(`A crop plan already exists for: ${existing.join(', ')}. Planning again would erase its choices. Use --force to start over.`);
   }
   const out = [];
+  const built = [];
   for (const [i, f] of folders.entries()) {
     const p = await buildPlan(f, cwd, slugs[i]);
+    built.push(p);
     const outDir = path.join(cwd, OUT_ROOT, p.recipe);
     fs.mkdirSync(outDir, { recursive: true });
     const planFile = path.join(outDir, PLAN_FILE);
     fs.writeFileSync(planFile, JSON.stringify(p, null, 2));
     out.push({ recipe: p.recipe, planFile: path.relative(cwd, planFile), photos: p.sources.length, titleKnown: !!p.title, categoryKnown: !!p.category, ingredients: p.ingredients.length });
   }
-  console.log(JSON.stringify({ recipes: out, nextStep: 'View each photo, fill outputs[role].source and crop, then: npx --no-install cirg images apply <planFile or results/images>' }, null, 2));
+  const ask = needsInput(built, strayFolders(dir));
+  console.log(JSON.stringify({ recipes: out, needsInput: ask, nextStep: 'Ask about each item in needsInput (one question at a time). Then view each photo, fill outputs[role].source and crop, then: npx --no-install cirg images apply <planFile or results/images>' }, null, 2));
   return 0;
 }
 
