@@ -2,6 +2,7 @@ import sharp from 'sharp';
 import { ROLES } from './roles.mjs';
 import { fillPattern, readPattern } from './pattern.mjs';
 import { measureText, textPath } from './text.mjs';
+import { sizeWarnings, brightTextWarnings } from './checks.mjs';
 
 const QUALITY = 92;
 
@@ -60,10 +61,14 @@ export async function renderRole(roleName, spec, recipe, sourceFile) {
   const layers = [];
   let fitted = {};
   let missing = [];
+  let boxes = {};
+  let patternSvg = null;
   if (role.pattern) {
-    const { svg, fitted: f, missing: m } = fillPattern(readPattern(role.pattern), role.text(recipe));
+    const { svg, fitted: f, missing: m, boxes: b } = fillPattern(readPattern(role.pattern), role.text(recipe));
     fitted = f;
     missing = m;
+    boxes = b;
+    patternSvg = readPattern(role.pattern);
     const box = role.box;
     layers.push({
       input: await svgPng(svg),
@@ -82,8 +87,18 @@ export async function renderRole(roleName, spec, recipe, sourceFile) {
       });
     }
   }
-  if (layers.length) img = sharp(await img.png().toBuffer()).composite(layers);
-  return { buffer: await img.jpeg({ quality: QUALITY, mozjpeg: true }).toBuffer(), crop, fitted, missing };
+  const warnings = sizeWarnings(roleName, role, crop, fitted, role.pattern);
+  if (layers.length) {
+    const photo = await img.png().toBuffer();
+    // White text on a bright patch: look at the picture with the gradients but without the text.
+    if (patternSvg && !role.box) {
+      const noText = fillPattern(patternSvg, Object.fromEntries(Object.keys(boxes).map((id) => [id, ''])));
+      const base = await sharp(photo).composite([{ input: await svgPng(noText.svg), left: 0, top: 0 }]).png().toBuffer();
+      warnings.push(...await brightTextWarnings(roleName, base, boxes));
+    }
+    img = sharp(photo).composite(layers);
+  }
+  return { buffer: await img.jpeg({ quality: QUALITY, mozjpeg: true }).toBuffer(), crop, fitted, missing, warnings };
 }
 
 /** Grid of every output with its role name, so the whole set can be checked at once. */

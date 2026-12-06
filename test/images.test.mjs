@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { fitCrop, resolveCrop } from '../src/images/render.mjs';
+import { fitCrop, resolveCrop, renderRole } from '../src/images/render.mjs';
 import { fillPattern, readPattern, splitTitle } from '../src/images/pattern.mjs';
 import { ROLES, ROLE_NAMES } from '../src/images/roles.mjs';
 import { check } from '../src/commands/check.mjs';
@@ -131,6 +131,35 @@ test('apply says what is wrong when the plan has no title or an ingredient has n
   r = await quiet(() => images({ args: ['apply', f], flags: {}, cwd }));
   assert.equal(r.code, 1);
   assert.match(r.out, /needs .*labels/);
+});
+
+async function solid(file, w, h, colour) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  await sharp({ create: { width: w, height: h, channels: 3, background: colour } }).jpeg().toFile(file);
+}
+const codes = (r) => r.warnings.map((w) => w.code);
+const recipe = (title = 'Fudge Cake') => ({ title, category: 'Desserts', seconds: 30 });
+
+test('render warns about white text on a bright photo, not on a dark one', async () => {
+  const cwd = tmp();
+  await solid(path.join(cwd, 'bright.jpg'), 2000, 3000, '#f2f2f2');
+  await solid(path.join(cwd, 'dark.jpg'), 2000, 3000, '#2a2018');
+  const bright = await renderRole('cover', { source: 'bright.jpg', crop: null }, recipe(), path.join(cwd, 'bright.jpg'));
+  const dark = await renderRole('cover', { source: 'dark.jpg', crop: null }, recipe(), path.join(cwd, 'dark.jpg'));
+  assert.ok(codes(bright).includes('text-on-bright'), JSON.stringify(bright.warnings));
+  assert.ok(!codes(dark).includes('text-on-bright'), JSON.stringify(dark.warnings));
+});
+
+test('render warns when the cropped area is small or the title had to shrink a lot', async () => {
+  const cwd = tmp();
+  await solid(path.join(cwd, 'small.jpg'), 400, 600, '#2a2018');
+  await solid(path.join(cwd, 'big.jpg'), 2000, 3000, '#2a2018');
+  const small = await renderRole('pinterest', { source: 'small.jpg', crop: null }, recipe(), path.join(cwd, 'small.jpg'));
+  assert.ok(codes(small).includes('small-photo'));
+  const long = await renderRole('pinterest', { source: 'big.jpg', crop: null }, recipe('Slow Cooked Honey Garlic Butter Chicken Thighs With Roasted Vegetables And Herbs'), path.join(cwd, 'big.jpg'));
+  assert.ok(codes(long).includes('text-shrunk'), JSON.stringify(long.warnings));
+  const ok = await renderRole('pinterest', { source: 'big.jpg', crop: null }, recipe(), path.join(cwd, 'big.jpg'));
+  assert.deepEqual(ok.warnings, []);
 });
 
 test('plan lists what to ask in needsInput, and nothing when the draft has it all', async () => {

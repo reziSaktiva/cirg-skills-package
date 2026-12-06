@@ -33,6 +33,7 @@ function rules(svg) {
 export function fillPattern(svg, values) {
   const r = rules(svg);
   const fitted = {};
+  const boxes = {};
   let catExtent = null;
   const missing = new Set();
   const out = svg.replace(/<text\b([^>]*)>([^<]*)<\/text>/g, (_, rawAttrs, body) => {
@@ -55,16 +56,17 @@ export function fillPattern(svg, values) {
     });
     p.missing.forEach((ch) => missing.add(ch));
     fitted[a.id] = Math.round(p.size * 10) / 10;
+    boxes[a.id] = { x: p.anchorX, y: o.y ?? Number(a.y), size: p.size, width: p.width };
     if (a.id === 'category-recipe') catExtent = { left: Number(a.x) - p.width / 2, right: Number(a.x) + p.width / 2 };
     return `<path id="${a.id}" d="${p.d}" fill="${a.fill ?? 'white'}"/>`;
   });
-  if (!r || !catExtent) return { svg: out, fitted, missing: [...missing] };
+  if (!r || !catExtent) return { svg: out, fitted, boxes, missing: [...missing] };
   const leftW = Math.round(catExtent.left - RULE_GAP - r.outerLeft);
   const rightX = Math.round(catExtent.right + RULE_GAP);
   const svg2 = out
     .replace(r.left.raw, r.left.raw.replace(/width="[^"]*"/, `width="${leftW}"`))
     .replace(r.right.raw, r.right.raw.replace(/x="[^"]*"/, `x="${rightX}"`).replace(/width="[^"]*"/, `width="${r.outerRight - rightX}"`));
-  return { svg: svg2, fitted, missing: [...missing] };
+  return { svg: svg2, fitted, boxes, missing: [...missing] };
 }
 
 // Split a title into two balanced lines (by words). One word stays on one line.
