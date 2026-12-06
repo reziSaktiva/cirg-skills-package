@@ -96,6 +96,26 @@ export function copyGuides(cwd) {
   return true;
 }
 
+// Each skill that writes files gets results/<folder>/README.md, so editors see where output goes.
+// Never overwrites a README that is already there.
+export const RESULT_FOLDERS = { 'cirg-keyword-research': 'keywords', 'cirg-recipe-draft': 'drafts', 'cirg-image-edit': 'images' };
+
+export function createResultFolders(cwd) {
+  const made = [];
+  if (path.resolve(cwd) === path.resolve(PKG_DIR)) return made;
+  for (const [skill, folder] of Object.entries(RESULT_FOLDERS)) {
+    const src = path.join(SKILLS_DIR, skill, 'results-README.md');
+    const dir = path.join(cwd, 'results', folder);
+    const dest = path.join(dir, 'README.md');
+    if (!fs.existsSync(src)) continue;
+    fs.mkdirSync(dir, { recursive: true });
+    if (fs.existsSync(dest)) continue;
+    fs.copyFileSync(src, dest);
+    made.push(`results/${folder}/`);
+  }
+  return made;
+}
+
 export default async function init({ flags, cwd }) {
   let names, targets;
   if (!flags.agent && process.stdin.isTTY && process.stdout.isTTY) {
@@ -114,6 +134,7 @@ export default async function init({ flags, cwd }) {
   }
   const envCopied = copyEnvExample(cwd);
   const guidesCopied = copyGuides(cwd);
+  const resultFolders = createResultFolders(cwd);
   const added = ensureGitignore(cwd, IGNORED);
   if (!flags['no-install']) {
     console.log('\nInstalling the cirg tool into this folder (one time, can take a minute)...');
@@ -126,6 +147,7 @@ export default async function init({ flags, cwd }) {
   console.log(`Installed ${names.length} skills into ${targets.join(' and ')}:`);
   for (const n of names) console.log(`  - ${n}`);
   if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');
+  if (resultFolders.length) console.log(`Added result folders with a README each: ${resultFolders.join(', ')}`);
   if (envCopied) console.log('Added .env.example (the credentials template; `cirg auth` fills .env for you).');
   if (added.length) console.log(`Added to .gitignore: ${added.join(', ')}`);
   console.log('\nNext: open this folder in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode) and ask for a keyword research run or a recipe draft.');
