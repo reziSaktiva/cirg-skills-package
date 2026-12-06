@@ -23,13 +23,14 @@ export const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replac
 
 // Recipe facts come from the draft when there is one, so nobody types them twice.
 export function recipeFromDraft(cwd, slug) {
-  const file = path.join(cwd, 'drafts', `${slug}.json`);
-  if (!fs.existsSync(file)) return null;
+  const rel = [`results/drafts/${slug}.json`, `drafts/${slug}.json`].find((f) => fs.existsSync(path.join(cwd, f)));
+  if (!rel) return null;
+  const file = path.join(cwd, rel);
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));
   const cats = (d.categories ?? []).filter((c) => !SKIP_CATEGORIES.has(String(c).toLowerCase()));
   const groups = d.recipe?.ingredients ?? [];
   const names = groups.flatMap((g) => (g.items ? g.items.map((i) => i.name) : [g.name ?? g]));
-  return { title: d.title, category: cats[cats.length - 1] ?? null, ingredients: names, draft: `drafts/${slug}.json` };
+  return { title: d.title, category: cats[cats.length - 1] ?? null, ingredients: names, draft: rel };
 }
 
 export async function buildPlan(folder, cwd, slug = slugify(path.basename(folder))) {

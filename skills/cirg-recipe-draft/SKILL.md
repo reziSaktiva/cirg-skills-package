@@ -15,7 +15,7 @@ Read before writing; never work from memory of other food blogs.
 | --- | --- |
 | `references/recipe-post-template.md` | Voice, the 16-block structure, domain facts, SEO fields, guardrails. |
 | `references/block-markup.md` | Exact WordPress block patterns. |
-| `references/output-format.md` | The `drafts/<slug>.json` format and every field. |
+| `references/output-format.md` | The `results/drafts/<slug>.json` format and every field. |
 | `references/example-input.md` | What the editor's recipe document looks like and how to read it. |
 | `reference/articles/` (working folder) | The 10 latest published posts: current voice and format. Copy the pattern, never the sentences. |
 | `reference/links.md` (working folder) | The only allowed source of internal links. |
@@ -60,7 +60,7 @@ Never invent quantities, times, steps, results or sources. Serve-with and variat
 3. **Optional history H2:** only when the editor supplied the facts or a web search gave a named source. Never as filler.
 4. **Internal links:** 5 to 12 from `reference/links.md`, never a URL that is not in it. Same category first, then close cousins. 1 to 3 in the serve-with and variations bullets, the rest in "More ... to try". Never link the post to itself.
 
-## Step 4. Write `drafts/<slug>.json`
+## Step 4. Write `results/drafts/<slug>.json`
 
 Follow the 16 blocks of the template, in order, using `references/block-markup.md` and `references/output-format.md`. Key rules:
 
@@ -79,8 +79,8 @@ Follow the 16 blocks of the template, in order, using `references/block-markup.m
 
 ## Step 5. Validate, then send
 
-1. Run `npx --no-install cirg wp validate drafts/<slug>.json`. Fix every error it reports and re-run until it passes. Fix problems silently; report only what you could not fix. Also check by hand what the validator cannot: the keyphrase appears in the first sentence, the title, the meta description, the slug, the featured image alt and at least two H2s; no invented anecdote, quantity, time or source; spelling and units follow the style above.
-2. Run `npx --no-install cirg wp create-draft drafts/<slug>.json`.
+1. Run `npx --no-install cirg wp validate results/drafts/<slug>.json`. Fix every error it reports and re-run until it passes. Fix problems silently; report only what you could not fix. Also check by hand what the validator cannot: the keyphrase appears in the first sentence, the title, the meta description, the slug, the featured image alt and at least two H2s; no invented anecdote, quantity, time or source; spelling and units follow the style above.
+2. Run `npx --no-install cirg wp create-draft results/drafts/<slug>.json`.
    - Slug already exists: offer question 1's variant title and a new slug.
    - Any other error: tell the editor in one sentence that the site needs the site admin's help, quote the error text, and stop. Do not retry with changed content.
    - A line saying the site is not ready for drafts (ability missing): "The website is not ready for automatic drafts yet. Please ask whoever manages the website to install the draft plugin, then try again." Stop; do not offer text to paste.
