@@ -74,5 +74,5 @@ export function textPath({ family, weight, text, size, x, y, anchor = 'start', l
   const x0 = anchor === 'middle' ? x - l.width / 2 : anchor === 'end' ? x - l.width : x;
   const missing = [...new Set([...text].filter((ch) => ch.trim() && font.charToGlyphIndex(ch) === 0))];
   const d = l.items.map(({ g, x: gx }) => g.getPath(x0 + gx, y, s).toPathData(2)).join('');
-  return { d, width: l.width, size: s, missing };
+  return { d, width: l.width, size: s, missing, anchorX: anchor === 'middle' ? x : anchor === 'end' ? x - l.width / 2 : x + l.width / 2 };
 }
