@@ -1,6 +1,6 @@
 # crop-plan.json
 
-`npx --no-install cirg images plan <folder>` writes one per recipe to `results/images/<recipe>/crop-plan.json`. You fill the gaps; `apply` reads it.
+`npm run cirg:images -- plan <folder>` writes one per recipe to `results/images/<recipe>/crop-plan.json`. You fill the gaps; `apply` reads it.
 
 ```json
 {

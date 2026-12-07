@@ -23,13 +23,20 @@ First time here, or something is missing? Say **"set me up"**.
 
 You need Notion, DataForSEO and WordPress details once. Choose one way. Never paste a secret into the chat.
 
-**Way 1: the browser form (easiest).** In a terminal inside this folder, run one command per service. A form opens, you type the secret there, and it is checked and saved for you:
+**Way 1: the browser form (easiest).** In a terminal inside this folder, run one command. A form opens, you type the secrets there, each account is checked and saved, and the form closes by itself when everything is connected:
 
 ```bash
-npx --no-install cirg auth wp
-npx --no-install cirg auth notion
-npx --no-install cirg auth dataforseo
+npm run cirg:auth
 ```
+
+That connects every account that is not set yet, in one form. Fill in one and press its own **Save** button, or fill in several and press **Save all**. To do just one or two, name them:
+
+```bash
+npm run cirg:auth wp
+npm run cirg:auth notion dataforseo
+```
+
+No browser (for example over SSH)? Add the flag after `--`: `npm run cirg:auth -- --terminal`. Without the `--`, npm drops it.
 
 Your agent can also tell you which one is missing: say **"set me up"**.
 
