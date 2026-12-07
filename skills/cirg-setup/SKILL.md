@@ -21,9 +21,12 @@ If the command says `Missing script: "cirg:…"` or `cirg: not found`, the tool 
 
 If all three report `ok: true` and nothing under `references.fix`: skip to Step 4.
 
-## Step 2. Credentials, one service at a time
+## Step 2. Credentials
 
-Combine `missing` and `invalid` from all three results and fix each service once, in this order:
+Combine `missing` and `invalid` from all three results. If more than one service needs fixing, first ask: "Do you want to connect all accounts in one form, or one account at a time?" Wait for the answer before giving any command.
+
+- **All at once:** give this in its own `bash` block: `npm run cirg:auth`. One form lists every account that is not set yet; they fill what they have, press **Save all**, and the form closes itself. Still explain where to find the WordPress application password (below) and that Notion and DataForSEO come from the team lead.
+- **One at a time:** fix each service once, in this order, with `npm run cirg:auth <service>`:
 
 1. **wp** (their own WordPress login). Give them the `fix` command from the output in its own `bash` block (for example `npm run cirg:auth wp`) so they can click Run or paste it in the Terminal panel, which is already in the work folder. A browser form opens. They need their WordPress username and an application password: wp-admin, Users, their profile, Application Passwords, name it "cirg", Add. It is shown once, so keep the page open until the form is filled. Never use a shared account: it becomes the post author.
 2. **notion** and **dataforseo** (shared team accounts). Say these two come from the team lead through the password manager, and they must not ask for them in chat or email. Once they have the values, same `fix` command (in its own `bash` block) and form.
