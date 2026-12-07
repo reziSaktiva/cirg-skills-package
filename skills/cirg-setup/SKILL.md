@@ -25,15 +25,17 @@ If all three report `ok: true` and nothing under `references.fix`: skip to Step 
 
 Combine `missing` and `invalid` from all three results. If more than one service needs fixing, ask with clickable options (do not give any command first): "How do you want to connect your accounts?" Options: "All accounts in one form" and "One account at a time". If only one needs fixing, skip the question.
 
-Then run the auth command yourself, without asking them to run it and without waiting for them to ask. It opens a browser form on their computer and finishes when they save it, so start it with a long timeout (the form waits up to 10 minutes) or in the background and tell them in one sentence what to fill in while the form is open. They type the secrets in the form; you never see or ask for them.
+Before running anything, tell them what they need for the services in this run (a message you send first, because a command that waits for the form can block you from writing until it ends):
+
+- **wp** (their own WordPress login): their WordPress username and an application password. To make it: wp-admin, Users, their profile, Application Passwords, name it "cirg", Add. It is shown once, so keep the page open until the form is filled. Never use a shared account: it becomes the post author.
+- **notion** and **dataforseo** (shared team accounts): the values come from the team lead through the password manager. They must not ask for them in chat or email. Ask with clickable options whether they have them now ("I have them" / "Later"). On "Later", skip that service, finish the other steps, and at the end say it is still not connected and give `npm run cirg:auth <service>` (in a `bash` block) to run when they have the values; do not claim everything works.
+
+Then run the auth command yourself, without asking them to run it and without waiting for them to ask. It opens a browser form on their computer and finishes when they save it (it waits up to 10 minutes), so run it in the background and poll until it ends. They type the secrets in the form; you never see or ask for them. If it cannot start or no browser opens (for example a sandbox), give the same command in its own `bash` block for them to run in the Terminal panel.
 
 - **All at once:** run `npm run cirg:auth`. One form lists every account that is not set yet; they fill what they have, press **Save all**, and the form closes itself.
-- **One at a time:** fix each service once, in this order, running `npm run cirg:auth <service>` for each:
+- **One at a time:** run `npm run cirg:auth <service>` for each service, in this order: wp, then notion, then dataforseo.
 
-1. **wp** (their own WordPress login). Before running it, tell them they need their WordPress username and an application password: wp-admin, Users, their profile, Application Passwords, name it "cirg", Add. It is shown once, so keep the page open until the form is filled. Never use a shared account: it becomes the post author.
-2. **notion** and **dataforseo** (shared team accounts). Say these two come from the team lead through the password manager, and they must not ask for them in chat or email. Ask with clickable options whether they have the values now ("I have them" / "Later"); when they have them, run the same command and form.
-
-When a command ends, re-run the matching check yourself (no need to ask them to say "done"). If a service is `invalid`, give the `reason` in one sentence (for example "Notion can't see the table: share it with the integration, … menu, Connections") and offer a clickable "Try again". If you cannot run commands, give the command in its own `bash` block and ask them to click "Done" (clickable) when the form closes.
+When a command ends, re-run the matching check yourself (no need to ask them to say "done"). If a service is `invalid`, give the `reason` in one sentence (for example "Notion can't see the table: share it with the integration, … menu, Connections") and offer a clickable "Try again". If you gave them the command to run, ask them to click "Done" (clickable) when the form closes.
 
 ## Step 3. Fonts and references
 
