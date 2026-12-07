@@ -2,9 +2,9 @@ name: Bump version
 
 # When a PR from staging into main is opened or updated, bump the version in
 # package.json so the merge releases a new version (the Tag release workflow tags it).
-# Docs-only releases (README.md, CONTEXT.md, CLAUDE.md, docs/**) are not bumped, so no new tag is made.
-# Level is picked automatically: a feat/* branch merged since main = minor, "BREAKING" or feat!/ = major,
-# anything else = patch. The labels "minor" and "major" on the release PR can raise it.
+# Level follows the branch types merged since main: feat = minor, fix = patch, breaking (feat!/ or BREAKING CHANGE) = major,
+# anything else (docs, chore, style, refactor, test, ci) = no bump, so no tag and no release.
+# The labels "minor" and "major" on the release PR can raise it.
 on:
   pull_request:
     branches: [main]
@@ -32,17 +32,14 @@ jobs:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          CHANGED=$(git diff --name-only origin/main...HEAD)
-          if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -qvE '^(README\.md|CONTEXT\.md|CLAUDE\.md|docs/.*)$'; then
-            echo "Docs-only release, no version bump:"; echo "$CHANGED"; exit 0
-          fi
-          # Pick the level from what was merged since main: feat/* branch = minor, breaking = major, else patch.
+          # Pick the level from the branch types merged since main (see release-level.mjs).
           NUMS=$(git log origin/main..HEAD --format=%s | grep -oE '#[0-9]+' | tr -d '#' | sort -un)
           REFS=$(for n in $NUMS; do gh pr view "$n" --json headRefName,title --jq '.headRefName, .title' 2>/dev/null || true; done)
           LEVEL=$(printf '%s\n' "$REFS" | node scripts/release-level.mjs)
           # A label on the release PR can only raise the level.
-          case ",$LABELS," in *,major,*) LEVEL=major;; *,minor,*) [ "$LEVEL" = patch ] && LEVEL=minor;; esac
+          case ",$LABELS," in *,major,*) LEVEL=major;; *,minor,*) case "$LEVEL" in none|patch) LEVEL=minor;; esac;; esac
           echo "Bump level: $LEVEL"
+          if [ "$LEVEL" = none ]; then echo "Only docs/chore/style/refactor/test/ci changes: no version bump"; exit 0; fi
           MAIN=$(git show origin/main:package.json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version")
           CURRENT=$(node -p "require('./package.json').version")
           NEXT=$(node scripts/next-version.mjs "$MAIN" "$CURRENT" "$LEVEL")

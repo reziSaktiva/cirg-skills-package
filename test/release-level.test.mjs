@@ -4,11 +4,16 @@ import { execFileSync } from 'node:child_process';
 
 const level = (input) => execFileSync('node', ['scripts/release-level.mjs'], { input, encoding: 'utf8' }).trim();
 
-test('fixes and chores are a patch', () => assert.equal(level('fix/typo\nci/skip-bump\ndocs/readme\n'), 'patch'));
-test('a feat branch makes it minor', () => assert.equal(level('fix/typo\nfeat/auth-bulk-form\n'), 'minor'));
-test('a feat title makes it minor', () => assert.equal(level('feat: new skill\n'), 'minor'));
-test('a bang or BREAKING makes it major', () => {
+test('fix is a patch', () => assert.equal(level('fix/typo\n'), 'patch'));
+test('feat is minor and beats fix', () => assert.equal(level('fix/typo\nfeat/auth-bulk-form\n'), 'minor'));
+test('a feat title is minor', () => assert.equal(level('feat: new skill\n'), 'minor'));
+test('a bang or BREAKING CHANGE is major', () => {
   assert.equal(level('feat!/rename-cli\nfix/x\n'), 'major');
-  assert.equal(level('fix/x\nBREAKING: drop node 18\n'), 'major');
+  assert.equal(level('fix!: drop node 18\n'), 'major');
+  assert.equal(level('fix/x\nBREAKING CHANGE: new env names\n'), 'major');
 });
-test('nothing means patch', () => assert.equal(level(''), 'patch'));
+test('docs, chore, style, refactor, test and ci change nothing', () => {
+  assert.equal(level('docs/readme\nchore/deps\nstyle/format\nrefactor/auth\ntest/more\nci/skip-bump\n'), 'none');
+});
+test('docs plus fix is still a patch', () => assert.equal(level('docs/readme\nfix/typo\n'), 'patch'));
+test('nothing means none', () => assert.equal(level(''), 'none'));

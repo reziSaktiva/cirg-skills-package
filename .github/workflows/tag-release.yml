@@ -2,7 +2,7 @@ name: Tag release
 
 # Runs when staging is merged into main (or anything lands on main).
 # Tags v<version> from package.json if that tag doesn't exist yet, and publishes a GitHub Release
-# (with generated notes) for the new tag. A docs-only merge is not bumped, so it gets neither.
+# (with generated notes) for the new tag. A release with no feat or fix is not bumped, so it gets neither.
 on:
   push:
     branches: [main]
