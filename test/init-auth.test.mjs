@@ -125,6 +125,33 @@ test('form: a service that fails verification saves nothing and keeps the form o
   assert.deepEqual((await done).saved, ['fake']);
 });
 
+test('form: Enter (default button) saves all, an untouched saved service is not re-verified, a failed re-save is not "done"', async () => {
+  const d = tmp();
+  fs.writeFileSync(path.join(d, '.env'), 'OLD_KEY=old\nOLD_NAME=n\n');
+  let calls = 0;
+  const services = {
+    old: { label: 'Old', fields: [{ key: 'OLD_NAME', label: 'n', secret: false, help: 'h' }, { key: 'OLD_KEY', label: 'k', secret: true, help: 'h' }], verify: async () => (calls++, { ok: false, reason: 'rejected' }) },
+    fake: { label: 'Fake', fields: [{ key: 'FAKE_KEY', label: 'k', secret: true, help: 'h' }], verify: async (env) => (env.FAKE_KEY === 'good' ? { ok: true } : { ok: false, reason: 'Bad key.' }) },
+  };
+  assert.match(renderForm(['old', 'fake'], { services }), /<form[^>]*><button[^>]*value="all"/);
+  const { url, origin, done } = await startForm(['old', 'fake'], d, { verify: true, services, explicit: false });
+  assert.equal((await post(url, origin, 'submit=all&OLD_NAME=n&OLD_KEY=&FAKE_KEY=good')).status, 200);
+  assert.equal(calls, 0, 'untouched saved service must not be verified');
+  const r = await done;
+  assert.deepEqual(r.failed, []);
+});
+
+test('form: a failed re-save of a connected service keeps the form open', async () => {
+  const d = tmp();
+  const services = { fake: { label: 'Fake', fields: [{ key: 'FAKE_KEY', label: 'k', secret: true, help: 'h' }], verify: async (env) => (env.FAKE_KEY === 'good' ? { ok: true } : { ok: false, reason: 'Bad key.' }) } };
+  const { url, origin, done } = await startForm(['fake', 'x'], d, { verify: true, services: { ...services, x: { ...services.fake, label: 'X', fields: [{ key: 'X_KEY', label: 'k', secret: true, help: 'h' }], verify: async () => ({ ok: true }) } } });
+  await post(url, origin, 'submit=fake&FAKE_KEY=good');
+  assert.equal((await post(url, origin, 'submit=fake&FAKE_KEY=bad')).status, 400);
+  await post(url, origin, 'submit=fake&FAKE_KEY=good');
+  await post(url, origin, 'submit=x&X_KEY=1');
+  assert.deepEqual((await done).pending, []);
+});
+
 test('form: Finish later closes the server and reports what is still pending', async () => {
   const d = tmp();
   const { url, origin, done } = await startForm(['notion', 'wp'], d);

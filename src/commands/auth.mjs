@@ -36,7 +36,7 @@ export function renderForm(names, { services = SERVICES, env = {}, done = new Se
 <style>body{font:16px system-ui;max-width:36rem;margin:2.5rem auto;padding:0 1rem}section{border:1px solid #ddd;border-radius:8px;padding:0 1.2rem 1.2rem;margin:1.2rem 0}h2{font-size:1.15rem}label{display:block;margin:1rem 0}input{display:block;width:100%;padding:.5rem;margin:.3rem 0;font:inherit;box-sizing:border-box}small{color:#555}button{padding:.55rem 1.1rem;font:inherit;cursor:pointer}.primary{background:#111;color:#fff;border:0;border-radius:6px}.err{background:#fde8e8;padding:.7rem;border-radius:6px}.ok{color:#0a7a2f;font-size:.8rem;margin-left:.4rem}.todo{color:#a35b00;font-size:.8rem;margin-left:.4rem}.row{display:flex;gap:.8rem;align-items:center}a{color:#555}</style>
 <h1>Connect your accounts</h1>
 <p>Fill in one account and save it, or fill in several and use <b>Save all</b>. Values go only to the <code>.env</code> file on this computer, never to the chat. This page closes by itself when everything is connected.</p>
-<form method="post" action="${esc(action)}">${sections}
+<form method="post" action="${esc(action)}"><button type="submit" name="submit" value="${names.length > 1 ? 'all' : esc(names[0])}" formnovalidate tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px"></button>${sections}
 <div class="row">${bulk}<button type="submit" name="submit" value="finish" formnovalidate>Finish later</button></div></form>`;
 }
 
@@ -110,8 +110,14 @@ export function formServer(names, cwd, { verify = true, timeoutMs = 10 * 60 * 10
           prefill[f.key] = v;
           if (v) values[f.key] = v;
         }
-        const blank = Object.keys(values).length === 0;
-        if (blank && action === 'all') continue; // bulk: skip services the user left empty
+        // Untouched: nothing typed, or a saved service whose visible values and (empty) secrets are as saved.
+        const saved = loadEnv(cwd);
+        const blank = Object.keys(values).length === 0
+          || (alreadySet && svc.fields.every((f) => (f.secret ? !values[f.key] : (values[f.key] ?? '') === (saved[f.key] ?? ''))));
+        if (blank && action === 'all') { // bulk: skip services the user left untouched
+          if (alreadySet && needs.includes(name)) done.add(name);
+          continue;
+        }
         delete errors[name];
         if (blank && alreadySet) { done.add(name); continue; } // "Save X only" with nothing typed: keep what is saved
         if (Object.keys(values).length < svc.fields.length) {
@@ -121,7 +127,7 @@ export function formServer(names, cwd, { verify = true, timeoutMs = 10 * 60 * 10
         }
         if (Object.keys(values).length < svc.fields.length) { errors[name] = 'Please fill in every field.'; continue; }
         const r = await save(cwd, svc, values, verify);
-        if (r.ok) done.add(name); else errors[name] = r.reason;
+        if (r.ok) done.add(name); else { done.delete(name); errors[name] = r.reason; }
       }
       if (needs.every((n) => done.has(n))) {
         return page(donePage({ title: 'All connected', body: 'This tab will close. Go back to your terminal.' }), 200, () => finish(resolve, result()));
