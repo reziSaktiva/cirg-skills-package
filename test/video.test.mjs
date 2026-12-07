@@ -1,0 +1,152 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
+import { buildPlan, findFootageFolders, listClips, planDuration, strayClipFolders, validatePlan } from '../src/video/plan.mjs';
+import { resolveCrop } from '../src/video/render.mjs';
+import video from '../src/commands/video.mjs';
+import { check } from '../src/commands/check.mjs';
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-vid-'));
+
+async function clip(file, { w = 320, h = 568, secs = 3, audio = false } = {}) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const args = ['-y', '-f', 'lavfi', '-i', `testsrc=size=${w}x${h}:rate=30:duration=${secs}`];
+  if (audio) args.push('-f', 'lavfi', '-i', `sine=frequency=440:duration=${secs}`);
+  args.push('-pix_fmt', 'yuv420p', '-c:v', 'libx264', ...(audio ? ['-c:a', 'aac'] : []), file);
+  const r = await runFfmpeg(args);
+  assert.equal(r.code, 0, r.stderr);
+}
+
+async function quiet(fn) {
+  const log = console.log;
+  let out = '';
+  console.log = (s) => { out += s; };
+  try { return { code: await fn(), out }; } finally { console.log = log; }
+}
+
+test('probe reads length, size and audio', async () => {
+  const d = tmp();
+  await clip(path.join(d, 'a.mp4'), { w: 640, h: 360, secs: 2, audio: true });
+  const p = await probe(path.join(d, 'a.mp4'));
+  assert.equal(p.width, 640);
+  assert.equal(p.height, 360);
+  assert.ok(p.duration >= 1.9 && p.duration <= 2.2);
+  assert.equal(p.hasAudio, true);
+});
+
+test('clips are listed in natural filename order and non-video files are ignored', () => {
+  const d = tmp();
+  for (const f of ['clip10.mp4', 'clip2.mp4', 'clip1.MOV', 'notes.txt', '.hidden.mp4']) fs.writeFileSync(path.join(d, f), '');
+  assert.deepEqual(listClips(d), ['clip1.MOV', 'clip2.mp4', 'clip10.mp4']);
+});
+
+test('one recipe or a parent of recipes is found; other clip folders are reported', () => {
+  const d = tmp();
+  fs.mkdirSync(path.join(d, 'a/side'), { recursive: true });
+  fs.mkdirSync(path.join(d, 'b/top'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'a/side/1.mp4'), '');
+  fs.writeFileSync(path.join(d, 'b/top/1.mp4'), '');
+  assert.deepEqual(findFootageFolders(d).map((f) => path.basename(f)), ['a', 'b']);
+  assert.deepEqual(findFootageFolders(path.join(d, 'a')), [path.join(d, 'a')]);
+  fs.mkdirSync(path.join(d, 'a/extra'));
+  fs.writeFileSync(path.join(d, 'a/extra/1.mp4'), '');
+  assert.deepEqual(strayClipFolders(path.join(d, 'a')), ['extra']);
+});
+
+test('resolveCrop takes the largest centred 9:16 area, or the given crop', () => {
+  assert.deepEqual(resolveCrop(null, 1920, 1080), { left: 657, top: 0, width: 606, height: 1080 });
+  assert.deepEqual(resolveCrop(null, 1080, 1920), { left: 0, top: 0, width: 1080, height: 1920 });
+  assert.deepEqual(resolveCrop({ left: 5, top: 6, width: 100, height: 200 }, 1920, 1080), { left: 5, top: 6, width: 100, height: 200 });
+});
+
+test('validatePlan catches unknown clips, bad times, speed, crop and too-long videos', () => {
+  const plan = {
+    clips: [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1080, height: 1920 }],
+    outputs: { story: { maxSeconds: 30, segments: [] }, reel: { maxSeconds: 59, segments: [] } },
+  };
+  const bad = (seg, out = 'story') => { plan.outputs[out].segments = Array.isArray(seg) ? seg : [seg]; return validatePlan(plan); };
+  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5 }), []);
+  assert.match(bad({ angle: 'side', file: 'a.mp4', start: 0, end: 5 })[0], /not in the plan/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 5, end: 5 })[0], /start and end/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 11 })[0], /past the clip length/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, speed: 20 })[0], /speed/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, crop: { left: 0, top: 0, width: 2000, height: 100 } })[0], /crop/);
+  const four = Array.from({ length: 4 }, () => ({ angle: 'top', file: 'a.mp4', start: 0, end: 10 }));
+  assert.match(bad(four)[0], /over the 30s limit/);
+  assert.deepEqual(bad(four.map((s) => ({ ...s, speed: 2 }))), []);
+  assert.equal(planDuration(four), 40);
+});
+
+test('plan, frames and apply make a reel and a story from landscape and vertical clips', async () => {
+  const cwd = tmp();
+  const folder = path.join(cwd, 'footage', 'Garlic Bread');
+  await clip(path.join(folder, 'top', 'a1.mp4'), { w: 320, h: 568, secs: 4 });
+  await clip(path.join(folder, 'side', 'b1.mp4'), { w: 640, h: 360, secs: 4, audio: true });
+  const { code, out } = await quiet(() => video({ args: ['plan', 'footage/Garlic Bread'], flags: {}, cwd }));
+  assert.equal(code, 0);
+  const planFile = path.join(cwd, 'results/videos/garlic-bread/cut-plan.json');
+  assert.ok(fs.existsSync(planFile));
+  assert.match(out, /Some clips have sound/);
+  const again = await video({ args: ['plan', 'footage/Garlic Bread'], flags: {}, cwd }).catch((e) => e.message);
+  assert.match(again, /already exists/);
+
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  assert.equal(plan.clips.length, 2);
+  plan.outputs.reel.segments = [
+    { angle: 'side', file: 'b1.mp4', start: 0, end: 2 },
+    { angle: 'top', file: 'a1.mp4', start: 1, end: 3 },
+    { angle: 'top', file: 'a1.mp4', start: 0, end: 4, speed: 2 },
+  ];
+  fs.writeFileSync(planFile, JSON.stringify(plan));
+
+  const fr = await quiet(() => video({ args: ['frames', planFile], flags: {}, cwd }));
+  assert.equal(fr.code, 0);
+  assert.ok(fs.existsSync(path.join(cwd, 'results/videos/garlic-bread/frames/top-a1.jpg')));
+
+  const ap = await quiet(() => video({ args: ['apply', 'results/videos'], flags: {}, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  const res = JSON.parse(ap.out);
+  assert.deepEqual(res[0].written.map((w) => w.output), ['reel']);
+  assert.deepEqual(res[0].skipped, ['story']);
+  const reel = path.join(cwd, 'results/videos/garlic-bread/reel.mp4');
+  const info = await probe(reel);
+  assert.equal(info.width, 1080);
+  assert.equal(info.height, 1920);
+  assert.equal(info.hasAudio, false);
+  assert.ok(Math.abs(info.duration - 6) < 0.4, `duration ${info.duration}`);
+
+  const fin = await quiet(() => video({ args: ['frames', planFile], flags: { rendered: true }, cwd }));
+  assert.match(fin.out, /finished-reel/);
+});
+
+test('apply refuses a plan that is over the limit and renders nothing', async () => {
+  const cwd = tmp();
+  await clip(path.join(cwd, 'f/r/top/a.mp4'), { secs: 4 });
+  await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
+  const planFile = path.join(cwd, 'results/videos/r/cut-plan.json');
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  plan.outputs.story.maxSeconds = 3;
+  plan.outputs.story.segments = [{ angle: 'top', file: 'a.mp4', start: 0, end: 4 }];
+  fs.writeFileSync(planFile, JSON.stringify(plan));
+  const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /over the 3s limit/);
+  assert.ok(!fs.existsSync(path.join(cwd, 'results/videos/r/story.mp4')));
+});
+
+test('plan warns when only one angle has clips and rejects an empty folder', async () => {
+  const cwd = tmp();
+  await clip(path.join(cwd, 'f/top/a.mp4'), { secs: 1 });
+  const p = await buildPlan(path.join(cwd, 'f'), cwd);
+  assert.match(p.notes.join(' '), /No clips in side/);
+  fs.mkdirSync(path.join(cwd, 'empty'));
+  await assert.rejects(video({ args: ['plan', 'empty'], flags: {}, cwd }), /No video clips/);
+});
+
+test('cirg check knows cirg-video-edit and needs nothing', async () => {
+  const r = await check('cirg-video-edit', { cwd: tmp(), offline: true, env: {} });
+  assert.equal(r.ok, true);
+});

@@ -4,7 +4,7 @@ One npm package with the skills and the CLI for the CIRG editorial team. Decisio
 
 ## Install and start using the skills
 
-For editors. About 15 minutes the first time. You need a Mac or Windows computer and an AI agent: Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf or OpenCode. Four skills are installed: keyword research, recipe draft, image edit and setup.
+For editors. About 15 minutes the first time. You need a Mac or Windows computer and an AI agent: Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf or OpenCode. Five skills are installed: keyword research, recipe draft, image edit, video edit and setup.
 
 ### 1. Install the tools (once)
 
@@ -51,6 +51,7 @@ Ask Claude in the **cirg-work** folder:
 - "do keyword research" (checks the keywords you marked AI Processing in Notion)
 - "draft a post for this recipe" (then send the recipe document)
 - "make the images for this folder of photos"
+- "make the reel and story from this folder of raw videos" (a `side` and a `top` folder inside; silent videos for now)
 
 ### Updating
 
@@ -70,6 +71,7 @@ See `guides/TROUBLESHOOTING.md` (installed into your work folder). Start with `g
 | `cirg references fetch` | done (articles, link index, tag list) |
 | `cirg keywords plan` / `apply <file>` | done, not tried live (ADR 0009) |
 | `cirg images plan <folder>` / `apply [plan] [--only=roles]` | done, tuned against the chocolate fudge cake examples; not yet tried with real source photos |
+| `cirg video plan <folder>` / `frames [plan] [--rendered]` / `apply [plan] [--only=reel,story]` | v1 done and tested on generated clips and the two example videos; not yet tried with real raw footage. See `docs/video-handoff.md` |
 | `cirg wp validate` / `create-draft <file>` | done, tried live with one draft (ADR 0010, 0004) |
 
 ## Develop
@@ -79,8 +81,8 @@ npm test
 node bin/cirg.mjs --help
 ```
 
-Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Two runtime dependencies, `sharp` and `opentype.js` (ADR 0011); Node 20+. The package bundles the brand fonts (ADR 0013).
-Skills: cirg-keyword-research, cirg-recipe-draft, cirg-image-edit, cirg-setup (onboarding).
+Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Runtime dependencies: `sharp` and `opentype.js` (ADR 0011) and `ffmpeg-static` (ADR 0014); Node 20+. The package bundles the brand fonts (ADR 0013).
+Skills: cirg-keyword-research, cirg-recipe-draft, cirg-image-edit, cirg-video-edit, cirg-setup (onboarding).
 `cirg-recipe-draft` rules are ported (template, block markup, output format); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.
 
 ## Release

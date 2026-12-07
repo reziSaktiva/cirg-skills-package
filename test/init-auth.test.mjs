@@ -242,7 +242,7 @@ test('PHOTO-GUIDE image sizes match skills/cirg-image-edit/references/formats.md
 test('init makes results/<skill>/README.md for each output skill and never overwrites one', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-res-'));
   const made = createResultFolders(dir);
-  assert.deepEqual(made.sort(), ['results/drafts/', 'results/images/', 'results/keywords/']);
+  assert.deepEqual(made.sort(), ['results/drafts/', 'results/images/', 'results/keywords/', 'results/videos/']);
   for (const f of ['keywords', 'drafts', 'images']) assert.ok(fs.readFileSync(path.join(dir, 'results', f, 'README.md'), 'utf8').length > 50, f);
   fs.writeFileSync(path.join(dir, 'results/images/README.md'), 'mine');
   fs.writeFileSync(path.join(dir, 'results/images/keep.txt'), 'x');

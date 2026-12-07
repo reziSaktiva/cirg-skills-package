@@ -12,6 +12,8 @@ Usage:
   cirg keywords plan | apply <file>        Plan to results/, then write the plan to Notion
   cirg images plan <folder> | apply [plan] [--only=roles]
                                           Make the 8 branded images from recipe photos
+  cirg video plan <folder> | frames [plan] [--rendered] | apply [plan] [--only=reel,story]
+                                          Cut raw side and top clips into a reel and a story
   cirg wp validate | create-draft <file>   Check a draft file, then save it to WordPress as a draft
 `;
 
@@ -22,6 +24,7 @@ const COMMANDS = {
   references: () => import('./commands/references.mjs'),
   keywords: () => import('./commands/keywords.mjs'),
   images: () => import('./commands/images.mjs'),
+  video: () => import('./commands/video.mjs'),
   wp: () => import('./commands/wp.mjs'),
 };
 

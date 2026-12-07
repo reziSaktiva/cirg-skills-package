@@ -19,3 +19,10 @@ Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 - **Crop plan**: the agent's per-output choice of crop area and text placement for a source photo, saved as JSON and applied exactly by `cirg images`.
 - **Contact sheet**: one image per recipe showing all its outputs side by side, for review.
 - **`results/images/<recipe>/`**: where outputs are written, one JPEG per output role.
+- **Raw footage folder**: a folder named after one recipe, holding the admin's unedited clips in two subfolders, `side/` and `top/`. Clips run in cooking order by filename (or recording time). Not the same as a recipe folder (which holds photos).
+- **Angle**: one of the two cameras, `side` or `top`. Both record the same moment, so a cut can switch angle without changing the moment.
+- **Clip**: one raw video file inside an angle folder.
+- **Cut plan**: the agent's per-video choice of which clip, start and end second, and angle, in order, saved as a reviewable file and applied exactly by `cirg video`. Dead moments (waiting, no hands in frame, repeated takes) are left out; long waits may be sped up.
+- **Reel**: the long vertical video for Reels/TikTok, at most 59s, silent in v1. Made from the same raw footage as the story, with a separate cut plan.
+- **Story**: the short vertical video for Instagram/Facebook stories, at most 30s, silent in v1. Stricter cuts than the reel.
+- **`results/videos/<recipe>/`**: where `reel.mp4` and `story.mp4` are written (H.264, 1080x1920, 30fps).

@@ -1,0 +1,51 @@
+# Video skill handoff
+
+Everything needed to continue `cirg-video-edit` on another computer. Written 2026-12-07. Decisions are in `CONTEXT.md` (terms) and [ADR 0014](adr/0014-video-engine-bundled-ffmpeg.md); this file is the status and the to-do list.
+
+## What the admin wants
+
+1. The admin puts raw videos in a folder in their working folder: one recipe per folder, with `side/` and `top/` inside.
+2. They ask the agent to use the skill on that folder.
+3. The agent drops the parts that are not needed (the reel and story have time limits) and merges the rest into a **reel/TikTok** video (at most 59s) and a **story** video for Instagram/Facebook (at most 30s).
+
+Examples the admin gave (Air Fryer Garlic Bread, both 1080x1920, 30fps): a 59s reel (burned-in yellow step captions, SFX and a whoosh transition, no voice) and a 30s story (voice-over, word-by-word highlighted subtitles). Both open on the finished dish, run through the steps in cooking order, and end on the dish plus "COOKITREALGOOD.COM". They are not in the repo. Their pattern is written down in `skills/cirg-video-edit/references/editing-rules.md`.
+
+## Decisions (v1)
+
+- Two separate cuts of the same footage: reel (59s max) and story (30s max, tighter). Not one cut at two lengths.
+- v1 is **silent with hard cuts**: no captions, voice-over, SFX, whoosh or end card yet.
+- The step-by-step images the admin mentioned are **not** used by the video skill. They go to WordPress later (separate piece of work).
+- The agent watches the footage (contact sheets plus scene-change times), writes a reviewable `cut-plan.json`, and `cirg video apply` renders exactly that (same plan-then-apply idea as `cirg images`, ADR 0012). Changes mean editing the plan and rendering again, never re-analysing.
+- Output: `results/videos/<recipe>/reel.mp4` and `story.mp4`, H.264, 1080x1920, 30fps, no audio.
+- One footage folder or a parent folder of many (bulk). Names: skill `cirg-video-edit`, command `cirg video`.
+- ffmpeg is bundled with the package (`ffmpeg-static`), never the machine's own (ADR 0014).
+
+## What is built (branch `feat/video-edit-command`)
+
+- `src/video/` (`ffmpeg.mjs` probe and run, `plan.mjs` folder finding, plan building and validation, `render.mjs` cropping, segment rendering, joining, contact sheets) and `src/commands/video.mjs` (`plan`, `frames [--rendered]`, `apply [--only=reel,story]`).
+- `skills/cirg-video-edit/` (`SKILL.md`, `references/cut-plan.md`, `references/editing-rules.md`, `results-README.md`).
+- Wiring: `cli.mjs` help and command, `cirg:video` npm script in `init.mjs`, `results/videos/` README, `services.mjs`.
+- `test/video.test.mjs` (clips are generated with ffmpeg; no real footage needed). Smoke-tested on the two example videos (vertical H.264 and HEVC).
+
+## Assumptions NOT yet checked against real raw footage
+
+The admin could not provide a sample when this was built. The tool reads each file itself so most of these should just work, but check them first:
+
+| Assumption | If wrong |
+| --- | --- |
+| Clips may be landscape or vertical; landscape is cropped to centre 9:16 (a per-segment `crop` overrides). | Check crops on real footage; maybe default to a smarter focus. |
+| Phone videos with rotation metadata are read upright (parsed from `ffmpeg -i`). | Test a rotated phone clip. |
+| Clips sort in cooking order by filename; the plan warns when recording time disagrees. | Camera files like `C0001` usually work; otherwise ask the admin. |
+| Side and top record the same moment, but the plan never needs them to line up (each segment names one clip). | If they are in sync, the agent could use that to pick angles better. |
+| Raw clips may have sound; it is removed. | None. |
+| Clips are short enough for a contact sheet at 1 tile per 2s (longer clips use a bigger interval, at most 60 tiles). | Tune `clipSheet`. |
+| HEVC/4K phone or camera footage encodes at an acceptable speed with `libx264 -preset medium`. | Time a real 4K clip; try `-preset fast`. |
+
+## Next steps
+
+1. **Get a real raw footage folder** (side + top, with the matching step-by-step images if available) on the new computer, then run the whole flow through the skill and fix what breaks. Update the table above.
+2. Decide how big the first real run is: edit `references/editing-rules.md` from what the admin says is wrong.
+3. **Captions and voice-over (next version).** Open decisions: who writes the caption and voice-over text (agent draft from the recipe draft plus the admin's approval was proposed, not decided); where the story voice comes from (text-to-speech with one fixed brand voice was proposed, not decided; it is unclear whether the example is a recording); caption look to copy (yellow bold step captions, small white labels for ingredients, word-by-word highlight on the story); end card ("For more recipes, visit our website" then COOKITREALGOOD.COM). Fonts: the brand fonts are already bundled for images (ADR 0013).
+4. SFX and the whoosh transition (needs a sound source: where do the sounds come from, and are they licensed?).
+5. Publish step-by-step images to WordPress (separate task, not part of the video skill).
+6. Add `cirg-video-edit` to `guides/START-HERE.md` and `cirg-setup` once the first real run works.
