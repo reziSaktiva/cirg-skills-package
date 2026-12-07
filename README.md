@@ -90,6 +90,6 @@ npm test
 # bump "version" in package.json (and package-lock.json)
 ```
 
-Open a PR into `staging` and test. Merge `staging` into `main`: the "Tag release" GitHub Action creates and pushes tag `v<version>` automatically (skipped if the tag exists). The install command has no version: editors always get `main`, and tags are for rollback (`...git#v<version> init`).
+Open a PR into `staging` and test. A release that changes only docs (`README.md`, `CONTEXT.md`, `CLAUDE.md`, `docs/`) is not bumped or tagged. Merge `staging` into `main`: the "Tag release" GitHub Action creates and pushes tag `v<version>` automatically (skipped if the tag exists). The install command has no version: editors always get `main`, and tags are for rollback (`...git#v<version> init`).
 
 Admins get it through the private GitHub repo (no npm publish): add them under Settings → Collaborators.
