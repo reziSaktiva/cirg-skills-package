@@ -97,7 +97,7 @@ export function formServer(names, cwd, { verify = true, timeoutMs = 10 * 60 * 10
       const data = new URLSearchParams(body);
       const action = data.get('submit');
       if (action === 'finish') {
-        return page(donePage({ title: 'Closed', body: 'Nothing else was saved. Run <code>cirg auth</code> again to finish.' }), 200, () => finish(resolve, result()));
+        return page(donePage({ title: 'Closed', body: 'Nothing else was saved. Run <code>npm run cirg:auth</code> again to finish.' }), 200, () => finish(resolve, result()));
       }
       const targets = names.includes(action) ? [action] : names;
       const prefill = {};
@@ -185,7 +185,7 @@ async function terminalAuth(names, cwd, verify) {
 
 export default async function auth({ args, flags, cwd }) {
   const known = Object.keys(SERVICES);
-  const usage = `Usage: cirg auth [all | ${known.join(' | ')} ...] [--terminal] [--no-verify] [--no-open]`;
+  const usage = `Usage: cirg auth [all | ${known.join(' | ')} ...] [--terminal] [--no-verify] [--no-open]  (with npm, flags go after --, e.g. npm run cirg:auth -- --terminal)`;
   const wantAll = args.length === 0 || args.includes('all');
   const unknown = args.filter((a) => a !== 'all' && !SERVICES[a]);
   if (unknown.length) throw new Error(`Unknown service: ${unknown.join(', ')}. ${usage}`);
@@ -195,7 +195,7 @@ export default async function auth({ args, flags, cwd }) {
 
   const needs = neededServices(names, loadEnv(cwd), explicit);
   if (!needs.length) {
-    console.log('Every credential is already set. To change one, run: cirg auth <service>');
+    console.log('Every credential is already set. To change one, run: npm run cirg:auth <service>');
     return 0;
   }
 
@@ -203,6 +203,6 @@ export default async function auth({ args, flags, cwd }) {
     ? await terminalAuth(needs, cwd, verify)
     : await formServer(names, cwd, { verify, explicit, open: !flags['no-open'] });
   for (const n of r.saved) console.log(`✓ ${SERVICES[n].label} saved to .env${verify ? ' and verified' : ''}.`);
-  for (const n of r.pending) console.log(`- ${SERVICES[n].label} is still not connected. Run: cirg auth ${n}`);
+  for (const n of r.pending) console.log(`- ${SERVICES[n].label} is still not connected. Run: npm run cirg:auth ${n}`);
   return r.failed.length || r.pending.length ? 1 : 0;
 }

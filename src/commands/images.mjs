@@ -54,7 +54,7 @@ async function plan(ctx) {
   const { dir, built, summaries } = await makePlans(ctx, 'Usage: cirg images plan <photo-folder>   (one recipe, or a folder of recipe folders)');
   const recipes = built.map(({ plan: p }, i) => ({ recipe: p.recipe, planFile: path.relative(ctx.cwd, writePlan(p, ctx.cwd)), ...summaries[i] }));
   const ask = needsInput(built.map((b) => b.plan), flags['loose-only'] ? [] : strayFolders(dir));
-  console.log(JSON.stringify({ recipes, needsInput: ask, nextStep: 'Ask about each item in needsInput (one question at a time). Then view each photo, fill outputs[role].source and crop, then: npx --no-install cirg images apply <planFile or results/images>' }, null, 2));
+  console.log(JSON.stringify({ recipes, needsInput: ask, nextStep: 'Ask about each item in needsInput (one question at a time). Then view each photo, fill outputs[role].source and crop, then: npm run cirg:images -- apply <planFile or results/images>' }, null, 2));
   return 0;
 }
 
@@ -83,7 +83,7 @@ async function auto(ctx) {
   const note = confidence === 'low' ? 'Photo kinds were guessed from sharpness only. Check the assigned photos by looking at the original photos before using the images.' : undefined;
   const blocking = ask.filter((n) => !n.optional);
   if (blocking.length) {
-    console.log(JSON.stringify({ confidence, note, recipes, needsInput: ask, rendered: false, nextStep: 'Ask about each item in needsInput (one question at a time), put the answers in the crop plans, then run: npx --no-install cirg images apply results/images' }, null, 2));
+    console.log(JSON.stringify({ confidence, note, recipes, needsInput: ask, rendered: false, nextStep: 'Ask about each item in needsInput (one question at a time), put the answers in the crop plans, then run: npm run cirg:images -- apply results/images' }, null, 2));
     return 0;
   }
   const results = [];
@@ -134,7 +134,7 @@ async function applyOne(planFile, cwd, only) {
 
 async function apply({ args, flags, cwd }) {
   const target = path.resolve(cwd, args[0] ?? OUT_ROOT);
-  if (!fs.existsSync(target)) throw new Error(`Not found: ${args[0] ?? OUT_ROOT}. Run: npx --no-install cirg images plan <photo-folder>`);
+  if (!fs.existsSync(target)) throw new Error(`Not found: ${args[0] ?? OUT_ROOT}. Run: npm run cirg:images -- plan <photo-folder>`);
   if (flags.only === true) throw new Error('Use --only=role,role (with an equals sign).');
   const only = typeof flags.only === 'string' ? flags.only.split(',').map((s) => s.trim()) : null;
   if (only) {
@@ -142,7 +142,7 @@ async function apply({ args, flags, cwd }) {
     if (bad.length) throw new Error(`Unknown role(s): ${bad.join(', ')}. Known: ${ROLE_NAMES.join(', ')}`);
   }
   const plans = findPlans(target);
-  if (!plans.length) throw new Error(`No ${PLAN_FILE} under ${path.relative(cwd, target) || '.'}. Run: npx --no-install cirg images plan <photo-folder>`);
+  if (!plans.length) throw new Error(`No ${PLAN_FILE} under ${path.relative(cwd, target) || '.'}. Run: npm run cirg:images -- plan <photo-folder>`);
   const results = [];
   for (const f of plans) results.push(await applyOne(f, cwd, only));
   console.log(JSON.stringify(results, null, 2));

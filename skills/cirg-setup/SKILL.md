@@ -11,13 +11,13 @@ The user is a content editor, not a developer: plain English, one step at a time
 
 Run these three and keep the results (names of problems only):
 
-- `npx --no-install cirg check cirg-keyword-research`
-- `npx --no-install cirg check cirg-recipe-draft`
-- `npx --no-install cirg check cirg-image-edit`
+- `npm run cirg:check cirg-keyword-research`
+- `npm run cirg:check cirg-recipe-draft`
+- `npm run cirg:check cirg-image-edit`
 
-If `npx` is not found, they need Node 20 or newer; give the steps in `references/github-access.md`.
+If `npm` is not found, they need Node 20 or newer (download from nodejs.org) and Git (Mac: `brew install git`; Windows: `winget install Git.Git`); have them close and reopen the terminal afterwards.
 
-If the command says "npx canceled" or "could not determine executable", the tool is not installed in this folder: have them run the install command from the README (step 4) again here (it installs the tool; a "repository not found" error there means they still need the GitHub steps in `references/github-access.md`), then re-run Step 1.
+If the command says `Missing script: "cirg:…"` or `cirg: not found`, the tool is not installed in this folder: have them run the install command from the README (step 2) again here (it installs the tool), then re-run Step 1.
 
 If all three report `ok: true` and nothing under `references.fix`: skip to Step 4.
 
@@ -33,7 +33,7 @@ After each one, ask them to say "done" and re-run the matching check. If a servi
 ## Step 3. Fonts and references
 
 - `fonts.missing` not empty (image skill): the install is incomplete. Say "Run the install command again in this folder; if it still fails, tell the team lead." Do not try to download fonts.
-- `references.status` is `missing` or `stale`: run `npx --no-install cirg references fetch` yourself.
+- `references.status` is `missing` or `stale`: run `npm run cirg:references fetch` yourself.
 
 ## Step 4. Confirm
 

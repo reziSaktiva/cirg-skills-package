@@ -171,6 +171,7 @@ test('installCli creates package.json and runs npm install --save-dev with the s
   const r = installCli(d, { spec: 'SPEC', spawn: (cmd, args, o) => (calls.push([cmd, args, o.cwd]), { status: 0 }) });
   assert.equal(r.ok, true);
   assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).private, true);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).scripts['cirg:auth'], 'cirg auth');
   assert.deepEqual(calls[0].slice(0, 2), ['npm', ['install', '--save-dev', '--no-audit', '--no-fund', 'SPEC']]);
   assert.equal(calls[0][2], d);
 });
@@ -180,6 +181,10 @@ test('installCli reports a failed npm install and keeps an existing package.json
   fs.writeFileSync(path.join(d, 'package.json'), '{"name":"mine"}');
   assert.equal(installCli(d, { spec: 'X', spawn: () => ({ status: 1 }) }).ok, false);
   assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).name, 'mine');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).scripts['cirg:auth'], 'cirg auth');
+  fs.writeFileSync(path.join(d, 'package.json'), '{"scripts":{"cirg:auth":"mine"}}');
+  installCli(d, { spec: 'X', spawn: () => ({ status: 0 }) });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).scripts['cirg:auth'], 'mine', 'existing cirg:auth script is kept');
 });
 
 test('only cirg skills ship: no third-party skills in skills/ or the install', () => {
@@ -244,4 +249,18 @@ test('init makes results/<skill>/README.md for each output skill and never overw
   assert.deepEqual(createResultFolders(dir), []);
   assert.equal(fs.readFileSync(path.join(dir, 'results/images/README.md'), 'utf8'), 'mine');
   assert.ok(fs.existsSync(path.join(dir, 'results/images/keep.txt')));
+});
+
+test('installCli: invalid package.json gives a clear failure and keeps the file; indentation is preserved', () => {
+  const d = tmp();
+  fs.writeFileSync(path.join(d, 'package.json'), '{"a":1,}');
+  const orig = console.error; console.error = () => {};
+  const r = installCli(d, { spec: 'X', spawn: () => assert.fail('must not run npm') });
+  console.error = orig;
+  assert.equal(r.ok, false);
+  assert.equal(fs.readFileSync(path.join(d, 'package.json'), 'utf8'), '{"a":1,}');
+  const e = tmp();
+  fs.writeFileSync(path.join(e, 'package.json'), '{\n\t"name": "mine"\n}\n');
+  installCli(e, { spec: 'X', spawn: () => ({ status: 0 }) });
+  assert.match(fs.readFileSync(path.join(e, 'package.json'), 'utf8'), /\n\t"name": "mine"/);
 });

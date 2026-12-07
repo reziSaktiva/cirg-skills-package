@@ -6,10 +6,10 @@ Find what you see, do the fix. For anything else, tell your agent **"set me up"*
 
 | You see | Do this |
 | --- | --- |
-| `repository not found` or `authentication failed` | Accept the GitHub invite email, then run `gh auth login` and `gh auth setup-git` again |
-| `command not found: npx` or `node` | Install Node 20 or newer from nodejs.org, then close and reopen the terminal |
+| `repository not found` | Copy the install command again exactly (the repository is `cirg-skills-package`) and check you are online |
+| `command not found: npm`, `npx` or `node` | Install Node 20 or newer from nodejs.org, then close and reopen the terminal |
 | `command not found: git` | Install Git, then close and reopen the terminal |
-| `npx canceled` when a skill runs | Run the install command again in this folder |
+| `Missing script: "cirg:check"` (or any `cirg:` script) or `cirg: not found` when a skill runs | Run the install command again in this folder |
 | The skills menu closed and nothing was installed | Run the install command again and press space to select your agent, then Enter |
 | The agent does not list the cirg skills | Make sure you opened the work folder in the agent and picked that agent in the menu. Run the install command again if unsure |
 
@@ -19,7 +19,7 @@ Find what you see, do the fix. For anything else, tell your agent **"set me up"*
 | --- | --- |
 | A skill says a service is missing or invalid | Run the `fix` command it shows, in this folder. A browser form opens; type the secret there |
 | A skill says Notion can't see the table | Ask the team lead to share the table with the integration |
-| `.env.example` is missing | Run the install command again. It adds the file. You can also run `npx --no-install cirg auth` to fill in all accounts in one form |
+| `.env.example` is missing | Run the install command again. It adds the file. You can also run `npm run cirg:auth` to fill in all accounts in one form |
 
 ## Working
 

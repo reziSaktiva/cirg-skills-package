@@ -2,7 +2,7 @@
 
 Status: accepted (supersedes the Notion-hosted house style idea)
 
-The skills hold only generic procedure (the repo and package are private since ADR 0013, because of the brand fonts). Notion is used only for the keywords table (`NOTION_KEYWORDS_DB`); `cirg-recipe-draft` does not use Notion. The WordPress URL lives in `.env`.
+The skills hold only generic procedure (the repo was private because of the brand fonts, see ADR 0013; it is public now). Notion is used only for the keywords table (`NOTION_KEYWORDS_DB`); `cirg-recipe-draft` does not use Notion. The WordPress URL lives in `.env`.
 
 Examples of the current house style are fetched, not committed: a skill/command pulls the 10 latest published articles from the site's public WordPress API into `reference/articles/` in the admin's working folder (gitignored) as markdown. `cirg-recipe-draft` reads them as live voice/format examples. `reference/` is organised by type so later skills can add `reference/images/` (thumbnail references) and a separate `assets/` folder for the thumbnail and video skills.
 
