@@ -87,9 +87,9 @@ Skills: cirg-keyword-research, cirg-recipe-draft, cirg-image-edit, cirg-setup (o
 
 ```bash
 npm test
-# bump "version" in package.json (and package-lock.json)
+# the version is bumped for you when you open the release PR
 ```
 
-Open a PR into `staging` and test. A release that changes only docs (`README.md`, `CONTEXT.md`, `CLAUDE.md`, `docs/`) is not bumped or tagged. Merge `staging` into `main`: the "Tag release" GitHub Action creates and pushes tag `v<version>` automatically (skipped if the tag exists). The install command has no version: editors always get `main`, and tags are for rollback (`...git#v<version> init`).
+Open a PR into `staging` and test. A release that changes only docs (`README.md`, `CONTEXT.md`, `CLAUDE.md`, `docs/`) is not bumped or tagged. Otherwise the bump follows semantic versioning (`MAJOR.MINOR.PATCH`) and is picked from the branches merged since `main`: a `feat/` branch means minor (new feature, compatible), `BREAKING` in a PR title or a `!` type (`feat!/…`) means major, anything else (fix, refactor, ci, test, chore, docs) means patch. A `minor` or `major` label on the release PR can raise it. Merge `staging` into `main`: the "Tag release" GitHub Action creates and pushes tag `v<version>` automatically (skipped if the tag exists). The install command has no version: editors always get `main`, and tags are for rollback (`...git#v<version> init`).
 
 Admins get it through the private GitHub repo (no npm publish): add them under Settings → Collaborators.
