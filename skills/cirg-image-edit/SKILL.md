@@ -42,11 +42,11 @@ Decide from the editor's words and from whether `results/images/<recipe>/crop-pl
 
 Start with: "I'll look at your photos, pick the best one for each image, show you my choices, then make the images." If the editor has not named a photo folder yet, ask for it as the only question.
 
-Run `npx --no-install cirg check cirg-image-edit`. If `fonts.missing` is not empty, stop and say the brand fonts are missing from the install: they should run the install command again in this folder (`init`), and tell the team lead if it still fails. For any other problem, point them to `guides/TROUBLESHOOTING.md`.
+Run `npm run cirg:check cirg-image-edit`. If `fonts.missing` is not empty, stop and say the brand fonts are missing from the install: they should run the install command again in this folder (`init`), and tell the team lead if it still fails. For any other problem, point them to `guides/TROUBLESHOOTING.md`.
 
 ## Step 2. Plan, pick and ask
 
-Run `npx --no-install cirg images auto <folder>`. It makes the crop plan, picks a photo and crop centre for each image from sharpness and where the detail is, and renders straight away when nothing is missing. It fills title, category and ingredients from `results/drafts/<slug>.json` when a draft exists.
+Run `npm run cirg:images -- auto <folder>` (the `--` is needed so npm passes flags such as `--force` and `--only` on to cirg). It makes the crop plan, picks a photo and crop centre for each image from sharpness and where the detail is, and renders straight away when nothing is missing. It fills title, category and ingredients from `results/drafts/<slug>.json` when a draft exists.
 
 Read `needsInput` in the result. If it lists anything that is not optional, nothing was rendered: ask about each item, one question at a time, then run the same command again with `--force` and the answers as flags (one recipe at a time): `--title="Chocolate Cake" --category=Desserts --seconds=30 --ingredients="Flour,Eggs"`.
 
@@ -80,11 +80,11 @@ Show the editor one table per run: recipe, role, chosen photo file. In a bulk ru
 
 Only when the ingredient image is being made. `auto` never renders it, because it needs labels; it only suggests a photo as `ingredientCandidate` (check that it really is the flat lay of separate ingredients). Set `outputs.ingredient.source` to that photo in `crop-plan.json`, then write `labels`: one per ingredient visible, text the short common name (1 to 3 words, "Plain Flour", not "plain flour, sifted"), plus `x`,`y` the label's centre in the 1922x1281 output. Place each label just above or beside its item, never over it, never overlapping another label or leaving the image.
 
-Then render only this image: `npx --no-install cirg images apply <plan> --only=ingredient`. Open `ingredient.jpg`, fix any label that overlaps something or sits far from its item, and render again until it is clean. This is the only image with a check before the final render. If the labels cannot be made clean after 3 tries, render the other images anyway and tell the editor the ingredient image needs a look.
+Then render only this image: `npm run cirg:images -- apply <plan> --only=ingredient`. Open `ingredient.jpg`, fix any label that overlaps something or sits far from its item, and render again until it is clean. This is the only image with a check before the final render. If the labels cannot be made clean after 3 tries, render the other images anyway and tell the editor the ingredient image needs a look.
 
 ## Step 5. Render
 
-`auto` already rendered everything except the ingredient image. Use `npx --no-install cirg images apply <plan or results/images>` for the rest: after hand edits, and with `--only=<role,role>` in "some images only" mode. It writes `results/images/<recipe>/<role>.jpg` and `contact-sheet.jpg`. The command checks every image itself and lists `warnings` (with a plain-English `message`) on any image that has a problem: `small-photo` (the crop is small, so it looks soft), `text-shrunk` (a long title or category was shrunk a lot), `text-on-bright` (white text on a bright area). Fix each warning before you report: crop so the text sits on a darker or blurrier area, use a larger photo or a wider crop, or ask the editor for a shorter title. Then open the contact sheet and check that nothing important is cut off. Fix a single image by editing its `crop` and running again with `--only=<role>`. If a warning cannot be fixed, tell the editor which image and why in one sentence.
+`auto` already rendered everything except the ingredient image. Use `npm run cirg:images -- apply <plan or results/images>` for the rest: after hand edits, and with `--only=<role,role>` in "some images only" mode. It writes `results/images/<recipe>/<role>.jpg` and `contact-sheet.jpg`. The command checks every image itself and lists `warnings` (with a plain-English `message`) on any image that has a problem: `small-photo` (the crop is small, so it looks soft), `text-shrunk` (a long title or category was shrunk a lot), `text-on-bright` (white text on a bright area). Fix each warning before you report: crop so the text sits on a darker or blurrier area, use a larger photo or a wider crop, or ask the editor for a shorter title. Then open the contact sheet and check that nothing important is cut off. Fix a single image by editing its `crop` and running again with `--only=<role>`. If a warning cannot be fixed, tell the editor which image and why in one sentence.
 
 If a role fails, the result says why in `failed`; fix the plan and run again.
 

@@ -171,6 +171,7 @@ test('installCli creates package.json and runs npm install --save-dev with the s
   const r = installCli(d, { spec: 'SPEC', spawn: (cmd, args, o) => (calls.push([cmd, args, o.cwd]), { status: 0 }) });
   assert.equal(r.ok, true);
   assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).private, true);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).scripts['cirg:auth'], 'cirg auth');
   assert.deepEqual(calls[0].slice(0, 2), ['npm', ['install', '--save-dev', '--no-audit', '--no-fund', 'SPEC']]);
   assert.equal(calls[0][2], d);
 });
@@ -180,6 +181,10 @@ test('installCli reports a failed npm install and keeps an existing package.json
   fs.writeFileSync(path.join(d, 'package.json'), '{"name":"mine"}');
   assert.equal(installCli(d, { spec: 'X', spawn: () => ({ status: 1 }) }).ok, false);
   assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).name, 'mine');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).scripts['cirg:auth'], 'cirg auth');
+  fs.writeFileSync(path.join(d, 'package.json'), '{"scripts":{"cirg:auth":"mine"}}');
+  installCli(d, { spec: 'X', spawn: () => ({ status: 0 }) });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).scripts['cirg:auth'], 'mine', 'existing cirg:auth script is kept');
 });
 
 test('only cirg skills ship: no third-party skills in skills/ or the install', () => {

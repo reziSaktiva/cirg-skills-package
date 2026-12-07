@@ -26,14 +26,14 @@ You need Notion, DataForSEO and WordPress details once. Choose one way. Never pa
 **Way 1: the browser form (easiest).** In a terminal inside this folder, run one command. A form opens, you type the secrets there, each account is checked and saved, and the form closes by itself when everything is connected:
 
 ```bash
-npx --no-install cirg auth
+npm run cirg:auth
 ```
 
 That connects every account that is not set yet, in one form. Fill in one and press its own **Save** button, or fill in several and press **Save all**. To do just one or two, name them:
 
 ```bash
-npx --no-install cirg auth wp
-npx --no-install cirg auth notion dataforseo
+npm run cirg:auth wp
+npm run cirg:auth notion dataforseo
 ```
 
 Your agent can also tell you which one is missing: say **"set me up"**.

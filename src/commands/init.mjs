@@ -33,15 +33,29 @@ export function resolveAgents(cwd, agent = 'auto') {
 }
 export const IGNORED = ['.env', 'reference/', 'results/', 'drafts/', 'node_modules/'];
 const PKG_DIR = fileURLToPath(new URL('../..', import.meta.url));
-const REPO = 'git+https://github.com/reziSaktiva/cook-it-real-good-skill.git';
+// npm puts the local `cirg` binary on the PATH inside scripts, so no npx is needed.
+// npm swallows flags unless they come after `--`: `npm run cirg:images -- apply <plan> --only=cover`.
+export const CIRG_SCRIPTS = {
+  'cirg:auth': 'cirg auth',
+  'cirg:check': 'cirg check',
+  'cirg:references': 'cirg references',
+  'cirg:keywords': 'cirg keywords',
+  'cirg:images': 'cirg images',
+  'cirg:wp': 'cirg wp',
+};
 
-// Install this CLI into the working folder so skills run `npx --no-install cirg ...` instantly,
+const REPO = 'git+https://github.com/reziSaktiva/cirg-skills-package.git';
+
+// Install this CLI into the working folder and add the `cirg:*` scripts, so skills run `npm run cirg:<command>` instantly,
 // without npx re-resolving the git tag on every call.
 export function installCli(cwd, { spec = process.env.CIRG_SPEC, spawn = spawnSync } = {}) {
   if (path.resolve(cwd) === path.resolve(PKG_DIR)) return { skipped: true };
   const target = spec || REPO; // default branch = latest release, same as the install command
   const pkgFile = path.join(cwd, 'package.json');
-  if (!fs.existsSync(pkgFile)) fs.writeFileSync(pkgFile, JSON.stringify({ name: 'cirg-work', private: true }, null, 2) + '\n');
+  const pkg = fs.existsSync(pkgFile) ? JSON.parse(fs.readFileSync(pkgFile, 'utf8')) : { name: 'cirg-work', private: true };
+  // Admins and skills run `npm run cirg:<command>`; never replace a script the folder already has.
+  pkg.scripts = { ...CIRG_SCRIPTS, ...pkg.scripts };
+  fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + '\n');
   const r = spawn('npm', ['install', '--save-dev', '--no-audit', '--no-fund', target], { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
   return { ok: r.status === 0, target };
 }
@@ -140,7 +154,7 @@ export default async function init({ flags, cwd }) {
     console.log('\nInstalling the cirg tool into this folder (one time, can take a minute)...');
     const r = installCli(cwd);
     if (r.ok === false) {
-      console.error('\nCould not install the cirg tool. Check your internet and GitHub sign-in (gh auth status), then run the same install command again.');
+      console.error('\nCould not install the cirg tool. Check your internet connection and that Git is installed, then run the same install command again.');
       return 1;
     }
   }
@@ -151,6 +165,6 @@ export default async function init({ flags, cwd }) {
   if (envCopied) console.log('Added .env.example (the credentials template; `cirg auth` fills .env for you).');
   if (added.length) console.log(`Added to .gitignore: ${added.join(', ')}`);
   console.log('\nNext: open this folder in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode) and ask for a keyword research run or a recipe draft.');
-  console.log('The skill will tell you if a credential is missing (you can also run: npx --no-install cirg auth <notion|dataforseo|wp>).');
+  console.log('The skill will tell you if a credential is missing (you can also run: npm run cirg:auth <notion|dataforseo|wp>).');
   return 0;
 }

@@ -8,7 +8,7 @@ import { applyPlan } from '../keywords/apply.mjs';
 
 function need(env, keys) {
   const missing = keys.filter((k) => !env[k]);
-  if (missing.length) throw new Error(`Missing in .env: ${missing.join(', ')}. Run: npx --no-install cirg check cirg-keyword-research`);
+  if (missing.length) throw new Error(`Missing in .env: ${missing.join(', ')}. Run: npm run cirg:check cirg-keyword-research`);
 }
 
 export default async function keywords({ args, cwd }) {
