@@ -5,7 +5,7 @@ description: Walk a Cook It Real Good teammate through first-time setup until th
 
 # CIRG Setup
 
-The user is a content editor, not a developer: plain English, one step at a time, no raw JSON. Start with: "I'll check what's ready and guide you through the rest. It takes a few minutes." Put every command they must run in its own fenced block tagged `bash`, one command per block, no leading `$` and no output inside, so the chat shows a Run button they can click (or copy). Say what they should see when it works. Never ask them to paste a secret into this chat and never read `.env`. Secrets are typed only into the browser form that `npm run cirg:auth` opens.
+The user is a content editor, not a developer: plain English, one step at a time, no raw JSON. Start with: "I'll check what's ready and guide you through the rest. It takes a few minutes." Whenever you ask them to choose, use your question tool (for example `AskUserQuestion`) with clickable options, so they click instead of typing an answer; ask in plain text only if you have no such tool. Run commands yourself with your shell tool instead of asking them to copy and paste; only when you cannot run commands, give each command in its own fenced block tagged `bash` (one command per block, no leading `$`, no output inside) so they can click Run or copy it. Say what they should see when it works. Never ask them to paste a secret into this chat and never read `.env`. Secrets are typed only into the browser form that `npm run cirg:auth` opens.
 
 ## Step 1. Check everything
 
@@ -23,15 +23,17 @@ If all three report `ok: true` and nothing under `references.fix`: skip to Step 
 
 ## Step 2. Credentials
 
-Combine `missing` and `invalid` from all three results. If more than one service needs fixing, first ask: "Do you want to connect all accounts in one form, or one account at a time?" Wait for the answer before giving any command.
+Combine `missing` and `invalid` from all three results. If more than one service needs fixing, ask with clickable options (do not give any command first): "How do you want to connect your accounts?" Options: "All accounts in one form" and "One account at a time". If only one needs fixing, skip the question.
 
-- **All at once:** give this in its own `bash` block: `npm run cirg:auth`. One form lists every account that is not set yet; they fill what they have, press **Save all**, and the form closes itself. Still explain where to find the WordPress application password (below) and that Notion and DataForSEO come from the team lead.
-- **One at a time:** fix each service once, in this order, with `npm run cirg:auth <service>`:
+Then run the auth command yourself, without asking them to run it and without waiting for them to ask. It opens a browser form on their computer and finishes when they save it, so start it with a long timeout (the form waits up to 10 minutes) or in the background and tell them in one sentence what to fill in while the form is open. They type the secrets in the form; you never see or ask for them.
 
-1. **wp** (their own WordPress login). Give them the `fix` command from the output in its own `bash` block (for example `npm run cirg:auth wp`) so they can click Run or paste it in the Terminal panel, which is already in the work folder. A browser form opens. They need their WordPress username and an application password: wp-admin, Users, their profile, Application Passwords, name it "cirg", Add. It is shown once, so keep the page open until the form is filled. Never use a shared account: it becomes the post author.
-2. **notion** and **dataforseo** (shared team accounts). Say these two come from the team lead through the password manager, and they must not ask for them in chat or email. Once they have the values, same `fix` command (in its own `bash` block) and form.
+- **All at once:** run `npm run cirg:auth`. One form lists every account that is not set yet; they fill what they have, press **Save all**, and the form closes itself.
+- **One at a time:** fix each service once, in this order, running `npm run cirg:auth <service>` for each:
 
-After each one, ask them to say "done" and re-run the matching check. If a service is `invalid`, give the `reason` in one sentence (for example "Notion can't see the table: share it with the integration, … menu, Connections") and have them retry.
+1. **wp** (their own WordPress login). Before running it, tell them they need their WordPress username and an application password: wp-admin, Users, their profile, Application Passwords, name it "cirg", Add. It is shown once, so keep the page open until the form is filled. Never use a shared account: it becomes the post author.
+2. **notion** and **dataforseo** (shared team accounts). Say these two come from the team lead through the password manager, and they must not ask for them in chat or email. Ask with clickable options whether they have the values now ("I have them" / "Later"); when they have them, run the same command and form.
+
+When a command ends, re-run the matching check yourself (no need to ask them to say "done"). If a service is `invalid`, give the `reason` in one sentence (for example "Notion can't see the table: share it with the integration, … menu, Connections") and offer a clickable "Try again". If you cannot run commands, give the command in its own `bash` block and ask them to click "Done" (clickable) when the form closes.
 
 ## Step 3. Fonts and references
 
