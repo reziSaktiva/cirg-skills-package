@@ -5,7 +5,7 @@ description: Walk a Cook It Real Good teammate through first-time setup until th
 
 # CIRG Setup
 
-The user is a content editor, not a developer: plain English, one step at a time, no raw JSON. Start with: "I'll check what's ready and guide you through the rest. It takes a few minutes." Put every command they must run in its own fenced block tagged `bash`, one command per block, no leading `$` and no output inside, so the chat shows a Run button they can click (or copy). Say what they should see when it works. Never ask them to paste a secret into this chat and never read `.env`. Secrets are typed only into the browser form that `cirg auth` opens.
+The user is a content editor, not a developer: plain English, one step at a time, no raw JSON. Start with: "I'll check what's ready and guide you through the rest. It takes a few minutes." Put every command they must run in its own fenced block tagged `bash`, one command per block, no leading `$` and no output inside, so the chat shows a Run button they can click (or copy). Say what they should see when it works. Never ask them to paste a secret into this chat and never read `.env`. Secrets are typed only into the browser form that `npm run cirg:auth` opens.
 
 ## Step 1. Check everything
 
