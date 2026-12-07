@@ -29,14 +29,20 @@ It lists the four skills and installs the tool into the folder (the first time t
 
 A menu asks which AI agents you use (arrow keys and space to select, Enter to confirm). The skills go into the folder each agent reads: `.claude/skills`, `.cursor/skills`, `.gemini/skills`, `.github/skills` (Copilot), `.windsurf/skills`, `.opencode/skills` or the shared `.agents/skills` (Codex and others). Without a terminal menu (scripts), `init` uses the agent folders already in the folder, or `.claude` if there are none. To skip the menu, add `--agent`, for example `init --agent cursor` or `init --agent claude,cursor` (or `--agent all`).
 
-### 3. Let your agent finish the setup
+### 3. Connect your accounts (optional, guided)
 
-Open the **cirg-work** folder in your agent and type **set me up**. Your agent checks each skill and walks you through what is missing. A browser form opens for each password: type secrets there, never in the chat. You need:
+You can skip this step: each skill also tells you what is missing the first time you use it. To be walked through it now, open the **cirg-work** folder in your agent and run the **cirg-setup** skill:
+
+- Type **set me up** (any agent), or pick `cirg-setup` from the skills list or type `/cirg-setup` if your agent supports it.
+- The agent checks each skill and asks whether you want to connect all accounts in one form or one at a time. It then gives you a command to run (click **Run** if your agent shows it, or paste it in the terminal inside the work folder).
+- A browser form opens for each password: type secrets there, never in the chat.
+
+You need:
 
 - Your own WordPress username and an application password (your agent explains where to make it).
 - The Notion and DataForSEO details from the team lead, through the password manager.
 
-Manual alternative: copy `.env.example` to `.env` and fill it in.
+Without an agent: run `npm run cirg:auth` in the work folder (all accounts in one form), or copy `.env.example` to `.env` and fill it in.
 
 ### 4. Use them
 
