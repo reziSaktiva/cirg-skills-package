@@ -74,7 +74,7 @@ See `guides/TROUBLESHOOTING.md` (installed into your work folder). Start with `g
 | Command | Status |
 | --- | --- |
 | `cirg init [--agent claude\|agents\|all]` | done |
-| `cirg auth <notion\|dataforseo\|wp> [--terminal] [--no-verify]` | done |
+| `cirg auth [all\|notion\|dataforseo\|wp ...] [--terminal] [--no-verify] [--no-open]` | done (no name = every service not set yet; one form, one or bulk save, closes itself when done) |
 | `cirg check <skill> [--offline]` | done |
 | `cirg references fetch` | done (articles, link index, tag list) |
 | `cirg keywords plan` / `apply <file>` | done, not tried live (ADR 0009) |
