@@ -19,7 +19,7 @@ Find what you see, do the fix. For anything else, tell your agent **"set me up"*
 | --- | --- |
 | A skill says a service is missing or invalid | Run the `fix` command it shows, in this folder. A browser form opens; type the secret there |
 | A skill says Notion can't see the table | Ask the team lead to share the table with the integration |
-| `.env.example` is missing | Run the install command again. It adds the file. You can also run `npx --no-install cirg auth notion` (then `dataforseo`, `wp`) |
+| `.env.example` is missing | Run the install command again. It adds the file. You can also run `npx --no-install cirg auth` to fill in all accounts in one form |
 
 ## Working
 
