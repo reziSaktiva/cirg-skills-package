@@ -17,9 +17,9 @@ The user is a content editor, not a developer: plain English, no raw JSON, comma
 
 ## Asking questions
 
-Ask one question per message, then stop and wait. Never put two questions in one message. Always ask with your question tool (for example `AskUserQuestion`): 2 to 4 clickable options with the recommended one first, marked "(Recommended)", so the editor clicks instead of typing. Typing is only for the tool's "Other" choice. When the answer is a name or number (a title, a category, seconds), offer likely values as the options (for a title, 2 to 3 wordings that match the dish; for a category, the usual ones such as Desserts, Dinner, Breakfast; for seconds, 30 first) and let "Other" take anything else. Only if you have no question tool, use numbered options and say "Reply with the number." Say in one sentence why you ask. Skip any question already answered.
+Ask one question per message, then stop and wait. Never put two questions in one message. Always ask with your question tool (for example `AskUserQuestion`): 2 to 4 clickable options with the recommended one first, marked "(Recommended)", so the editor clicks instead of typing. Typing is only for the tool's "Other" choice. When the answer is a name or number (a title, a category, seconds), offer likely values as the options (for a title, first the title from the recipe draft or printed on the photos if there is one, otherwise 2 to 3 wordings that match the dish, labelled as suggestions to check and never marked "(Recommended)"; for a category, the usual ones such as Desserts, Dinner, Breakfast; for seconds, 30 first) and let "Other" take anything else. Only if you have no question tool, use numbered options and say "Reply with the number." Say in one sentence why you ask. Skip any question already answered.
 
-When you are unsure what the editor wants, or a step cannot go on, do not guess: ask. After 3 questions in a row, stop asking and offer "Run it with my best guess?", except for required facts (`title`, `category`, `mixed-folder`): nothing can be rendered without them, so keep asking, and in a bulk run put one question per recipe in a single table message. Ask when any of these is true:
+When you are unsure what the editor wants, or a step cannot go on, do not guess: ask. After 3 questions in a row, stop asking and offer "Run it with my best guess?", except for required facts (`title`, `category`, `mixed-folder`): nothing can be rendered without them, so keep asking, and in a bulk run ask one clickable question per recipe (or use the tool's multi-question form, up to four recipes at a time), not one typed table. Ask when any of these is true:
 
 - No photo folder was given, or no photos were found in it.
 - The request could mean more than one mode (see below).
@@ -40,7 +40,7 @@ Decide from the editor's words and from whether `results/images/<recipe>/crop-pl
 
 ## Step 1. Preflight
 
-Start with: "I'll look at your photos, pick the best one for each image, show you my choices, then make the images." If the editor has not named a photo folder yet, ask for it as the only question (offer the folders you find in the work folder as options, plus "Other").
+Start with: "I'll look at your photos, pick the best one for each image, show you my choices, then make the images." If the editor has not named a photo folder yet, ask for it as the only question (offer only folders that contain image files as options, never `guides`, `results`, `node_modules` or hidden folders, plus "Other" for a path).
 
 Run `npm run cirg:check cirg-image-edit`. If `fonts.missing` is not empty, stop and say the brand fonts are missing from the install: they should run the install command again in this folder (`init`), and tell the team lead if it still fails. For any other problem, point them to `guides/TROUBLESHOOTING.md`.
 
@@ -74,7 +74,7 @@ Crop rules, when you set a `crop` yourself (source-photo pixels):
 - instagram-post, featured: no text; centre the dish.
 - cover and pinterest white text needs a darker or blurred area behind the title; prefer a crop where the top is the background, not a white plate.
 
-Show the editor one table per run: recipe, role, chosen photo file. In a bulk run, one table for all recipes. Ask "Happy with these?" with clickable options ("Yes, make them" (Recommended) and "I want to change something"); on the second, ask which role to change, again with options, and change what they correct.
+Show the editor one table per run: recipe, role, chosen photo file. In a bulk run, one table for all recipes. Ask "Happy with these?" with clickable options ("Yes, make them" (Recommended) and "I want to change something"); on the second, ask which role to change in two steps because the tool takes at most 4 options (first a group such as "Pinterest images", "Instagram and story", "Website images", then the role in that group; "Other" takes anything else), and change what they correct.
 
 ## Step 4. Ingredient labels
 
