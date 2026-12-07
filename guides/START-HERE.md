@@ -36,6 +36,8 @@ npm run cirg:auth wp
 npm run cirg:auth notion dataforseo
 ```
 
+No browser (for example over SSH)? Add the flag after `--`: `npm run cirg:auth -- --terminal`. Without the `--`, npm drops it.
+
 Your agent can also tell you which one is missing: say **"set me up"**.
 
 **Way 2: edit the file yourself.** Copy `.env.example` to `.env` in this folder, then fill in the values. Each line has a comment saying where to find it.

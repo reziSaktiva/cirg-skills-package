@@ -7,7 +7,7 @@ Find what you see, do the fix. For anything else, tell your agent **"set me up"*
 | You see | Do this |
 | --- | --- |
 | `repository not found` | Copy the install command again exactly (the repository is `cirg-skills-package`) and check you are online |
-| `command not found: npx` or `node` | Install Node 20 or newer from nodejs.org, then close and reopen the terminal |
+| `command not found: npm`, `npx` or `node` | Install Node 20 or newer from nodejs.org, then close and reopen the terminal |
 | `command not found: git` | Install Git, then close and reopen the terminal |
 | `Missing script: "cirg:check"` (or any `cirg:` script) or `cirg: not found` when a skill runs | Run the install command again in this folder |
 | The skills menu closed and nothing was installed | Run the install command again and press space to select your agent, then Enter |

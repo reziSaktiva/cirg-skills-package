@@ -250,3 +250,17 @@ test('init makes results/<skill>/README.md for each output skill and never overw
   assert.equal(fs.readFileSync(path.join(dir, 'results/images/README.md'), 'utf8'), 'mine');
   assert.ok(fs.existsSync(path.join(dir, 'results/images/keep.txt')));
 });
+
+test('installCli: invalid package.json gives a clear failure and keeps the file; indentation is preserved', () => {
+  const d = tmp();
+  fs.writeFileSync(path.join(d, 'package.json'), '{"a":1,}');
+  const orig = console.error; console.error = () => {};
+  const r = installCli(d, { spec: 'X', spawn: () => assert.fail('must not run npm') });
+  console.error = orig;
+  assert.equal(r.ok, false);
+  assert.equal(fs.readFileSync(path.join(d, 'package.json'), 'utf8'), '{"a":1,}');
+  const e = tmp();
+  fs.writeFileSync(path.join(e, 'package.json'), '{\n\t"name": "mine"\n}\n');
+  installCli(e, { spec: 'X', spawn: () => ({ status: 0 }) });
+  assert.match(fs.readFileSync(path.join(e, 'package.json'), 'utf8'), /\n\t"name": "mine"/);
+});

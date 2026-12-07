@@ -1,4 +1,6 @@
-# 0013. The cirg package is private and bundles the brand fonts
+# 0013. The cirg package bundles the brand fonts
+
+Status: updated. The repo and package were first private; the repo is now public (see the last section). The private-repo reasoning below is kept as history.
 
 `cirg-image-edit` needs four fonts (Lovelo, Ms Madi, Khula, Gabriola). Lovelo and Gabriola are not open-licence, so we publish `cirg` as a private npm package (and keep this repo private) and ship all four font files under `skills/cirg-image-edit/assets/fonts/`. `npm run cirg -- init` then installs everything the admin needs with no extra download. This replaces the "public" part of ADR 0001.
 

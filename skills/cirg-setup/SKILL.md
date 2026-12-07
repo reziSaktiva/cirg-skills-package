@@ -15,7 +15,7 @@ Run these three and keep the results (names of problems only):
 - `npm run cirg:check cirg-recipe-draft`
 - `npm run cirg:check cirg-image-edit`
 
-If `npx` is not found, they need Node 20 or newer (download from nodejs.org) and Git (Mac: `brew install git`; Windows: `winget install Git.Git`); have them close and reopen the terminal afterwards.
+If `npm` is not found, they need Node 20 or newer (download from nodejs.org) and Git (Mac: `brew install git`; Windows: `winget install Git.Git`); have them close and reopen the terminal afterwards.
 
 If the command says `Missing script: "cirg:…"` or `cirg: not found`, the tool is not installed in this folder: have them run the install command from the README (step 2) again here (it installs the tool), then re-run Step 1.
 

@@ -52,10 +52,21 @@ export function installCli(cwd, { spec = process.env.CIRG_SPEC, spawn = spawnSyn
   if (path.resolve(cwd) === path.resolve(PKG_DIR)) return { skipped: true };
   const target = spec || REPO; // default branch = latest release, same as the install command
   const pkgFile = path.join(cwd, 'package.json');
-  const pkg = fs.existsSync(pkgFile) ? JSON.parse(fs.readFileSync(pkgFile, 'utf8')) : { name: 'cirg-work', private: true };
+  let pkg = { name: 'cirg-work', private: true };
+  let indent = 2;
+  if (fs.existsSync(pkgFile)) {
+    const raw = fs.readFileSync(pkgFile, 'utf8');
+    try {
+      pkg = JSON.parse(raw.replace(/^\uFEFF/, ''));
+    } catch {
+      console.error('\nThe package.json in this folder is not valid JSON, so the cirg commands could not be added. Fix or delete that file, then run the install command again.');
+      return { ok: false, target };
+    }
+    indent = raw.match(/^([ \t]+)"/m)?.[1] ?? 2;
+  }
   // Admins and skills run `npm run cirg:<command>`; never replace a script the folder already has.
   pkg.scripts = { ...CIRG_SCRIPTS, ...pkg.scripts };
-  fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + '\n');
+  fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, indent) + '\n');
   const r = spawn('npm', ['install', '--save-dev', '--no-audit', '--no-fund', target], { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
   return { ok: r.status === 0, target };
 }
@@ -162,7 +173,7 @@ export default async function init({ flags, cwd }) {
   for (const n of names) console.log(`  - ${n}`);
   if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');
   if (resultFolders.length) console.log(`Added result folders with a README each: ${resultFolders.join(', ')}`);
-  if (envCopied) console.log('Added .env.example (the credentials template; `cirg auth` fills .env for you).');
+  if (envCopied) console.log('Added .env.example (the credentials template; `npm run cirg:auth` fills .env for you).');
   if (added.length) console.log(`Added to .gitignore: ${added.join(', ')}`);
   console.log('\nNext: open this folder in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode) and ask for a keyword research run or a recipe draft.');
   console.log('The skill will tell you if a credential is missing (you can also run: npm run cirg:auth <notion|dataforseo|wp>).');
