@@ -216,3 +216,36 @@ test('cirg check knows cirg-video-edit and needs nothing', async () => {
   const r = await check('cirg-video-edit', { cwd: tmp(), offline: true, env: {} });
   assert.equal(r.ok, true);
 });
+
+test('probe reads a clip whose header has no duration', async () => {
+  const d = tmp();
+  const r = await runFfmpeg(['-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=30:duration=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-f', 'matroska', '-live', '1', path.join(d, 'n.mkv')]);
+  assert.equal(r.code, 0, r.stderr);
+  const p = await probe(path.join(d, 'n.mkv'));
+  assert.ok(p.duration >= 1.8 && p.duration <= 2.3, `duration ${p.duration}`);
+});
+
+test('validatePlan reports a null output or segment instead of throwing', () => {
+  const plan = { clips: [], outputs: { reel: null, story: { segments: [null] } } };
+  const problems = validatePlan(plan);
+  assert.equal(problems.length, 2);
+  assert.match(problems.join(' '), /reel: must be an object/);
+  assert.match(problems.join(' '), /story segment 1: must be an object/);
+});
+
+test('plan --force removes the old videos and sheets; apply names the missing footage folder', async () => {
+  const d = tmp();
+  await clip(path.join(d, 'raw/pasta/side/a.mp4'), { secs: 2 });
+  assert.equal((await quiet(() => video({ args: ['plan', 'raw/pasta'], flags: {}, cwd: d }))).code, 0);
+  const out = path.join(d, 'results/videos/pasta');
+  fs.writeFileSync(path.join(out, 'story.mp4'), 'old');
+  fs.mkdirSync(path.join(out, 'frames'));
+  assert.equal((await quiet(() => video({ args: ['plan', 'raw/pasta'], flags: { force: true }, cwd: d }))).code, 0);
+  assert.ok(!fs.existsSync(path.join(out, 'story.mp4')));
+  assert.ok(!fs.existsSync(path.join(out, 'frames')));
+  assert.ok(fs.existsSync(path.join(out, 'cut-plan.json')));
+  const elsewhere = tmp();
+  const r = await quiet(() => video({ args: ['apply', path.join(out, 'cut-plan.json')], flags: {}, cwd: elsewhere }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /footage folder .* was not found/);
+});

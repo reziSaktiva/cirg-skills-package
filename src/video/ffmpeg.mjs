@@ -23,7 +23,12 @@ export function runFfmpeg(args) {
 /** Reads duration, upright size and audio from `ffmpeg -i` (no ffprobe is bundled). */
 export async function probe(file) {
   const { stderr } = await runFfmpeg(['-i', file]);
-  const d = stderr.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+  let d = stderr.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+  if (!d && /Duration:\s*N\/A/.test(stderr)) {
+    // No duration in the header (some screen or live recordings): read the file through once and take the last time reported.
+    const pass = await runFfmpeg(['-i', file, '-map', '0:v:0', '-f', 'null', '-']);
+    d = [...pass.stderr.matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)].pop();
+  }
   const v = stderr.match(/Video:.*?[\s,](\d{2,5})x(\d{2,5})/);
   if (!d || !v) throw new Error(`Not a readable video: ${file}`);
   let width = Number(v[1]);

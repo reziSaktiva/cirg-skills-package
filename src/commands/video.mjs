@@ -35,6 +35,8 @@ async function plan({ args, flags, cwd }) {
   for (const [i, f] of folders.entries()) {
     const p = await buildPlan(f, cwd, slugs[i]);
     const outDir = path.join(cwd, OUT_ROOT, p.recipe);
+    // Starting over: drop videos and contact sheets that belong to the old plan.
+    if (flags.force) for (const old of [...Object.keys(OUTPUTS).map((n) => `${n}.mp4`), 'frames']) fs.rmSync(path.join(outDir, old), { recursive: true, force: true });
     fs.mkdirSync(outDir, { recursive: true });
     const planFile = path.join(outDir, PLAN_FILE);
     fs.writeFileSync(planFile, JSON.stringify(p, null, 2));
@@ -81,6 +83,8 @@ async function applyOne(planFile, cwd, only) {
   const p = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   const problems = validatePlan(p, only);
   if (problems.length) return { recipe: p.recipe, ok: false, problems };
+  const source = path.resolve(cwd, p.sourceDir);
+  if (!fs.existsSync(source)) return { recipe: p.recipe, ok: false, problems: [`The footage folder "${p.sourceDir}" was not found from here. Run this from the folder where you ran plan (the work folder), or plan again.`] };
   const outDir = path.dirname(planFile);
   const written = [];
   const skipped = [];
