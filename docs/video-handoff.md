@@ -57,7 +57,17 @@ Issues found and what was done:
 
 - The recipe was named after the folder given, so a footage folder called `RAW` gave the recipe `raw`. Fixed: generic folder names (RAW, Videos, footage, clips, ...) are skipped and the folder above gives the name.
 - `sceneChangesAt` was empty for every clip. Not a bug: `side/C0168` is one continuous camera move with no hard cuts, and a lower threshold only finds noise. Left as is; the contact sheets are the main way to find cuts.
-- The "filename order and recording-time order differ" note fired on every downloaded folder. Fixed: it only appears when the file times are more than a minute apart.
+- The "filename order and recording-time order differ" note fired on every downloaded folder. Fixed in two steps: first it only appeared when file times were more than a minute apart, but a slow copy (a 6-minute download) spreads file times too. Now the recording time stored inside each file (`creation_time`, saved as `recordedAt` in the plan) is used; file times are only a fallback for files without it.
+
+## Second real run (2026-12-08, full folder `Air Fryer Garlic Breed`)
+
+21 clips (13 side, 8 top, 517s), all 1920x1080, with a `step by step/` folder of 8 photos (not used by the video skill). Filename order equals recording order. Reel 55s and story 28.5s rendered and checked from contact sheets: both open on the plated bread, run through butter, mixing, spreading, air fryer, temperature, timer, and end on the plate.
+
+Findings:
+
+- Side and top share the camera clock, so `recordedAt` could later be used to pick the angle that was recording at the same moment.
+- Several clips are dead takes (e.g. `top/C0193` is 1.5s of an empty board) and the agent skips them by choice; the tool does not filter them.
+- Scene detection stays empty on this footage because every clip is one continuous take.
 
 ## Next steps
 

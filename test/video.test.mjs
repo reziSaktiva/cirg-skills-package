@@ -11,11 +11,11 @@ import { check } from '../src/commands/check.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-vid-'));
 
-async function clip(file, { w = 320, h = 568, secs = 3, audio = false } = {}) {
+async function clip(file, { w = 320, h = 568, secs = 3, audio = false, madeAt = null } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const args = ['-y', '-f', 'lavfi', '-i', `testsrc=size=${w}x${h}:rate=30:duration=${secs}`];
   if (audio) args.push('-f', 'lavfi', '-i', `sine=frequency=440:duration=${secs}`);
-  args.push('-pix_fmt', 'yuv420p', '-c:v', 'libx264', ...(audio ? ['-c:a', 'aac'] : []), file);
+  args.push('-pix_fmt', 'yuv420p', '-c:v', 'libx264', ...(audio ? ['-c:a', 'aac'] : []), ...(madeAt ? ['-metadata', `creation_time=${madeAt}`] : []), file);
   const r = await runFfmpeg(args);
   assert.equal(r.code, 0, r.stderr);
 }
@@ -72,6 +72,22 @@ test('recording-time warning only appears when file times are clearly spread out
   fs.utimesSync(path.join(side, 'C2.mp4'), now, now);
   assert.deepEqual((await buildPlan(path.join(d, 'r'), d)).notes.filter((n) => /order/.test(n)), []);
   fs.utimesSync(path.join(side, 'C1.mp4'), now, now + 3600);
+  assert.equal((await buildPlan(path.join(d, 'r'), d)).notes.filter((n) => /order/.test(n)).length, 1);
+});
+
+test('recording time inside the files decides the order warning, not the file times', async () => {
+  const d = tmp();
+  const side = path.join(d, 'r', 'side');
+  await clip(path.join(side, 'C1.mp4'), { secs: 1, madeAt: '2024-08-22T02:00:00Z' });
+  await clip(path.join(side, 'C2.mp4'), { secs: 1, madeAt: '2024-08-22T02:10:00Z' });
+  const p = await buildPlan(path.join(d, 'r'), d);
+  assert.equal(p.clips[0].recordedAt, '2024-08-22T02:00:00.000Z');
+  // File times say the opposite and are minutes apart (as after a slow copy): still no warning.
+  const now = Date.now() / 1000;
+  fs.utimesSync(path.join(side, 'C1.mp4'), now, now + 3600);
+  assert.deepEqual((await buildPlan(path.join(d, 'r'), d)).notes.filter((n) => /order/.test(n)), []);
+  // Recorded in the opposite order to the names: warn.
+  await clip(path.join(side, 'C3.mp4'), { secs: 1, madeAt: '2024-08-22T01:00:00Z' });
   assert.equal((await buildPlan(path.join(d, 'r'), d)).notes.filter((n) => /order/.test(n)).length, 1);
 });
 

@@ -48,13 +48,17 @@ export async function buildPlan(folder, cwd, slug = recipeSlug(folder)) {
   const notes = [];
   for (const angle of ANGLES) {
     const names = listClips(path.join(folder, angle));
-    const times = new Map(names.map((n) => [n, fs.statSync(path.join(folder, angle, n)).mtimeMs]));
+    const probed = [];
+    for (const file of names) probed.push({ angle, file, ...(await probe(path.join(folder, angle, file))) });
+    // The recording time written inside the file is trusted; file times are only a fallback because copying resets them.
+    const real = probed.every((c) => c.recordedAt);
+    const times = new Map(probed.map((c) => [c.file, real ? Date.parse(c.recordedAt) : fs.statSync(path.join(folder, angle, c.file)).mtimeMs]));
     const byTime = [...names].sort((a, b) => times.get(a) - times.get(b));
     const spread = names.length ? Math.max(...times.values()) - Math.min(...times.values()) : 0;
-    if (names.length > 1 && spread > TIME_SPREAD_MS && names.join('|') !== byTime.join('|')) {
+    if (names.length > 1 && (real || spread > TIME_SPREAD_MS) && names.join('|') !== byTime.join('|')) {
       notes.push(`${angle}/: filename order and recording-time order differ. Clips are listed by filename. Check the order before cutting.`);
     }
-    for (const file of names) clips.push({ angle, file, ...(await probe(path.join(folder, angle, file))) });
+    clips.push(...probed);
   }
   const missingAngle = ANGLES.filter((a) => !clips.some((c) => c.angle === a));
   if (missingAngle.length) notes.push(`No clips in ${missingAngle.join(' and ')}/. Cuts can only use the other angle.`);

@@ -26,7 +26,10 @@ export async function probe(file) {
   const rot = stderr.match(/rotation of (-?[\d.]+) degrees/);
   if (rot && Math.abs(Math.round(Number(rot[1]))) % 180 === 90) [width, height] = [height, width];
   const fps = stderr.match(/(\d+(?:\.\d+)?) fps/);
+  const made = stderr.match(/creation_time\s*:\s*(\S+)/);
+  const recordedAt = made && !Number.isNaN(Date.parse(made[1])) ? new Date(made[1]).toISOString() : null;
   return {
+    recordedAt,
     duration: Math.round((Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3])) * 100) / 100,
     width,
     height,
