@@ -225,6 +225,7 @@ test('init copies guides into the work folder and refreshes them each run', () =
   const d = tmp();
   assert.equal(copyGuides(d), true);
   for (const f of ['START-HERE', 'RECIPE-INPUT', 'PHOTO-GUIDE', 'PUBLISH-CHECKLIST', 'TROUBLESHOOTING']) assert.ok(fs.existsSync(path.join(d, 'guides', `${f}.md`)), f);
+  assert.ok(!fs.existsSync(path.join(d, 'guides', 'AGENT-SETUP.md')), 'agent guide is not copied');
   fs.writeFileSync(path.join(d, 'guides/START-HERE.md'), 'edited');
   copyGuides(d);
   assert.notEqual(fs.readFileSync(path.join(d, 'guides/START-HERE.md'), 'utf8'), 'edited');

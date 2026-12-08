@@ -120,7 +120,8 @@ export function copyEnvExample(cwd) {
 export function copyGuides(cwd) {
   const src = path.join(PKG_DIR, 'guides');
   if (path.resolve(cwd) === path.resolve(PKG_DIR) || !fs.existsSync(src)) return false;
-  fs.cpSync(src, path.join(cwd, 'guides'), { recursive: true });
+  // AGENT-SETUP.md is for the first install only (fetched from GitHub), not for the work folder.
+  fs.cpSync(src, path.join(cwd, 'guides'), { recursive: true, filter: (f) => path.basename(f) !== 'AGENT-SETUP.md' });
   return true;
 }
 
