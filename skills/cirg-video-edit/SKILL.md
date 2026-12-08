@@ -59,7 +59,7 @@ Run `npm run cirg:video -- apply <planFile or results/videos>` (add `--only=reel
 
 ## Step 5. Check and report
 
-Run `npm run cirg:video -- frames <planFile> --rendered`: it adds a contact sheet of each finished video. Open them and check that the first and last pictures are the finished dish, that no cut starts or ends in the middle of an action, and that nothing important is cut off at the edges. Fix what is wrong in the plan and render that video again. Confirm the lengths in the result are under the limits. Tell the editor where the files are, the length of each, and anything you could not do (for example audio, captions). In a bulk run, a short list per recipe.
+Run `npm run cirg:video -- frames <planFile> --rendered`: it makes a contact sheet of each finished video (and nothing for the raw clips, which are quick to skip). Open them and check that the first and last pictures are the finished dish, that no cut starts or ends in the middle of an action, and that nothing important is cut off at the edges. Fix what is wrong in the plan and render that video again. Confirm the lengths in the result are under the limits. Tell the editor where the files are, the length of each, and anything you could not do (for example audio, captions). In a bulk run, a short list per recipe.
 
 ## Editing an existing run
 

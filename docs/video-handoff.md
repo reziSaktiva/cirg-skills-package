@@ -27,9 +27,9 @@ Examples the admin gave (Air Fryer Garlic Bread, both 1080x1920, 30fps): a 59s r
 - Wiring: `cli.mjs` help and command, `cirg:video` npm script in `init.mjs`, `results/videos/` README, `services.mjs`.
 - `test/video.test.mjs` (clips are generated with ffmpeg; no real footage needed). Smoke-tested on the two example videos (vertical H.264 and HEVC).
 
-## Assumptions NOT yet checked against real raw footage
+## Assumptions checked against real raw footage
 
-The admin could not provide a sample when this was built. The tool reads each file itself so most of these should just work, but check them first:
+Written before any real footage existed. The first and second real runs below checked most of them (1080p, no rotation); the 4K/HEVC speed and rotated phone clips are still open:
 
 | Assumption | If wrong |
 | --- | --- |
@@ -79,7 +79,7 @@ Recut result: reel 58.5s and story 29.8s, same sections and timings as the team'
 
 ## Next steps
 
-1. **Get a real raw footage folder** (side + top, with the matching step-by-step images if available) on the new computer, then run the whole flow through the skill and fix what breaks. Update the table above.
+1. **Try footage that is still unchecked**: 4K or HEVC camera files (encode speed) and a rotated phone clip. Real 1080p footage has already gone through the whole flow twice (see the runs above).
 2. Decide how big the first real run is: edit `references/editing-rules.md` from what the admin says is wrong.
 3. **Captions and voice-over (next version).** Open decisions: who writes the caption and voice-over text (agent draft from the recipe draft plus the admin's approval was proposed, not decided); where the story voice comes from (text-to-speech with one fixed brand voice was proposed, not decided; it is unclear whether the example is a recording); caption look to copy (yellow bold step captions, small white labels for ingredients, word-by-word highlight on the story); end card ("For more recipes, visit our website" then COOKITREALGOOD.COM). Fonts: the brand fonts are already bundled for images (ADR 0013).
 4. SFX and the whoosh transition (needs a sound source: where do the sounds come from, and are they licensed?).

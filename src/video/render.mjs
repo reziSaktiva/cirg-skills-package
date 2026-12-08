@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runFfmpeg } from './ffmpeg.mjs';
-import { OUT } from './plan.mjs';
+import { probe, runFfmpeg } from './ffmpeg.mjs';
+import { OUT, OUTPUTS } from './plan.mjs';
 
 const even = (n) => Math.max(2, Math.floor(n / 2) * 2);
 
@@ -26,7 +26,9 @@ export function segmentArgs(seg, clip, srcFile, outFile) {
     `setpts=(PTS-STARTPTS)/${speed}`,
     'format=yuv420p',
   ].join(',');
-  return ['-y', '-ss', String(seg.start), '-t', String(seg.end - seg.start), '-i', srcFile, '-an', '-vf', vf,
+  // Whole frames only, rounded down, so a part is never longer than planned and the joined video stays under its cap.
+  const frames = Math.max(1, Math.floor(((seg.end - seg.start) / speed) * OUT.fps + 1e-6));
+  return ['-y', '-ss', String(seg.start), '-t', String(seg.end - seg.start), '-i', srcFile, '-an', '-vf', vf, '-frames:v', String(frames),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', String(OUT.fps), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outFile];
 }
 
@@ -48,6 +50,11 @@ export async function renderOutput(plan, name, sourceRoot, outFile) {
     fs.mkdirSync(path.dirname(outFile), { recursive: true });
     const r = await runFfmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', outFile]);
     if (r.code !== 0) throw new Error(`ffmpeg failed joining ${name}: ${r.stderr.trim().split('\n').slice(-2).join(' ')}`);
+    const made = await probe(outFile);
+    if (made.duration > OUTPUTS[name].maxSeconds + 0.02) {
+      fs.rmSync(outFile, { force: true });
+      throw new Error(`${name} came out ${made.duration}s, over the ${OUTPUTS[name].maxSeconds}s limit. Shorten some segments in the plan.`);
+    }
     return outFile;
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -55,13 +62,14 @@ export async function renderOutput(plan, name, sourceRoot, outFile) {
 }
 
 /** One contact sheet per clip (a tile every `interval` seconds, 6 per row) and the scene-change times. */
-export async function clipSheet(srcFile, clip, outFile) {
+export async function clipSheet(srcFile, clip, outFile, { scenes: findScenes = true } = {}) {
   const interval = Math.max(2, Math.ceil(clip.duration / 60));
   const rows = Math.max(1, Math.ceil(clip.duration / interval / 6));
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   const r = await runFfmpeg(['-y', '-i', srcFile, '-an', '-vf', `fps=1/${interval},scale=180:-2,tile=6x${rows}`, '-frames:v', '1', '-q:v', '4', outFile]);
   if (r.code !== 0) throw new Error(`Could not make a contact sheet for ${srcFile}`);
-  const s = await runFfmpeg(['-i', srcFile, '-an', '-vf', "select='gt(scene,0.3)',showinfo", '-f', 'null', '-']);
+  if (!findScenes) return { interval, scenes: [] };
+  const s = await runFfmpeg(['-i', srcFile, '-an', '-vf', "scale=320:-2,select='gt(scene,0.3)',showinfo", '-f', 'null', '-']);
   const scenes = [...s.stderr.matchAll(/pts_time:(\d+(?:\.\d+)?)/g)].map((m) => Math.round(Number(m[1]) * 10) / 10);
   return { interval, scenes };
 }

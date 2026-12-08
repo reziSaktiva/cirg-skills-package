@@ -54,7 +54,8 @@ async function frames({ args, flags, cwd }) {
   for (const f of plans) {
     const p = JSON.parse(fs.readFileSync(f, 'utf8'));
     const out = [];
-    for (const c of p.clips) {
+    // --rendered only makes sheets of the finished videos: the raw clips were already looked at.
+    for (const c of flags.rendered ? [] : p.clips) {
       const sheet = path.join(path.dirname(f), 'frames', `${c.angle}-${path.parse(c.file).name}.jpg`);
       const { interval, scenes } = await clipSheet(path.resolve(cwd, p.sourceDir, c.angle, c.file), c, sheet);
       out.push({ clip: `${c.angle}/${c.file}`, seconds: c.duration, sheet: path.relative(cwd, sheet), secondsPerTile: interval, tilesPerRow: 6, sceneChangesAt: scenes });
@@ -66,7 +67,7 @@ async function frames({ args, flags, cwd }) {
         if (!fs.existsSync(file)) continue;
         const info = await probe(file);
         const sheet = path.join(path.dirname(f), 'frames', `finished-${name}.jpg`);
-        const { interval } = await clipSheet(file, info, sheet);
+        const { interval } = await clipSheet(file, info, sheet, { scenes: false });
         out.push({ clip: `${name}.mp4 (finished)`, seconds: info.duration, size: `${info.width}x${info.height}`, sheet: path.relative(cwd, sheet), secondsPerTile: interval, tilesPerRow: 6 });
       }
     }
@@ -86,7 +87,7 @@ async function applyOne(planFile, cwd, only) {
   const failed = [];
   for (const name of Object.keys(OUTPUTS)) {
     if (only && !only.includes(name)) continue;
-    if (!p.outputs[name]?.segments?.length) { skipped.push(name); continue; }
+    if (!p.outputs?.[name]?.segments?.length) { skipped.push(name); continue; }
     try {
       const file = await renderOutput(p, name, path.resolve(cwd, p.sourceDir), path.join(outDir, `${name}.mp4`));
       written.push({ output: name, file: path.relative(cwd, file), seconds: Math.round(planDuration(p.outputs[name].segments) * 10) / 10 });

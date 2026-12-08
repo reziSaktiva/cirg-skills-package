@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
 import { buildPlan, findFootageFolders, listClips, planDuration, recipeSlug, strayClipFolders, validatePlan } from '../src/video/plan.mjs';
-import { resolveCrop } from '../src/video/render.mjs';
+import { resolveCrop, segmentArgs } from '../src/video/render.mjs';
 import video from '../src/commands/video.mjs';
 import { check } from '../src/commands/check.mjs';
 
@@ -155,6 +155,8 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
 
   const fin = await quiet(() => video({ args: ['frames', planFile], flags: { rendered: true }, cwd }));
   assert.match(fin.out, /finished-reel/);
+  assert.doesNotMatch(fin.out, /top-a1/); // --rendered skips the raw clips
+  assert.ok(info.duration <= 6.02, `reel must not pass the planned 6s: ${info.duration}`);
 });
 
 test('apply refuses a plan that is over the limit and renders nothing', async () => {
@@ -163,13 +165,42 @@ test('apply refuses a plan that is over the limit and renders nothing', async ()
   await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
   const planFile = path.join(cwd, 'results/videos/r/cut-plan.json');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
-  plan.outputs.story.maxSeconds = 3;
-  plan.outputs.story.segments = [{ angle: 'top', file: 'a.mp4', start: 0, end: 4 }];
+  plan.outputs.story.maxSeconds = 120; // editing the limit in the plan must not lift it
+  plan.outputs.story.segments = [0, 1].map(() => ({ angle: 'top', file: 'a.mp4', start: 0, end: 4, speed: 0.25 }));
   fs.writeFileSync(planFile, JSON.stringify(plan));
   const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
   assert.equal(r.code, 1);
-  assert.match(r.out, /over the 3s limit/);
+  assert.match(r.out, /over the 30s limit/);
   assert.ok(!fs.existsSync(path.join(cwd, 'results/videos/r/story.mp4')));
+});
+
+test('a plan without an outputs section is a plain problem, not a crash', async () => {
+  const cwd = tmp();
+  await clip(path.join(cwd, 'f/r/top/a.mp4'), { secs: 2 });
+  await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
+  const planFile = path.join(cwd, 'results/videos/r/cut-plan.json');
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  delete plan.outputs;
+  fs.writeFileSync(planFile, JSON.stringify(plan));
+  const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /no outputs section/);
+});
+
+test('each part is cut to whole frames rounded down so a video never passes its cap', () => {
+  const clipInfo = { width: 1080, height: 1920 };
+  const args = segmentArgs({ start: 0, end: 2.01 }, clipInfo, 'in.mp4', 'out.mp4');
+  assert.equal(args[args.indexOf('-frames:v') + 1], '60');
+  const fast = segmentArgs({ start: 0, end: 4, speed: 8 }, clipInfo, 'in.mp4', 'out.mp4');
+  assert.equal(fast[fast.indexOf('-frames:v') + 1], '15');
+});
+
+test('a placeholder recording time (1970) counts as missing', async () => {
+  const d = tmp();
+  await clip(path.join(d, 'a.mp4'), { secs: 1, madeAt: '1970-01-01T00:00:00Z' });
+  assert.equal((await probe(path.join(d, 'a.mp4'))).recordedAt, null);
+  await clip(path.join(d, 'b.mp4'), { secs: 1, madeAt: '2024-08-22T02:00:00Z' });
+  assert.equal((await probe(path.join(d, 'b.mp4'))).recordedAt, '2024-08-22T02:00:00.000Z');
 });
 
 test('plan warns when only one angle has clips and rejects an empty folder', async () => {

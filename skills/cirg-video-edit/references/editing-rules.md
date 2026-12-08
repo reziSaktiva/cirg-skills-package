@@ -15,6 +15,8 @@ Taken from the team's finished Air Fryer Garlic Bread videos (reel with captions
 
 The recipe changes what the steps are, not the order of the sections: preheat comes before the cooking prep, and the cook timer comes after the food is in the machine.
 
+**Sections 2 (preheat) and 7 (set the cook) apply only when the recipe uses an appliance with a display** (air fryer, oven, multicooker). For a recipe without one (no-bake, stovetop, cold dishes) leave them out and give their time to the steps that are shown: reel 6s + 11s, story 5s + 4s, split between prepare (5), place or cook (6) and the ending (7).
+
 ## Both videos
 
 - **Cut every dead moment**: waiting, hands out of the picture, fumbling, a second take of the same action, the camera being moved, an empty machine drawer before the food goes in. Keep the single best take of each step.

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import ffmpegPath from 'ffmpeg-static';
 
@@ -7,6 +8,10 @@ export const FFMPEG = ffmpegPath;
 /** Runs ffmpeg and resolves { code, stderr }. Never throws on a non-zero exit. */
 export function runFfmpeg(args) {
   return new Promise((resolve, reject) => {
+    if (!FFMPEG || !fs.existsSync(FFMPEG)) {
+      reject(new Error('The video tool (ffmpeg) is missing from this install. Reinstall the cirg package without blocking its downloads, or ask for help.'));
+      return;
+    }
     const p = spawn(FFMPEG, ['-hide_banner', '-nostdin', ...args], { stdio: ['ignore', 'ignore', 'pipe'] });
     let stderr = '';
     p.stderr.on('data', (d) => { stderr += d; });
@@ -27,7 +32,9 @@ export async function probe(file) {
   if (rot && Math.abs(Math.round(Number(rot[1]))) % 180 === 90) [width, height] = [height, width];
   const fps = stderr.match(/(\d+(?:\.\d+)?) fps/);
   const made = stderr.match(/creation_time\s*:\s*(\S+)/);
-  const recordedAt = made && !Number.isNaN(Date.parse(made[1])) ? new Date(made[1]).toISOString() : null;
+  // Editing apps often write a placeholder (1970, 1904) here: a time before 2000 is treated as missing.
+  const when = made ? Date.parse(made[1]) : NaN;
+  const recordedAt = Number.isFinite(when) && when >= Date.parse('2000-01-01') ? new Date(when).toISOString() : null;
   return {
     recordedAt,
     duration: Math.round((Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3])) * 100) / 100,

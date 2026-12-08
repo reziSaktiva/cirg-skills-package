@@ -51,7 +51,7 @@ export async function buildPlan(folder, cwd, slug = recipeSlug(folder)) {
     const probed = [];
     for (const file of names) probed.push({ angle, file, ...(await probe(path.join(folder, angle, file))) });
     // The recording time written inside the file is trusted; file times are only a fallback because copying resets them.
-    const real = probed.every((c) => c.recordedAt);
+    const real = probed.every((c) => c.recordedAt) && (probed.length < 2 || new Set(probed.map((c) => c.recordedAt)).size > 1);
     const times = new Map(probed.map((c) => [c.file, real ? Date.parse(c.recordedAt) : fs.statSync(path.join(folder, angle, c.file)).mtimeMs]));
     const byTime = [...names].sort((a, b) => times.get(a) - times.get(b));
     const spread = names.length ? Math.max(...times.values()) - Math.min(...times.values()) : 0;
@@ -73,7 +73,8 @@ const num = (v) => typeof v === 'number' && Number.isFinite(v);
 /** Problems that stop a render, as plain sentences. `only` limits which outputs are checked. */
 export function validatePlan(plan, only = null) {
   const problems = [];
-  for (const [name, o] of Object.entries(plan.outputs ?? {})) {
+  if (!plan.outputs || typeof plan.outputs !== 'object') return ['The plan has no outputs section (reel and story with their segments). Put it back or plan again with --force.'];
+  for (const [name, o] of Object.entries(plan.outputs)) {
     if (only && !only.includes(name)) continue;
     if (!OUTPUTS[name]) { problems.push(`${name}: unknown output (use reel or story).`); continue; }
     let total = 0;
@@ -93,7 +94,8 @@ export function validatePlan(plan, only = null) {
       }
       total += (s.end - s.start) / (num(speed) && speed > 0 ? speed : 1);
     });
-    if (total > o.maxSeconds + 0.05) problems.push(`${name}: total ${total.toFixed(1)}s is over the ${o.maxSeconds}s limit.`);
+    const max = OUTPUTS[name].maxSeconds; // the limit comes from the code, never from the plan file
+    if (total > max + 0.05) problems.push(`${name}: total ${total.toFixed(1)}s is over the ${max}s limit.`);
   }
   return problems;
 }
