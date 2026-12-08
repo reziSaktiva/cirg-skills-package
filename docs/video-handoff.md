@@ -69,6 +69,14 @@ Findings:
 - Several clips are dead takes (e.g. `top/C0193` is 1.5s of an empty board) and the agent skips them by choice; the tool does not filter them.
 - Scene detection stays empty on this footage because every clip is one continuous take.
 
+## Comparison with the team's finished videos (2026-12-08)
+
+The editor shared the finished reel (59.2s, HEVC, with captions and SFX) and story (30s, with voice-over). The first silent cuts were compared second by second (1 frame per second contact sheets) and recut to the same section order and timing; `references/editing-rules.md` now describes it.
+
+What differed in the first silent cuts: the hero opening was 3s (the team uses 8s of three close-ups); the preheat step was missing (the team shows it right after the hero); ingredients had 4s each instead of about 1s; the cook timer was 4s instead of 11s; the ending was 5s instead of 8 to 9s. Sources: preheat is `side/C0165`, the cook timer is `side/C0163` then `side/C0164`, and the spoon-covering side shot is `side/C0160`.
+
+Recut result: reel 58.5s and story 29.8s, same sections and timings as the team's videos.
+
 ## Next steps
 
 1. **Get a real raw footage folder** (side + top, with the matching step-by-step images if available) on the new computer, then run the whole flow through the skill and fix what breaks. Update the table above.
