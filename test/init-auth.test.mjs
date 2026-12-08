@@ -101,12 +101,12 @@ test('form server saves to .env, rejects wrong token and host, and closes', asyn
 test('bulk form: Save all saves the filled services, skips blank ones, and stays open until all needed are done', async () => {
   const d = tmp();
   const { url, origin, done } = await startForm(['notion', 'dataforseo', 'wp'], d, { explicit: false });
-  const first = await post(url, origin, 'submit=all&NOTION_TOKEN=t&NOTION_KEYWORDS_DB=db&DATAFORSEO_LOGIN=&DATAFORSEO_PASSWORD=&WP_URL=&WP_USER=&WP_APP_PASSWORD=');
+  const first = await post(url, origin, 'submit=all&NOTION_TOKEN=t&NOTION_KEYWORDS_DB=db&DATAFORSEO_LOGIN=&DATAFORSEO_PASSWORD=&WP_USER=&WP_APP_PASSWORD=');
   assert.equal(first.status, 200);
   assert.ok(!(await first.text()).includes('window.close'), 'still waiting for the other services');
   assert.match(fs.readFileSync(path.join(d, '.env'), 'utf8'), /NOTION_TOKEN=t/);
   assert.equal((await post(url, origin, 'submit=dataforseo&DATAFORSEO_LOGIN=l&DATAFORSEO_PASSWORD=p')).status, 200);
-  const last = await post(url, origin, 'submit=wp&WP_URL=https%3A%2F%2Fx.test&WP_USER=u&WP_APP_PASSWORD=a+b');
+  const last = await post(url, origin, 'submit=wp&WP_USER=u&WP_APP_PASSWORD=a+b');
   assert.match(await last.text(), /window\.close/);
   const r = await done;
   assert.deepEqual(r.saved.sort(), ['dataforseo', 'notion', 'wp']);
@@ -242,8 +242,8 @@ test('PHOTO-GUIDE image sizes match skills/cirg-image-edit/references/formats.md
 test('init makes results/<skill>/README.md for each output skill and never overwrites one', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-res-'));
   const made = createResultFolders(dir);
-  assert.deepEqual(made.sort(), ['results/drafts/', 'results/images/', 'results/keywords/']);
-  for (const f of ['keywords', 'drafts', 'images']) assert.ok(fs.readFileSync(path.join(dir, 'results', f, 'README.md'), 'utf8').length > 50, f);
+  assert.deepEqual(made.sort(), ['results/drafts/', 'results/images/', 'results/keywords/', 'results/videos/']);
+  for (const f of ['keywords', 'drafts', 'images', 'videos']) assert.ok(fs.readFileSync(path.join(dir, 'results', f, 'README.md'), 'utf8').length > 50, f);
   fs.writeFileSync(path.join(dir, 'results/images/README.md'), 'mine');
   fs.writeFileSync(path.join(dir, 'results/images/keep.txt'), 'x');
   assert.deepEqual(createResultFolders(dir), []);

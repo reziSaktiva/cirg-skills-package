@@ -7,21 +7,27 @@ Usage:
                                           No name or "all": every service not set yet.
                                           One or several names: just those.
                                           Run via npm: flags go after --, e.g. npm run cirg:auth -- --terminal
+  cirg doctor [--offline] [--json] [--strict]
+                                          Is the project ready to use? One verdict per skill, with the fix
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)
   cirg references fetch [--count N]       Save latest articles and link index to reference/
   cirg keywords plan | apply <file>        Plan to results/, then write the plan to Notion
   cirg images plan <folder> | apply [plan] [--only=roles]
                                           Make the 8 branded images from recipe photos
+  cirg video plan <folder> | frames [plan] [--rendered] | apply [plan] [--only=reel,story]
+                                          Cut raw side and top clips into a reel and a story
   cirg wp validate | create-draft <file>   Check a draft file, then save it to WordPress as a draft
 `;
 
 const COMMANDS = {
   init: () => import('./commands/init.mjs'),
   auth: () => import('./commands/auth.mjs'),
+  doctor: () => import('./commands/doctor.mjs'),
   check: () => import('./commands/check.mjs'),
   references: () => import('./commands/references.mjs'),
   keywords: () => import('./commands/keywords.mjs'),
   images: () => import('./commands/images.mjs'),
+  video: () => import('./commands/video.mjs'),
   wp: () => import('./commands/wp.mjs'),
 };
 

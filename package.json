@@ -1,6 +1,6 @@
 {
   "name": "cirg",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "description": "Cook It Real Good admin skills and CLI for Claude Code, Cursor, Codex and other AI agents",
   "type": "module",
   "bin": {
@@ -11,7 +11,8 @@
     "src",
     "skills",
     ".env.example",
-    "guides"
+    "guides",
+    "templates"
   ],
   "engines": {
     "node": ">=20"
@@ -21,6 +22,7 @@
   },
   "license": "UNLICENSED",
   "dependencies": {
+    "ffmpeg-static": "^5.3.0",
     "opentype.js": "^2.0.0",
     "sharp": "^0.35.6"
   },

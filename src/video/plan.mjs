@@ -1,0 +1,105 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { probe } from './ffmpeg.mjs';
+
+export const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|webm|avi)$/i;
+export const ANGLES = ['side', 'top'];
+export const OUTPUTS = { reel: { maxSeconds: 59 }, story: { maxSeconds: 30 } };
+export const OUT = { width: 1080, height: 1920, fps: 30 };
+
+const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+export const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+export const listClips = (dir) =>
+  fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => VIDEO_EXT.test(f) && !f.startsWith('.')).sort(natural) : [];
+
+const hasFootage = (dir) => ANGLES.some((a) => listClips(path.join(dir, a)).length);
+
+/** One recipe if the folder has side/ or top/ clips; otherwise one per subfolder that does. */
+export function findFootageFolders(dir) {
+  if (hasFootage(dir)) return [dir];
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && hasFootage(path.join(dir, e.name)))
+    .map((e) => path.join(dir, e.name))
+    .sort(natural);
+}
+
+/** Subfolders next to side/ and top/ that hold clips but are neither: the agent must ask what they are. */
+export function strayClipFolders(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !ANGLES.includes(e.name) && listClips(path.join(dir, e.name)).length)
+    .map((e) => e.name);
+}
+
+const GENERIC_FOLDER = /^(raw|footage|video|videos|clips|source|originals?|camera)$/i;
+
+/** Recipe name from a footage folder. A generic name like RAW or Videos is skipped in favour of the folder above it. */
+export function recipeSlug(folder) {
+  let dir = path.resolve(folder);
+  while (GENERIC_FOLDER.test(path.basename(dir)) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  return slugify(path.basename(dir));
+}
+
+/** Files copied or downloaded together share a copy time, so recording order is only trusted when the times are clearly spread out. */
+const TIME_SPREAD_MS = 60 * 1000;
+
+export async function buildPlan(folder, cwd, slug = recipeSlug(folder)) {
+  const clips = [];
+  const notes = [];
+  for (const angle of ANGLES) {
+    const names = listClips(path.join(folder, angle));
+    const probed = [];
+    for (const file of names) probed.push({ angle, file, ...(await probe(path.join(folder, angle, file))) });
+    // The recording time written inside the file is trusted; file times are only a fallback because copying resets them.
+    const real = probed.every((c) => c.recordedAt) && (probed.length < 2 || new Set(probed.map((c) => c.recordedAt)).size > 1);
+    const times = new Map(probed.map((c) => [c.file, real ? Date.parse(c.recordedAt) : fs.statSync(path.join(folder, angle, c.file)).mtimeMs]));
+    const byTime = [...names].sort((a, b) => times.get(a) - times.get(b));
+    const spread = names.length ? Math.max(...times.values()) - Math.min(...times.values()) : 0;
+    if (names.length > 1 && (real || spread > TIME_SPREAD_MS) && names.join('|') !== byTime.join('|')) {
+      notes.push(`${angle}/: filename order and recording-time order differ. Clips are listed by filename. Check the order before cutting.`);
+    }
+    clips.push(...probed);
+  }
+  const missingAngle = ANGLES.filter((a) => !clips.some((c) => c.angle === a));
+  if (missingAngle.length) notes.push(`No clips in ${missingAngle.join(' and ')}/. Cuts can only use the other angle.`);
+  if (clips.some((c) => c.hasAudio)) notes.push('Some clips have sound. Audio is removed in v1.');
+  const outputs = {};
+  for (const [name, o] of Object.entries(OUTPUTS)) outputs[name] = { maxSeconds: o.maxSeconds, segments: [] };
+  return { recipe: slug, sourceDir: path.relative(cwd, folder) || '.', notes, clips, outputs };
+}
+
+const num = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/** Problems that stop a render, as plain sentences. `only` limits which outputs are checked. */
+export function validatePlan(plan, only = null) {
+  const problems = [];
+  if (!plan.outputs || typeof plan.outputs !== 'object') return ['The plan has no outputs section (reel and story with their segments). Put it back or plan again with --force.'];
+  for (const [name, o] of Object.entries(plan.outputs)) {
+    if (only && !only.includes(name)) continue;
+    if (!OUTPUTS[name]) { problems.push(`${name}: unknown output (use reel or story).`); continue; }
+    if (!o || typeof o !== 'object') { problems.push(`${name}: must be an object with a segments list.`); continue; }
+    let total = 0;
+    (o.segments ?? []).forEach((s, i) => {
+      const at = `${name} segment ${i + 1}`;
+      if (!s || typeof s !== 'object') { problems.push(`${at}: must be an object with angle, file, start and end.`); return; }
+      const clip = plan.clips.find((c) => c.angle === s.angle && c.file === s.file);
+      if (!clip) { problems.push(`${at}: clip ${s.angle}/${s.file} is not in the plan.`); return; }
+      if (!num(s.start) || !num(s.end) || s.start < 0 || s.end <= s.start) { problems.push(`${at}: start and end must be numbers with 0 <= start < end.`); return; }
+      if (s.end > clip.duration + 0.05) problems.push(`${at}: end ${s.end}s is past the clip length (${clip.duration}s).`);
+      const speed = s.speed ?? 1;
+      if (!num(speed) || speed < 0.25 || speed > 8) problems.push(`${at}: speed must be between 0.25 and 8.`);
+      if (s.crop) {
+        const c = s.crop;
+        if (![c.left, c.top, c.width, c.height].every(num) || c.left < 0 || c.top < 0 || c.width < 2 || c.height < 2 || c.left + c.width > clip.width || c.top + c.height > clip.height) {
+          problems.push(`${at}: crop must be inside the ${clip.width}x${clip.height} picture.`);
+        }
+      }
+      total += (s.end - s.start) / (num(speed) && speed > 0 ? speed : 1);
+    });
+    const max = OUTPUTS[name].maxSeconds; // the limit comes from the code, never from the plan file
+    if (total > max + 0.05) problems.push(`${name}: total ${total.toFixed(1)}s is over the ${max}s limit.`);
+  }
+  return problems;
+}
+
+export const planDuration = (segments) => (segments ?? []).reduce((t, s) => t + (s.end - s.start) / (s.speed ?? 1), 0);

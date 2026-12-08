@@ -1,0 +1,42 @@
+# Editing rules
+
+Taken from the team's finished Air Fryer Garlic Bread videos (reel with captions and sound effects, 59s; story with voice-over, 30s), compared second by second with the first silent version. Both open on the finished dish, show the air fryer being preheated, then run through the recipe steps in cooking order, and end on the plated dish.
+
+## Order of a recipe video
+
+1. **Hero**: the finished dish, from a few angles, close and slow. Reel 8s (three shots, cuts at about 1.5s, 3s and 8s); story 4 to 5s (a hand taking a slice, then a close plate shot).
+2. **Preheat**: the machine's display: set the temperature, then the preheat time and the first seconds counting down. Reel about 6s; story about 5s. Use the side camera.
+3. **Ingredients into the bowl**: one ingredient per cut, about 1 to 1.5s each: empty bowl, butter, herbs or garlic, pepper, cheese. Use the top camera.
+4. **Stir**: the mixture coming together. Reel about 3s (speed up the stirring, 2x to 3x); story about 1s.
+5. **Prepare the food**: the bare slice on the board, then spreading. Reel about 10s: the top camera for the slice, a side camera shot of the spoon covering the surface, then the top camera again (speed 2). Story about 5s.
+6. **Place in the machine**: slices going into the basket, then the basket being pushed in. Reel about 6s; story about 4s.
+7. **Set the cook**: the display: temperature, then the time counting down, sped up, ending on the finished timer ("End"). Reel about 11s; story about 4s. Use the side camera.
+8. **End on the plate**: the plated dish, then a hand taking a slice. Reel about 8 to 9s; story about 2 to 3s.
+
+The recipe changes what the steps are, not the order of the sections: preheat comes before the cooking prep, and the cook timer comes after the food is in the machine.
+
+**Sections 2 (preheat) and 7 (set the cook) apply only when the recipe uses an appliance with a display** (air fryer, oven, multicooker). For a recipe without one (no-bake, stovetop, cold dishes) leave them out and give their time to the steps that are shown: reel 6s + 11s, story 5s + 4s, split between prepare (5), place or cook (6) and the ending (7).
+
+## Both videos
+
+- **Cut every dead moment**: waiting, hands out of the picture, fumbling, a second take of the same action, the camera being moved, an empty machine drawer before the food goes in. Keep the single best take of each step.
+- **Pick the angle for each step**: top for what happens in a bowl or on a board, side for the machine's display, the basket, the plated dish and any step where a low angle looks better (for example the spoon covering a slice). Do not switch angle more than once within one step.
+- **Long waits**: skip them. Show the timer being set and counting down to the end at `speed` 2 to 4 for the last seconds.
+- **One idea per cut**: each segment shows one action. Cuts in the ingredient and story sections are 1 to 2.5s; the rest 2 to 6s. Do not leave a segment that starts or ends in the middle of an action.
+- **Check the first picture of every segment**: the clip's contact sheet can show the object a second later than expected (for example an empty basket before the bread goes in). Start the cut once the subject is there.
+
+## Reel (up to 59s)
+
+Follow the section lengths above: 8 + 6 + 6 + 3 + 10 + 6 + 11 + 9 is about 59, so trim the last section to stay at or under 58.5s.
+
+## Story (up to 30s)
+
+A separate, tighter cut with the same sections: about 4.5 + 5 + 5 + 5 + 4 + 4 + 2.5 is about 30. Roughly one second per micro-step. Aim for 29.5s; never over 30s.
+
+## Not in version 1
+
+The team's videos also have yellow step captions (reel), voice-over with word-by-word subtitles (story), sound effects and a whoosh transition, and an end card ("For more recipes, visit our website", then COOKITREALGOOD.COM). Version 1 is silent: leave the plate for the last seconds so the end card can go on top later.
+
+## Framing
+
+Footage that is not vertical is cropped to 9:16 around the centre. If the food or the hands would be cut off, set a `crop` on that segment around them. If the footage is already vertical, no crop is needed.
