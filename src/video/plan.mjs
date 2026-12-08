@@ -31,13 +31,27 @@ export function strayClipFolders(dir) {
     .map((e) => e.name);
 }
 
-export async function buildPlan(folder, cwd, slug = slugify(path.basename(folder))) {
+const GENERIC_FOLDER = /^(raw|footage|video|videos|clips|source|originals?|camera)$/i;
+
+/** Recipe name from a footage folder. A generic name like RAW or Videos is skipped in favour of the folder above it. */
+export function recipeSlug(folder) {
+  let dir = path.resolve(folder);
+  while (GENERIC_FOLDER.test(path.basename(dir)) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  return slugify(path.basename(dir));
+}
+
+/** Files copied or downloaded together share a copy time, so recording order is only trusted when the times are clearly spread out. */
+const TIME_SPREAD_MS = 60 * 1000;
+
+export async function buildPlan(folder, cwd, slug = recipeSlug(folder)) {
   const clips = [];
   const notes = [];
   for (const angle of ANGLES) {
     const names = listClips(path.join(folder, angle));
-    const byTime = [...names].sort((a, b) => fs.statSync(path.join(folder, angle, a)).mtimeMs - fs.statSync(path.join(folder, angle, b)).mtimeMs);
-    if (names.length > 1 && names.join('|') !== byTime.join('|')) {
+    const times = new Map(names.map((n) => [n, fs.statSync(path.join(folder, angle, n)).mtimeMs]));
+    const byTime = [...names].sort((a, b) => times.get(a) - times.get(b));
+    const spread = names.length ? Math.max(...times.values()) - Math.min(...times.values()) : 0;
+    if (names.length > 1 && spread > TIME_SPREAD_MS && names.join('|') !== byTime.join('|')) {
       notes.push(`${angle}/: filename order and recording-time order differ. Clips are listed by filename. Check the order before cutting.`);
     }
     for (const file of names) clips.push({ angle, file, ...(await probe(path.join(folder, angle, file))) });

@@ -41,6 +41,24 @@ The admin could not provide a sample when this was built. The tool reads each fi
 | Clips are short enough for a contact sheet at 1 tile per 2s (longer clips use a bigger interval, at most 60 tiles). | Tune `clipSheet`. |
 | HEVC/4K phone or camera footage encodes at an acceptable speed with `libx264 -preset medium`. | Time a real 4K clip; try `-preset fast`. |
 
+## First real run (2026-12-08, Air Fryer Garlic Bread, Sony-style `C0xxx.MP4`)
+
+Footage: 3 side + 4 top clips, all 1920x1080, 59.94fps, with audio, 179s in total. `plan`, `frames` and `apply` all worked; reel 55s and story 27s rendered in about 90s on a laptop (1080p source, so 4K speed is still unchecked).
+
+| Assumption | Result |
+| --- | --- |
+| Landscape is cropped to centre 9:16 | Works. Bowl and plate fit; the air fryer basket and wide hand movements are slightly clipped on the sides. A per-segment `crop` can fix this. |
+| Clip order by filename | Correct (C0191 to C0195 follow the cooking order). |
+| Recording-time warning | Noise on downloaded files: every file has the copy time, so the warning fires on every folder. See issues below. |
+| Audio removed | Works (all clips had sound). |
+| Rotation metadata, 4K/HEVC speed | Still unchecked (this footage is 1080p, no rotation). |
+
+Issues found and what was done:
+
+- The recipe was named after the folder given, so a footage folder called `RAW` gave the recipe `raw`. Fixed: generic folder names (RAW, Videos, footage, clips, ...) are skipped and the folder above gives the name.
+- `sceneChangesAt` was empty for every clip. Not a bug: `side/C0168` is one continuous camera move with no hard cuts, and a lower threshold only finds noise. Left as is; the contact sheets are the main way to find cuts.
+- The "filename order and recording-time order differ" note fired on every downloaded folder. Fixed: it only appears when the file times are more than a minute apart.
+
 ## Next steps
 
 1. **Get a real raw footage folder** (side + top, with the matching step-by-step images if available) on the new computer, then run the whole flow through the skill and fix what breaks. Update the table above.

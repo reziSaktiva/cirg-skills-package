@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
-import { buildPlan, findFootageFolders, listClips, planDuration, strayClipFolders, validatePlan } from '../src/video/plan.mjs';
+import { buildPlan, findFootageFolders, listClips, planDuration, recipeSlug, strayClipFolders, validatePlan } from '../src/video/plan.mjs';
 import { resolveCrop } from '../src/video/render.mjs';
 import video from '../src/commands/video.mjs';
 import { check } from '../src/commands/check.mjs';
@@ -54,6 +54,25 @@ test('one recipe or a parent of recipes is found; other clip folders are reporte
   fs.mkdirSync(path.join(d, 'a/extra'));
   fs.writeFileSync(path.join(d, 'a/extra/1.mp4'), '');
   assert.deepEqual(strayClipFolders(path.join(d, 'a')), ['extra']);
+});
+
+test('recipe name skips generic folders like RAW and Videos', () => {
+  const d = tmp();
+  assert.equal(recipeSlug(path.join(d, 'Air Fryer Garlic Bread', 'Videos', 'RAW')), 'air-fryer-garlic-bread');
+  assert.equal(recipeSlug(path.join(d, 'Air Fryer Garlic Bread')), 'air-fryer-garlic-bread');
+});
+
+test('recording-time warning only appears when file times are clearly spread out', async () => {
+  const d = tmp();
+  const side = path.join(d, 'r', 'side');
+  await clip(path.join(side, 'C1.mp4'), { secs: 1 });
+  await clip(path.join(side, 'C2.mp4'), { secs: 1 });
+  const now = Date.now() / 1000;
+  fs.utimesSync(path.join(side, 'C1.mp4'), now, now + 0.5);
+  fs.utimesSync(path.join(side, 'C2.mp4'), now, now);
+  assert.deepEqual((await buildPlan(path.join(d, 'r'), d)).notes.filter((n) => /order/.test(n)), []);
+  fs.utimesSync(path.join(side, 'C1.mp4'), now, now + 3600);
+  assert.equal((await buildPlan(path.join(d, 'r'), d)).notes.filter((n) => /order/.test(n)).length, 1);
 });
 
 test('resolveCrop takes the largest centred 9:16 area, or the given crop', () => {

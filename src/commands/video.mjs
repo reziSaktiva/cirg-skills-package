@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildPlan, findFootageFolders, planDuration, slugify, strayClipFolders, validatePlan, OUTPUTS } from '../video/plan.mjs';
+import { buildPlan, findFootageFolders, planDuration, recipeSlug, strayClipFolders, validatePlan, OUTPUTS } from '../video/plan.mjs';
 import { probe } from '../video/ffmpeg.mjs';
 import { clipSheet, renderOutput } from '../video/render.mjs';
 
@@ -24,7 +24,7 @@ async function plan({ args, flags, cwd }) {
   if (!fs.existsSync(dir)) throw new Error(`Folder not found: ${args[0]}`);
   const folders = findFootageFolders(dir);
   if (!folders.length) throw new Error(`No video clips found in side/ or top/ inside ${args[0]} or its subfolders.`);
-  const slugs = folders.map((f, i) => slugify(path.basename(f)) || `recipe-${i + 1}`);
+  const slugs = folders.map((f, i) => recipeSlug(f) || `recipe-${i + 1}`);
   const dupes = slugs.filter((s, i) => slugs.indexOf(s) !== i);
   if (dupes.length) throw new Error(`Two folders make the same recipe name (${[...new Set(dupes)].join(', ')}). Rename one.`);
   if (!flags.force) {
