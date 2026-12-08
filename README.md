@@ -13,7 +13,7 @@ For editors. About 15 minutes the first time. You need a Mac or Windows computer
 
 ```text
 Set up the Cook It Real Good skills package in this folder. I am a content editor, not a developer.
-Read https://raw.githubusercontent.com/reziSaktiva/cirg-skills-package/main/guides/AGENT-SETUP.md completely, then follow it step by step. If you cannot open the link, tell me and I will paste the file.
+Read https://raw.githubusercontent.com/reziSaktiva/cirg-skills-package/main/guides/AGENT-SETUP.md completely, then follow it step by step. If you cannot open the link, tell me, and I will open the by-hand steps instead.
 Never ask me for a password or key in this chat and never read the .env file.
 ```
 
@@ -23,7 +23,7 @@ You end with a **READY / NOT READY** summary per skill. You can run `npm run cir
 
 ### Or do it by hand
 
-The agent follows [`guides/AGENT-SETUP.md`](guides/AGENT-SETUP.md). These are the same steps for a person.
+The agent follows [`guides/AGENT-SETUP.md`](https://github.com/reziSaktiva/cirg-skills-package/blob/main/guides/AGENT-SETUP.md). These are the same steps for a person. Use them if your agent cannot open links.
 
 #### 1. Install the tools (once)
 
