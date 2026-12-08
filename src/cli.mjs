@@ -7,7 +7,8 @@ Usage:
                                           No name or "all": every service not set yet.
                                           One or several names: just those.
                                           Run via npm: flags go after --, e.g. npm run cirg:auth -- --terminal
-  cirg doctor [--offline] [--json]        Is the project ready to use? One verdict per skill, with the fix
+  cirg doctor [--offline] [--json] [--strict]
+                                          Is the project ready to use? One verdict per skill, with the fix
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)
   cirg references fetch [--count N]       Save latest articles and link index to reference/
   cirg keywords plan | apply <file>        Plan to results/, then write the plan to Notion

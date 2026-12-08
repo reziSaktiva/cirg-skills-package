@@ -56,5 +56,6 @@ export function format(report) {
 export default async function doctorCommand({ flags, cwd }) {
   const report = await doctor({ cwd, offline: !!flags.offline });
   console.log(flags.json ? JSON.stringify(report, null, 2) : format(report));
-  return report.ready ? 0 : 1;
+  // Exit 0 so `npm run` adds no error noise; the verdict is in the text. Scripts can pass --strict.
+  return report.ready || !flags.strict ? 0 : 1;
 }

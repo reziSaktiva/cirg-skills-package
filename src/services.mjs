@@ -19,7 +19,6 @@ async function ping(url, headers) {
 export const SERVICES = {
   notion: {
     label: 'Notion',
-    shared: true,
     fields: [
       { key: 'NOTION_TOKEN', label: 'Notion integration secret', secret: true, help: 'Create an internal integration at notion.so/profile/integrations (or use the one your team lead gave you), then copy its "Internal Integration Secret". Step by step: guides/NOTION-SETUP.md.' },
       { key: 'NOTION_KEYWORDS_DB', label: 'Keywords database ID', secret: false, help: 'Open the keywords table as a full page and copy the 32-character part of its URL, before "?v=". Then add the integration to that table (… menu, Connections), or the check fails. See guides/NOTION-SETUP.md.' },
@@ -36,7 +35,6 @@ export const SERVICES = {
   },
   dataforseo: {
     label: 'DataForSEO',
-    shared: true,
     fields: [
       { key: 'DATAFORSEO_LOGIN', label: 'DataForSEO API login', secret: false, help: 'app.dataforseo.com, then API Access. Get it from your team lead.' },
       { key: 'DATAFORSEO_PASSWORD', label: 'DataForSEO API password', secret: true, help: 'The API password, not your website password.' },
@@ -50,7 +48,6 @@ export const SERVICES = {
   },
   wp: {
     label: 'WordPress',
-    shared: false,
     fields: [
       { key: 'WP_USER', label: 'Your WordPress username', secret: false, help: 'Your own account, never a shared one: it becomes the post author.' },
       { key: 'WP_APP_PASSWORD', label: 'Your WordPress application password', secret: true, help: 'wp-admin, Users, your profile, Application Passwords, name it "cirg", Add. Shown once.' },

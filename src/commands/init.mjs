@@ -160,7 +160,11 @@ export default async function init({ flags, cwd }) {
   } else {
     ({ names, targets } = installSkills(cwd, flags.agent || 'auto'));
   }
-  const chosen = flags.agent ? resolveAgents(cwd, flags.agent) : resolveAgents(cwd, 'auto');
+  // Interactive picker: use the folders it installed into, not every agent folder that already exists.
+  const interactive = !flags.agent && process.stdin.isTTY && process.stdout.isTTY;
+  const chosen = interactive
+    ? Object.keys(TARGETS).filter((a) => fs.existsSync(path.join(cwd, TARGETS[a], 'cirg-setup', 'SKILL.md')))
+    : resolveAgents(cwd, flags.agent || 'auto');
   const agentFiles = installAgentFiles(cwd, chosen);
   const envCopied = copyEnvExample(cwd);
   const guidesCopied = copyGuides(cwd);

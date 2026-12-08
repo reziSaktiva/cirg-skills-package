@@ -36,7 +36,9 @@ export function writeManaged(file, body, front = '') {
     if (updated !== text) fs.writeFileSync(file, updated);
     return updated === text ? 'unchanged' : 'updated';
   }
-  fs.writeFileSync(file, text.replace(/\s*$/, '\n\n') + next);
+  // No complete block: drop a stray begin marker (its end was deleted), keep everything else, and append a fresh block.
+  const kept = text.split(BEGIN).join('').replace(/\s*$/, '\n\n');
+  fs.writeFileSync(file, (front && !kept.startsWith('---') ? front : '') + kept + next);
   return 'appended';
 }
 

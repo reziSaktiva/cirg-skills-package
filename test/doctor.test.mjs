@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { doctor, format } from '../src/commands/doctor.mjs';
 import { installAgentFiles, writeManaged } from '../src/agent-files.mjs';
+import init from '../src/commands/init.mjs';
 import { WP_URL, SERVICES } from '../src/services.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
@@ -55,4 +56,44 @@ test('agent files: created, kept around user content, refreshed without duplicat
 test('the WordPress site is fixed and not asked for', () => {
   assert.equal(WP_URL, 'https://wp.cookitrealgood.com');
   assert.ok(!SERVICES.wp.fields.some((f) => f.key === 'WP_URL'));
+});
+
+test('a lost end marker never deletes the user text below the block', () => {
+  const d = tmp();
+  const f = path.join(d, 'CLAUDE.md');
+  fs.writeFileSync(f, '<!-- cirg:begin -->\n@AGENTS.md\n\nMy notes\n');
+  writeManaged(f, '@AGENTS.md');
+  writeManaged(f, '@AGENTS.md');
+  const t = fs.readFileSync(f, 'utf8');
+  assert.match(t, /My notes/);
+  assert.equal(t.split('cirg:begin').length, 2);
+  assert.equal(t.split('cirg:end').length, 2);
+});
+
+test('an existing Cursor rule without front matter gets always-on front matter', () => {
+  const d = tmp();
+  fs.mkdirSync(path.join(d, '.cursor/rules'), { recursive: true });
+  fs.writeFileSync(path.join(d, '.cursor/rules/cirg.mdc'), 'my rule\n');
+  installAgentFiles(d, ['cursor']);
+  const t = fs.readFileSync(path.join(d, '.cursor/rules/cirg.mdc'), 'utf8');
+  assert.match(t, /^---\n[\s\S]*alwaysApply: true/);
+  assert.match(t, /my rule/);
+});
+
+test('init --agent writes AGENTS.md and only the chosen pointer files, and keeps user content on re-run', async () => {
+  const d = tmp();
+  fs.mkdirSync(path.join(d, '.claude'));
+  fs.writeFileSync(path.join(d, 'GEMINI.md'), '# mine\n');
+  const log = console.log;
+  console.log = () => {};
+  try {
+    assert.equal(await init({ flags: { agent: 'cursor,gemini', 'no-install': true }, cwd: d }), 0);
+    assert.equal(await init({ flags: { agent: 'cursor,gemini', 'no-install': true }, cwd: d }), 0);
+  } finally { console.log = log; }
+  assert.ok(fs.existsSync(path.join(d, 'AGENTS.md')));
+  assert.ok(fs.existsSync(path.join(d, '.cursor/rules/cirg.mdc')));
+  assert.ok(!fs.existsSync(path.join(d, 'CLAUDE.md')), 'not chosen, so no CLAUDE.md even though .claude exists');
+  const g = fs.readFileSync(path.join(d, 'GEMINI.md'), 'utf8');
+  assert.match(g, /^# mine/);
+  assert.equal(g.split('cirg:begin').length, 2);
 });
