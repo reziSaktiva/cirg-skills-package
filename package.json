@@ -11,7 +11,8 @@
     "src",
     "skills",
     ".env.example",
-    "guides"
+    "guides",
+    "templates"
   ],
   "engines": {
     "node": ">=20"

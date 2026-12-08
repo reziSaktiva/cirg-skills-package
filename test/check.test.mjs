@@ -17,7 +17,7 @@ test('reports missing variables by name and the fix command', async () => {
 });
 
 test('ok when everything is set (offline)', async () => {
-  const env = { WP_URL: 'u', WP_USER: 'n', WP_APP_PASSWORD: 'p' };
+  const env = { WP_USER: 'n', WP_APP_PASSWORD: 'p' };
   const d = tmp();
   fs.mkdirSync(path.join(d, 'reference/articles'), { recursive: true });
   fs.writeFileSync(path.join(d, 'reference/articles/a.md'), 'x');

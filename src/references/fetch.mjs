@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const DEFAULT_BASE = 'https://wp.cookitrealgood.com';
+import { WP_URL } from '../services.mjs';
+
+export const DEFAULT_BASE = WP_URL;
 export const FRONT_URL = 'https://www.cookitrealgood.com';
 
 // The API reports backend links; readers and the validator use the public site.

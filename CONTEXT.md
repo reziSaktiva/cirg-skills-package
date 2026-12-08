@@ -26,3 +26,7 @@ Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 - **Reel**: the long vertical video for Reels/TikTok, at most 59s, silent in v1. Made from the same raw footage as the story, with a separate cut plan.
 - **Story**: the short vertical video for Instagram/Facebook stories, at most 30s, silent in v1. Stricter cuts than the reel.
 - **`results/videos/<recipe>/`**: where `reel.mp4` and `story.mp4` are written (H.264, 1080x1920, 30fps).
+- **Doctor**: `cirg doctor`, the one readiness check. Gives READY or NOT READY per skill, each problem with one fix. Never prints secret values.
+- **`AGENTS.md`**: the instructions file every agent reads in the working folder (secrets rules, run the doctor first). Platforms that do not read it get a pointer file (`CLAUDE.md`, `GEMINI.md`, and so on) holding a marked `cirg` block.
+- **Credential form**: the local browser page opened by `cirg auth`. The only place secrets are typed; the agent never sees them.
+- **Connection (Notion)**: the internal integration an editor creates in Notion and adds to the keywords table so the tool can read it.

@@ -38,7 +38,7 @@ npm run cirg:auth notion dataforseo
 
 No browser (for example over SSH)? Add the flag after `--`: `npm run cirg:auth -- --terminal`. Without the `--`, npm drops it.
 
-Your agent can also tell you which one is missing: say **"set me up"**.
+Your agent can also tell you which one is missing: say **"set me up"**. To see what is ready at any time, run `npm run cirg:doctor`.
 
 **Way 2: edit the file yourself.** Copy `.env.example` to `.env` in this folder, then fill in the values. Each line has a comment saying where to find it.
 
@@ -46,7 +46,7 @@ Your agent can also tell you which one is missing: say **"set me up"**.
 cp .env.example .env
 ```
 
-Notion and DataForSEO details come from the team lead through the password manager. Your WordPress login and application password are your own. `.env` stays on your computer and is never committed.
+The DataForSEO login comes from the team lead through the password manager. Notion needs a connection with access to the keywords table: follow `NOTION-SETUP.md`. Your WordPress username and application password are your own; the site address is fixed, so there is nothing to type for it. `.env` stays on your computer and is never committed.
 
 ## Good to know
 

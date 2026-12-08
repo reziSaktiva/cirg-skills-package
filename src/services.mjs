@@ -1,6 +1,9 @@
 // What each service needs, where to find it, and how to test it.
 // verify() makes one cheap read-only call. It must never log a secret.
 
+// The WordPress backend is fixed: editors cannot change it, so nobody points the tool at the wrong site.
+export const WP_URL = 'https://wp.cookitrealgood.com';
+
 const basic = (u, p) => 'Basic ' + Buffer.from(`${u}:${p}`).toString('base64');
 
 async function ping(url, headers) {
@@ -18,16 +21,16 @@ export const SERVICES = {
     label: 'Notion',
     shared: true,
     fields: [
-      { key: 'NOTION_TOKEN', label: 'Notion integration secret', secret: true, help: 'notion.so/my-integrations, then your integration, then "Internal Integration Secret". Get it from your team lead.' },
-      { key: 'NOTION_KEYWORDS_DB', label: 'Keywords database ID', secret: false, help: 'The 32-character part of the keywords table URL, before "?v=". The integration must be shared with that table.' },
+      { key: 'NOTION_TOKEN', label: 'Notion integration secret', secret: true, help: 'Create an internal integration at notion.so/profile/integrations (or use the one your team lead gave you), then copy its "Internal Integration Secret". Step by step: guides/NOTION-SETUP.md.' },
+      { key: 'NOTION_KEYWORDS_DB', label: 'Keywords database ID', secret: false, help: 'Open the keywords table as a full page and copy the 32-character part of its URL, before "?v=". Then add the integration to that table (… menu, Connections), or the check fails. See guides/NOTION-SETUP.md.' },
     ],
     async verify(env) {
       const id = env.NOTION_KEYWORDS_DB.replace(/-/g, '').match(/[0-9a-f]{32}/i)?.[0];
       if (!id) return { ok: false, reason: 'NOTION_KEYWORDS_DB is not a valid database ID.' };
       const r = await ping(`https://api.notion.com/v1/databases/${id}`, { Authorization: `Bearer ${env.NOTION_TOKEN}`, 'Notion-Version': '2022-06-28' });
       if (r.ok) return r;
-      if (r.status === 401) return { ok: false, reason: 'Notion rejected the token.' };
-      if (r.status === 404) return { ok: false, reason: 'Notion cannot see that table. Share it with the integration (… menu, Connections).' };
+      if (r.status === 401) return { ok: false, reason: 'Notion rejected the token. Copy the Internal Integration Secret of your integration again (guides/NOTION-SETUP.md, step 2).' };
+      if (r.status === 404) return { ok: false, reason: 'Notion cannot see that table. Open the keywords table, click … (top right), Connections, and add your integration. If it is already added, check the database ID belongs to the table, not to a page (guides/NOTION-SETUP.md).' };
       return { ok: false, reason: r.reason ?? `Notion answered ${r.status}.` };
     },
   },
@@ -49,13 +52,11 @@ export const SERVICES = {
     label: 'WordPress',
     shared: false,
     fields: [
-      { key: 'WP_URL', label: 'WordPress site URL', secret: false, help: 'The site address, no trailing slash.' },
       { key: 'WP_USER', label: 'Your WordPress username', secret: false, help: 'Your own account, never a shared one: it becomes the post author.' },
       { key: 'WP_APP_PASSWORD', label: 'Your WordPress application password', secret: true, help: 'wp-admin, Users, your profile, Application Passwords, name it "cirg", Add. Shown once.' },
     ],
     async verify(env) {
-      const base = env.WP_URL.replace(/\/+$/, '');
-      const r = await ping(`${base}/wp-json/wp/v2/users/me`, { Authorization: basic(env.WP_USER, env.WP_APP_PASSWORD.replace(/\s+/g, ' ')) });
+      const r = await ping(`${WP_URL}/wp-json/wp/v2/users/me`, { Authorization: basic(env.WP_USER, env.WP_APP_PASSWORD.replace(/\s+/g, ' ')) });
       if (r.ok) return r;
       if (r.status === 401 || r.status === 403) return { ok: false, reason: 'WordPress rejected the username or application password.' };
       return { ok: false, reason: r.reason ?? `WordPress answered ${r.status}.` };
