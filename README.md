@@ -12,14 +12,9 @@ For editors. About 15 minutes the first time. You need a Mac or Windows computer
 2. Paste this prompt into the agent and send it:
 
 ```text
-Set up the Cook It Real Good skills package in this folder. I am a content editor, not a developer: use plain English and one step at a time.
-
-1. Check that Node 20 or newer and Git are installed (run `node --version` and `git --version`). If one is missing, tell me exactly what to install (Mac: nodejs.org and `brew install git`; Windows: nodejs.org and `winget install Git.Git`), wait until I say it is done, and check again. Do not install system software without asking me.
-2. Run: npx -y git+https://github.com/reziSaktiva/cirg-skills-package.git init --agent <the agent you are, one of: claude, cursor, codex (use "agents"), gemini, copilot, windsurf, opencode>
-3. Read AGENTS.md in this folder and follow it from now on.
-4. Run `npm run cirg:doctor` and tell me in plain words which skills are ready and which are not.
-5. Use the cirg-setup skill to connect my accounts. NEVER ask me to paste a password, token or key in this chat, and NEVER read or open the .env file. Secrets are typed only into the browser form that `npm run cirg:auth` opens on my computer.
-6. When it is done, run `npm run cirg:doctor` again, summarize whether the project is ready to use, and show me what I can ask for next.
+Set up the Cook It Real Good skills package in this folder. I am a content editor, not a developer.
+Read https://raw.githubusercontent.com/reziSaktiva/cirg-skills-package/main/guides/AGENT-SETUP.md completely, then follow it step by step. If you cannot open the link, tell me and I will paste the file.
+Never ask me for a password or key in this chat and never read the .env file.
 ```
 
 3. Answer the agent's questions. Click the options it shows. When the browser form opens, type your passwords there, never in the chat.
@@ -27,6 +22,8 @@ Set up the Cook It Real Good skills package in this folder. I am a content edito
 You end with a **READY / NOT READY** summary per skill. You can run `npm run cirg:doctor` in the folder at any time to see it again.
 
 ### Or do it by hand
+
+The agent follows [`guides/AGENT-SETUP.md`](guides/AGENT-SETUP.md). These are the same steps for a person.
 
 #### 1. Install the tools (once)
 
