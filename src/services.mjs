@@ -68,4 +68,5 @@ export const SKILL_SERVICES = {
   'cirg-keyword-research': ['notion', 'dataforseo'],
   'cirg-recipe-draft': ['wp'],
   'cirg-image-edit': [],
+  'cirg-video-edit': [],
 };
