@@ -1,0 +1,55 @@
+# Connect Notion (about 5 minutes)
+
+The keyword research skill reads and updates the keywords table in Notion. Notion only lets a tool see a table when you create a **connection** (an "integration") and add it to that table. Do the three steps below. Your agent does not need to see any of these values: you type them into the browser form (`npm run cirg:auth notion`).
+
+If your team lead already gave you a Notion secret through the password manager, skip step 1 and 2, but still do step 3 and 4 (the table must have the connection added).
+
+## 1. Create the connection
+
+1. Open **notion.so/profile/integrations** (Notion: your name, top left, **Settings**, **Connections**, **Develop or manage integrations**).
+2. Click **New integration**.
+3. Name: `cirg`. Workspace: the Cook It Real Good workspace. Type: **Internal**. Click **Save**.
+4. You must be allowed to create integrations in the workspace. If **New integration** is missing or says you have no access, ask a workspace owner to create it for you.
+
+## 2. Allow it to read and write
+
+On the integration's **Configuration** tab, under **Capabilities**, tick:
+
+- **Read content**
+- **Update content**
+- **Insert content**
+
+Then click **Show** next to **Internal Integration Secret** and copy it. It starts with `ntn_` or `secret_`. Treat it like a password: type it into the browser form only, never into the chat.
+
+## 3. Give the connection access to the keywords table
+
+This is the step people miss. A new connection can see nothing until you add it to the table.
+
+1. In Notion, open the keywords table (the full page, not a small linked view).
+2. Click **…** at the top right.
+3. Click **Connections** (older Notion: **Add connections**), search for `cirg`, and select it. Confirm.
+4. Check: the table's **…** menu, **Connections**, lists `cirg`.
+
+If the table sits inside another page, add the connection to the table itself. Adding it to the parent page also works.
+
+## 4. Copy the table ID
+
+1. Open the keywords table as a full page.
+2. Look at the address bar: `https://www.notion.so/<workspace>/<32 characters>?v=<more>`.
+3. Copy the 32 characters before `?v=`. That is the **Keywords database ID**.
+
+## 5. Save it and check
+
+```bash
+npm run cirg:auth notion
+```
+
+Paste the secret and the database ID in the form. It checks them with Notion and saves them. Then run `npm run cirg:doctor` and look for **Keyword research: READY**.
+
+## If the check fails
+
+| Message | What it means | Fix |
+| --- | --- | --- |
+| Notion rejected the token | The secret is wrong or from a different integration | Copy the Internal Integration Secret again (step 2) |
+| Notion cannot see that table | The connection was not added to the table, or the ID is not the table's | Do step 3, then check step 4 |
+| Could not reach the service | No internet or a blocked network | Check your connection and try again |

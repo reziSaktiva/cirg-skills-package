@@ -1,0 +1,61 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { check } from './check.mjs';
+import { skillsInstalled } from './init.mjs';
+import { hasAgentsFile } from '../agent-files.mjs';
+import { loadEnv } from '../env.mjs';
+import { SERVICES, SKILL_SERVICES } from '../services.mjs';
+import { FFMPEG } from '../video/ffmpeg.mjs';
+
+const SKILL_LABELS = {
+  'cirg-keyword-research': 'Keyword research',
+  'cirg-recipe-draft': 'Recipe draft',
+  'cirg-image-edit': 'Image edit',
+  'cirg-video-edit': 'Video edit',
+};
+
+// Names only, never values. Each problem carries the one thing to do about it.
+export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVersion = process.versions.node } = {}) {
+  const base = [];
+  const major = Number(nodeVersion.split('.')[0]);
+  base.push({ id: 'node', ok: major >= 20, what: `Node ${nodeVersion}`, fix: 'Install Node 20 or newer from nodejs.org, then reopen the terminal.' });
+  base.push({ id: 'skills', ok: skillsInstalled(cwd), what: 'Skills installed in an agent folder', fix: 'Run the install command from the README again in this folder.' });
+  base.push({ id: 'agents-file', ok: hasAgentsFile(cwd), what: 'AGENTS.md (agent instructions)', fix: 'Run the install command from the README again in this folder.' });
+  base.push({ id: 'gitignore', ok: fs.existsSync(path.join(cwd, '.gitignore')) && /^\/?\.env\s*$/m.test(fs.readFileSync(path.join(cwd, '.gitignore'), 'utf8')), what: '.env is ignored by git', fix: 'Run the install command from the README again in this folder.' });
+  base.push({ id: 'ffmpeg', ok: !!FFMPEG && fs.existsSync(FFMPEG), what: 'Video tool (ffmpeg)', fix: 'Reinstall the package without blocking its downloads, or ask the team lead.', only: ['cirg-video-edit'] });
+
+  const project = base.filter((b) => !b.ok && !b.only).map((b) => ({ what: `${b.what} is missing`, fix: b.fix }));
+  const skills = [];
+  for (const skill of Object.keys(SKILL_SERVICES)) {
+    const r = await check(skill, { cwd, offline, env });
+    const issues = [];
+    for (const b of base) if (!b.ok && b.only?.includes(skill)) issues.push({ what: `${b.what} is missing`, fix: b.fix });
+    for (const m of r.missing) issues.push({ what: `${SERVICES[m.service].label}: not connected (${m.vars.join(', ')})`, fix: m.fix });
+    for (const i of r.invalid) issues.push({ what: `${SERVICES[i.service].label}: ${i.reason}`, fix: i.fix });
+    if (r.fonts?.missing.length) issues.push({ what: `Brand fonts missing (${r.fonts.missing.join(', ')})`, fix: 'Run the install command from the README again; if it still fails, tell the team lead.' });
+    if (r.references && r.references.status !== 'fresh') issues.push({ what: `Reference articles are ${r.references.status}`, fix: r.references.fix });
+    skills.push({ skill, label: SKILL_LABELS[skill], ready: !issues.length && !project.length, issues });
+  }
+  return { ready: skills.every((s) => s.ready), project, skills, base: base.map(({ id, ok, what }) => ({ id, ok, what })), offline };
+}
+
+export function format(report) {
+  const lines = [];
+  lines.push(report.ready ? 'READY: every skill can be used.' : 'NOT READY: some skills need one more step.');
+  lines.push('');
+  for (const i of report.project) lines.push(`✗ Project: ${i.what}\n    Fix: ${i.fix}`);
+  if (report.project.length) lines.push('');
+  for (const s of report.skills) {
+    lines.push(`${s.ready ? '✓ READY    ' : '✗ NOT READY'}  ${s.label}`);
+    for (const i of s.issues) lines.push(`    - ${i.what}\n      Fix: ${i.fix}`);
+  }
+  if (report.offline) lines.push('\n(Offline check: accounts were not tested live.)');
+  return lines.join('\n');
+}
+
+export default async function doctorCommand({ flags, cwd }) {
+  const report = await doctor({ cwd, offline: !!flags.offline });
+  console.log(flags.json ? JSON.stringify(report, null, 2) : format(report));
+  // Exit 0 so `npm run` adds no error noise; the verdict is in the text. Scripts can pass --strict.
+  return report.ready || !flags.strict ? 0 : 1;
+}

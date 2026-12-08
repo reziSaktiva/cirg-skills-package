@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ensureGitignore } from '../env.mjs';
+import { installAgentFiles } from '../agent-files.mjs';
 
 const SKILLS_DIR = fileURLToPath(new URL('../../skills', import.meta.url));
 // Every agent reads the same SKILL.md format; only the folder differs.
@@ -38,6 +39,7 @@ const PKG_DIR = fileURLToPath(new URL('../..', import.meta.url));
 export const CIRG_SCRIPTS = {
   'cirg:auth': 'cirg auth',
   'cirg:check': 'cirg check',
+  'cirg:doctor': 'cirg doctor',
   'cirg:references': 'cirg references',
   'cirg:keywords': 'cirg keywords',
   'cirg:images': 'cirg images',
@@ -158,6 +160,12 @@ export default async function init({ flags, cwd }) {
   } else {
     ({ names, targets } = installSkills(cwd, flags.agent || 'auto'));
   }
+  // Interactive picker: use the folders it installed into, not every agent folder that already exists.
+  const interactive = !flags.agent && process.stdin.isTTY && process.stdout.isTTY;
+  const chosen = interactive
+    ? Object.keys(TARGETS).filter((a) => fs.existsSync(path.join(cwd, TARGETS[a], 'cirg-setup', 'SKILL.md')))
+    : resolveAgents(cwd, flags.agent || 'auto');
+  const agentFiles = installAgentFiles(cwd, chosen);
   const envCopied = copyEnvExample(cwd);
   const guidesCopied = copyGuides(cwd);
   const resultFolders = createResultFolders(cwd);
@@ -172,11 +180,12 @@ export default async function init({ flags, cwd }) {
   }
   console.log(`Installed ${names.length} skills into ${targets.join(' and ')}:`);
   for (const n of names) console.log(`  - ${n}`);
+  if (agentFiles.length) console.log(`Agent instructions: ${agentFiles.map(([f, how]) => `${f} (${how})`).join(', ')}.`);
   if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');
   if (resultFolders.length) console.log(`Added result folders with a README each: ${resultFolders.join(', ')}`);
   if (envCopied) console.log('Added .env.example (the credentials template; `npm run cirg:auth` fills .env for you).');
   if (added.length) console.log(`Added to .gitignore: ${added.join(', ')}`);
   console.log('\nNext: open this folder in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode) and ask for a keyword research run or a recipe draft.');
-  console.log('The skill will tell you if a credential is missing (you can also run: npm run cirg:auth <notion|dataforseo|wp>).');
+  console.log('Check what is ready at any time with: npm run cirg:doctor (a skill will also tell you if a credential is missing; to connect accounts run: npm run cirg:auth).');
   return 0;
 }

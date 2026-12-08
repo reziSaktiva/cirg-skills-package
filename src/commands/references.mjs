@@ -1,4 +1,3 @@
-import { loadEnv } from '../env.mjs';
 import { fetchReferences, DEFAULT_BASE } from '../references/fetch.mjs';
 
 export default async function references({ args, flags, cwd }) {
@@ -11,7 +10,7 @@ export default async function references({ args, flags, cwd }) {
     console.error('--count must be a whole number from 1 to 50.');
     return 1;
   }
-  const base = loadEnv(cwd).WP_URL || DEFAULT_BASE;
+  const base = DEFAULT_BASE;
   try {
     const r = await fetchReferences({ cwd, base, count });
     console.log(`Saved ${r.articles} articles to reference/articles/, ${r.links} links to reference/links.md and ${r.tags} tags to reference/tags.md.`);

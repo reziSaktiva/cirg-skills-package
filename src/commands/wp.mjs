@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnv } from '../env.mjs';
 import { createWp } from '../wp/client.mjs';
+import { WP_URL } from '../services.mjs';
 import { validateDraft, parseLinkIndex, parseTagIndex } from '../wp/validate.mjs';
 import { createDraft } from '../wp/create.mjs';
 
@@ -38,9 +39,9 @@ export default async function wp({ args, cwd }) {
   }
 
   const env = loadEnv(cwd);
-  const missing = ['WP_URL', 'WP_USER', 'WP_APP_PASSWORD'].filter((k) => !env[k]);
+  const missing = ['WP_USER', 'WP_APP_PASSWORD'].filter((k) => !env[k]);
   if (missing.length) throw new Error(`Missing in .env: ${missing.join(', ')}. Run: npm run cirg:auth wp`);
-  const result = await createDraft({ wp: createWp({ url: env.WP_URL, user: env.WP_USER, password: env.WP_APP_PASSWORD }), draft });
+  const result = await createDraft({ wp: createWp({ url: WP_URL, user: env.WP_USER, password: env.WP_APP_PASSWORD }), draft });
   result.warnings = [...warnings, ...result.warnings];
   console.log(JSON.stringify(result, null, 2));
   return 0;
