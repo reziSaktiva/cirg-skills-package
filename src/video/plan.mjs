@@ -77,9 +77,11 @@ export function validatePlan(plan, only = null) {
   for (const [name, o] of Object.entries(plan.outputs)) {
     if (only && !only.includes(name)) continue;
     if (!OUTPUTS[name]) { problems.push(`${name}: unknown output (use reel or story).`); continue; }
+    if (!o || typeof o !== 'object') { problems.push(`${name}: must be an object with a segments list.`); continue; }
     let total = 0;
     (o.segments ?? []).forEach((s, i) => {
       const at = `${name} segment ${i + 1}`;
+      if (!s || typeof s !== 'object') { problems.push(`${at}: must be an object with angle, file, start and end.`); return; }
       const clip = plan.clips.find((c) => c.angle === s.angle && c.file === s.file);
       if (!clip) { problems.push(`${at}: clip ${s.angle}/${s.file} is not in the plan.`); return; }
       if (!num(s.start) || !num(s.end) || s.start < 0 || s.end <= s.start) { problems.push(`${at}: start and end must be numbers with 0 <= start < end.`); return; }
