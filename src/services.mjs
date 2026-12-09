@@ -66,7 +66,13 @@ export const SERVICES = {
 // Which services each skill needs.
 export const SKILL_SERVICES = {
   'cirg-keyword-research': ['notion', 'ahrefs'],
-  'cirg-create-recipe-draft': ['wp'],
+  'cirg-create-recipe-draft': [],
   'cirg-image-edit': [],
   'cirg-video-edit': [],
+};
+
+// Services a skill can use but does not need to start. A missing one never blocks the skill; it only limits one step.
+// Recipe draft: WordPress is only needed to send the draft to the site, Notion only to look up keywords.
+export const SKILL_OPTIONAL_SERVICES = {
+  'cirg-create-recipe-draft': ['notion', 'wp'],
 };

@@ -38,7 +38,12 @@ Run `npm run cirg:check cirg-create-recipe-draft`.
 - `missing` or `invalid`: stop. Say in one sentence which service is the problem and to run the `fix` command in their own terminal, inside the work folder (a browser form opens; they type the secret there). Show the `fix` command in a code block. Never ask for a secret in chat and never read `.env`. For any other problem, point them to `guides/TROUBLESHOOTING.md`. Re-run the check afterwards.
 - `references.status` is `missing` or `stale`: run `npm run cirg:references fetch` yourself, then say "Refreshed the 10 latest articles."
 
-Notion and WordPress are only needed for the optional keyword lookup (Step 2) and the last step. If Notion is not set up, skip the lookup and ask the editor instead.
+The check lists `optional` accounts. A missing one never stops you; it only limits one step:
+
+- **Notion** (`notion`): only for the keyword lookup in Step 2. If it is not `ready`, skip that lookup and ask the editor for any keyword still missing.
+- **WordPress** (`wp`): only for the draft in Step 8. If it is not `ready`, carry on to the result file, and at Step 8 tell the editor in one sentence that the draft needs the WordPress login (show the `fix` command in a code block) and offer to stop with the file only.
+
+Do not tell the editor about optional accounts now.
 
 ## Step 2. Inputs
 
@@ -47,8 +52,8 @@ The editor gives, in the message or in the final recipe package (a md, docx or p
 | Input | Required | Where to look, in this order |
 | --- | --- | --- |
 | Final recipe | yes | The message or the attached file (`references/example-input.md` shows the layout). |
-| Focus keyword | yes | 1. the message, 2. the recipe document, 3. the Notion keywords table (row whose Focus Keyword matches the dish), 4. ask. |
-| Related keywords | yes | Same order. In Notion, read the row's related-keywords column if it has one (find it by name: it contains "related"). If not found anywhere, ask. |
+| Focus keyword | yes | 1. the message, 2. the recipe document, 3. Notion: run `npm run cirg:keywords lookup "<dish name>"` (read-only; exit code 3 and `found: false` mean no row; skip when Notion is not `ready`), 4. ask. |
+| Related keywords | yes | Same order. The `lookup` result has `related` (read from the Notion column whose name contains "related"). An empty `related` means none stored: ask. |
 | Recommended internal links | no | The message or document. |
 | Recommended external links | no | The message or document. |
 
@@ -101,7 +106,9 @@ Write the article following the 16 blocks of the template, `references/block-mar
 - **Outside facts:** one named source at most, only a page you read, with its exact URL; otherwise leave it out or write `[SOURCE NEEDED: claim]`.
 - **Closer:** write only the "Before you go" paragraph; the reusable block supplies the social links and the "📋 RECIPE" heading.
 
-Save the working copy to `results/drafts/<slug>.json` now (the editor never sees it), then show the draft in chat as plain readable text, in the parts of Step 6, each with its heading. Do not paste JSON or block markup.
+Save it to `results/drafts/<slug>.json` now. That JSON is the single source of truth: the approval below, the result file and the WordPress draft are all made from it, and the editor never sees it. Do not paste JSON or block markup in chat. Then go straight to Step 6 and show the draft there, part by part, instead of pasting it whole.
+
+Terms: the editor says "focus keyword"; the JSON, the validator and the template call the same thing the "focus keyphrase" (`seo.focus_keyphrase`, lower case).
 
 ## Step 6. Approval, part by part
 
@@ -116,12 +123,14 @@ Show and approve the parts in this order, one part per message, each with the qu
 
 On "Change something", ask nothing more: wait for the editor's correction in their own words (a sentence, a word, "make it less formal"), apply only that, re-show that part and ask again. Keep the correction loop going until "Approved". A correction never silently changes another part; if it forces one (a new keyword needs a new H2), say so and re-show that part too. Never change recipe quantities, times or steps because the editor asked for different wording.
 
-When every part is approved, say: "All parts approved."
+After every approved correction, update `results/drafts/<slug>.json` before you move on, so the JSON never differs from what the editor approved. Do not wait until the end.
+
+When every part is approved, re-read the JSON once against the approved parts, then say: "All parts approved."
 
 ## Step 7. Validate and write the result file
 
 1. Run `npm run cirg:wp validate results/drafts/<slug>.json` and fix every error silently. Also check by hand what the validator cannot: the focus keyword placements in `references/keyword-usage.md`, no invented anecdote, quantity, time or source, spelling and units.
-2. Ask which file type they want ("Markdown (.md) (Recommended)", "Word/Google-style doc", "PDF"). Write the approved article, the recipe card, the SEO fields and the Please check list into it:
+2. Ask which file type they want ("Markdown (.md) (Recommended)", "Word/Google-style doc", "PDF"). Build it from `results/drafts/<slug>.json` (never retype it from the chat): the article, the recipe card, the SEO fields and the Please check list:
    - `.md`: `results/drafts/<slug>.md`.
    - Doc: create it with your docs tool or a `.docx` through the `docx` skill if available; otherwise write `.md` and say so.
    - PDF: through the `pdf` skill if available; otherwise write `.md` and say so.

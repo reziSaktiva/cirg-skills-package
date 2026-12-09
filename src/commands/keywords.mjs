@@ -9,7 +9,7 @@ import { buildRelated, renderRelated } from '../keywords/related.mjs';
 import { buildRows, approvedRows, pushToNotion, saveRelated, renderSummary } from '../keywords/save.mjs';
 import { estimateUnits, relatedUnits, normalizeKeyword, sendable, MAX_RELATED_SEEDS, RELATED_LIMIT } from '../keywords/rules.mjs';
 
-const USAGE = 'Usage: cirg keywords check <list> | estimate <list> | run <list> | related-estimate <list> | related <list> | save <run.json> <decisions.json> | notion <run.json> <decisions.json> | related-save <picks.json> [add|replace] | related-notion <picks.json> [add|replace]';
+const USAGE = 'Usage: cirg keywords check <list> | estimate <list> | run <list> | related-estimate <list> | related <list> | save <run.json> <decisions.json> | notion <run.json> <decisions.json> | related-save <picks.json> [add|replace] | related-notion <picks.json> [add|replace] | lookup <keyword>';
 
 function need(env, keys) {
   const missing = keys.filter((k) => !env[k]);
@@ -22,6 +22,18 @@ const stampOf = (iso) => iso.replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
 
 export default async function keywords({ args, cwd }) {
   const [sub, file, file2] = args;
+
+  // Read one keyword's row from Notion (read only, spends nothing): its numbers and its related keywords.
+  if (sub === 'lookup') {
+    const keyword = args.slice(1).join(' ').trim();
+    if (!keyword) throw new Error(USAGE);
+    const env = loadEnv(cwd);
+    need(env, ['NOTION_TOKEN', 'NOTION_KEYWORDS_DB']);
+    const [row] = await createNotion({ token: env.NOTION_TOKEN }).findByKeyword(env.NOTION_KEYWORDS_DB, keyword);
+    if (!row) { out({ found: false, keyword }); return 3; }
+    out({ found: true, keyword: row.keyword, sv: row.sv, kd: row.kd, country: row.country, note: row.note, related: row.related });
+    return 0;
+  }
 
   // Which of these keywords are in the result file already? Costs nothing.
   if (sub === 'check') {

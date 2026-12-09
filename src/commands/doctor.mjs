@@ -34,7 +34,8 @@ export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVer
     for (const i of r.invalid) issues.push({ what: `${SERVICES[i.service].label}: ${i.reason}`, fix: i.fix });
     if (r.fonts?.missing.length) issues.push({ what: `Brand fonts missing (${r.fonts.missing.join(', ')})`, fix: 'Run the install command from the README again; if it still fails, tell the team lead.' });
     if (r.references && r.references.status !== 'fresh') issues.push({ what: `Reference articles are ${r.references.status}`, fix: r.references.fix });
-    skills.push({ skill, label: SKILL_LABELS[skill], ready: !issues.length && !project.length, issues });
+    const optional = (r.optional ?? []).filter((o) => o.status !== 'ready').map((o) => ({ what: `${SERVICES[o.service].label}: ${o.status === 'missing' ? `not connected (${o.vars.join(', ')})` : o.reason}`, fix: o.fix }));
+    skills.push({ skill, label: SKILL_LABELS[skill], ready: !issues.length && !project.length, issues, optional });
   }
   return { ready: skills.every((s) => s.ready), project, skills, base: base.map(({ id, ok, what }) => ({ id, ok, what })), offline };
 }
@@ -48,6 +49,7 @@ export function format(report) {
   for (const s of report.skills) {
     lines.push(`${s.ready ? '✓ READY    ' : '✗ NOT READY'}  ${s.label}`);
     for (const i of s.issues) lines.push(`    - ${i.what}\n      Fix: ${i.fix}`);
+    for (const i of s.optional ?? []) lines.push(`    - (optional) ${i.what}\n      Fix: ${i.fix}`);
   }
   if (report.offline) lines.push('\n(Offline check: accounts were not tested live.)');
   return lines.join('\n');

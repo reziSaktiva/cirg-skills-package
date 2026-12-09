@@ -45,7 +45,7 @@ You write one file, `results/drafts/<slug>.json`. `npm run cirg:wp validate` che
 | recipe.prep_time, cook_time, total_time | whole minutes; total = prep + cook, rests included if counted |
 | recipe.course | from the existing list (Dinner, Lunch, Dessert, Side Dishes, Snacks, ...) |
 | recipe.cuisine | one word ("American", "Italian-American") |
-| recipe.keywords | the focus keyphrase only, unless the editor gave more |
+| recipe.keywords | the focus keyphrase first, then the approved related keywords, at most 4 in total |
 | recipe.ingredients | grouped, one line each: amount, unit (`cup`, `tbsp`, `tsp`, `g`), name, notes; a second unit such as (1½ lb) goes in notes |
 | recipe.instructions | a short version of the method, one step per action |
 | recipe.notes | the tips bullets as short sentences |
