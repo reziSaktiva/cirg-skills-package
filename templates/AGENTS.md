@@ -22,7 +22,7 @@ The site is fixed to `https://wp.cookitrealgood.com`. There is no URL to set. Do
 Skills are in the agent's skills folder (for example `.claude/skills`). Say what you will do, then use the matching skill:
 
 - "do keyword research" -> `cirg-keyword-research`
-- "draft a post for this recipe" -> `cirg-recipe-draft`
+- "draft a post for this recipe" -> `cirg-create-recipe-draft`
 - "make the images for this folder" -> `cirg-image-edit`
 - "make the reel and story" -> `cirg-video-edit`
 

@@ -11,7 +11,7 @@ Usage:
                                           Is the project ready to use? One verdict per skill, with the fix
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)
   cirg references fetch [--count N]       Save latest articles and link index to reference/
-  cirg keywords check|run|related|related-save|related-notion|save|notion  Check keywords with Ahrefs, keep the results, optionally add to Notion
+  cirg keywords check|run|related|related-save|related-notion|save|notion|lookup  Check keywords with Ahrefs, keep the results, optionally add to Notion
   cirg images plan <folder> | apply [plan] [--only=roles]
                                           Make the 8 branded images from recipe photos
   cirg video plan <folder> | frames [plan] [--rendered] | apply [plan] [--only=reel,story]

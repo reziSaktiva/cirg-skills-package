@@ -26,15 +26,17 @@ Nov 7, 2026
 - **Ingredients:** one row per ingredient. Each group name (Beef, Sauce, To serve) becomes one ingredient group in the recipe card. Keep the quantity and the unit on every line.
 - **Instructions:** numbered, one action per step. Say how long a step takes ("cook for about 2 minutes") so the agent can check the times.
 
-A complete example is in the skill: `skills/cirg-recipe-draft/references/example-input.md` (the beef stir-fry).
+A complete example is in the skill: `skills/cirg-create-recipe-draft/references/example-input.md` (the beef stir-fry).
 
 ## Also tell the agent in the message
 
 | Item | Needed? |
 | --- | --- |
 | Prep time and cook time in minutes | Yes. If you skip them, the agent suggests figures and flags them for you to check. |
-| Focus keyphrase | Yes. The agent suggests one if you are unsure. |
-| Test notes (what went wrong, what you changed, how it tasted) | Optional, but the story at the top is much more honest with them. Without notes the agent writes the story as our usual narrator and flags it for you. |
+| Focus keyword | Yes. Put it in the message or in the recipe document. If it is in neither, the agent looks it up in the Notion keywords table, and only then asks you. |
+| Related keywords | Yes. Same places, same order. The agent uses them in headings, the FAQ and the text, never in the title or web address. |
+| Your own cooking experience (what happened in your kitchen, who ate it, what you would change) | Optional, and the story at the top is much more honest with it. If you have none, the agent writes the story as our usual narrator, in plain words, and flags it so you can change anything that does not fit. |
+| Links you want | Optional: internal links to our own posts and external links to pages you trust. If you give none, the agent suggests some in the draft for you to accept or swap. |
 | Cuisine, storage results, swaps, serving ideas, a source for a history fact | Optional |
 | Tags you want | Optional. Only tags that already exist on the site can be used. |
 

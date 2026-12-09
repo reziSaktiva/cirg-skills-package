@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnv } from '../env.mjs';
-import { SERVICES, SKILL_SERVICES } from '../services.mjs';
+import { SERVICES, SKILL_SERVICES, SKILL_OPTIONAL_SERVICES } from '../services.mjs';
 import { missingFonts } from '../images/text.mjs';
 
 const REFERENCE_MAX_AGE_DAYS = 7;
@@ -33,7 +33,19 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
     }
   }
   const out = { skill, ok: !missing.length && !invalid.length, missing, invalid };
-  if (skill === 'cirg-recipe-draft') {
+  // Optional services never change `ok`; the skill reads this to know which steps it can offer.
+  if (SKILL_OPTIONAL_SERVICES[skill]) {
+    out.optional = [];
+    for (const name of SKILL_OPTIONAL_SERVICES[skill]) {
+      const svc = SERVICES[name];
+      const absent = svc.fields.filter((f) => !env[f.key]).map((f) => f.key);
+      const fix = `npm run cirg:auth ${name}`;
+      if (absent.length) { out.optional.push({ service: name, status: 'missing', vars: absent, fix }); continue; }
+      const r = offline ? { ok: true } : await svc.verify(env);
+      out.optional.push(r.ok ? { service: name, status: 'ready' } : { service: name, status: 'invalid', reason: r.reason ?? 'Check failed.', fix });
+    }
+  }
+  if (skill === 'cirg-create-recipe-draft') {
     const status = referencesStatus(cwd);
     out.references = { status, fix: status === 'fresh' ? null : 'npm run cirg:references fetch' };
   }

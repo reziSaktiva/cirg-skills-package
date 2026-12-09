@@ -40,7 +40,7 @@ the other templates were not studied.
 | 9 | H2 TIPS | 6 bullets. |
 | 10 | H2 WHAT TO SERVE / HOW TO SERVE | 6 bullets, internal links on side dishes. |
 | 11 | H2 VARIATIONS or SUBSTITUTIONS | 6-7 bullets. |
-| 12 | H2 STORING (AND REHEATING) | Fridge days, freezer yes or no, reheating (only what the editor gave, see SKILL.md step 3, Storing). Sub-labels "In the fridge:", "Freezing:", "Reheating:" in older posts. |
+| 12 | H2 STORING (AND REHEATING) | Fridge days, freezer yes or no, reheating (only what the editor gave, see SKILL.md Step 5, Storing). Sub-labels "In the fridge:", "Freezing:", "Reheating:" in older posts. |
 | 13 | H2 FAQs | Yoast FAQ block, 3-7 questions, typically 4-5, search-style questions ("How to...?", "What is...?"). Answers 1-4 sentences and tie back to this recipe. |
 | 14 | H3 MORE X RECIPES TO TRY | Bulleted list of 5-16 internal links. |
 | 15 | Closer | One paragraph asking for a comment and a star rating. A reusable block (id 12492) follows and supplies the social-links line and the "📋 RECIPE" heading (inferred from the rendered page; see `block-markup.md`). |

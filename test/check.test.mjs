@@ -22,9 +22,20 @@ test('ok when everything is set (offline)', async () => {
   fs.mkdirSync(path.join(d, 'reference/articles'), { recursive: true });
   fs.writeFileSync(path.join(d, 'reference/articles/a.md'), 'x');
   fs.writeFileSync(path.join(d, 'reference/tags.md'), 'x');
-  const r = await check('cirg-recipe-draft', { cwd: d, offline: true, env });
+  const r = await check('cirg-create-recipe-draft', { cwd: d, offline: true, env });
   assert.equal(r.ok, true);
   assert.equal(r.references.status, 'fresh');
+});
+
+test('recipe draft: needs no account to start; WordPress and Notion are optional and reported', async () => {
+  const d = tmp();
+  const r = await check('cirg-create-recipe-draft', { cwd: d, offline: true, env: {} });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.missing, []);
+  assert.deepEqual(r.optional.map((o) => [o.service, o.status]), [['notion', 'missing'], ['wp', 'missing']]);
+  assert.equal(r.optional[1].fix, 'npm run cirg:auth wp');
+  const ready = await check('cirg-create-recipe-draft', { cwd: d, offline: true, env: { WP_USER: 'u', WP_APP_PASSWORD: 'p', NOTION_TOKEN: 't', NOTION_KEYWORDS_DB: 'd' } });
+  assert.deepEqual(ready.optional.map((o) => o.status), ['ready', 'ready']);
 });
 
 test('references: missing, fresh, stale', () => {

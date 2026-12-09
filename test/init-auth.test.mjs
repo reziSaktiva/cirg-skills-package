@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample, copyGuides, createResultFolders } from '../src/commands/init.mjs';
+import { removeRetiredSkills, installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample, copyGuides, createResultFolders } from '../src/commands/init.mjs';
 import { formServer, renderForm, neededServices } from '../src/commands/auth.mjs';
 import { SERVICES } from '../src/services.mjs';
 
@@ -14,7 +14,7 @@ test('init copies skills to .claude/skills', () => {
   const d = tmp();
   const { names } = installSkills(d, 'claude');
   assert.ok(names.includes('cirg-keyword-research'));
-  assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-recipe-draft/SKILL.md')));
+  assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-create-recipe-draft/SKILL.md')));
   assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-image-edit/assets/fonts/Lovelo-Black.otf')));
 });
 
@@ -263,4 +263,18 @@ test('installCli: invalid package.json gives a clear failure and keeps the file;
   fs.writeFileSync(path.join(e, 'package.json'), '{\n\t"name": "mine"\n}\n');
   installCli(e, { spec: 'X', spawn: () => ({ status: 0 }) });
   assert.match(fs.readFileSync(path.join(e, 'package.json'), 'utf8'), /\n\t"name": "mine"/);
+});
+
+test('an upgrade removes the old cirg-recipe-draft folder in every agent folder', () => {
+  const d = tmp();
+  for (const dir of ['.claude/skills', '.agents/skills']) {
+    fs.mkdirSync(path.join(d, dir, 'cirg-recipe-draft'), { recursive: true });
+    fs.writeFileSync(path.join(d, dir, 'cirg-recipe-draft/SKILL.md'), 'old');
+  }
+  installSkills(d, 'claude');
+  assert.ok(!fs.existsSync(path.join(d, '.claude/skills/cirg-recipe-draft')));
+  assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-create-recipe-draft/SKILL.md')));
+  assert.ok(fs.existsSync(path.join(d, '.agents/skills/cirg-recipe-draft')), 'only the chosen agent is touched by installSkills');
+  removeRetiredSkills(d);
+  assert.ok(!fs.existsSync(path.join(d, '.agents/skills/cirg-recipe-draft')));
 });
