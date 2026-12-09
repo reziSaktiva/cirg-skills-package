@@ -5,34 +5,37 @@ description: Walk a Cook It Real Good teammate through first-time setup until th
 
 # CIRG Setup
 
-The user is a content editor, not a developer: plain English, one step at a time, no raw JSON. Start with: "I'll check what's ready and guide you through the rest. It takes a few minutes." Whenever you ask them to choose, use your question tool (for example `AskUserQuestion`) with clickable options, so they click instead of typing an answer; ask in plain text only if you have no such tool. Run commands yourself with your shell tool instead of asking them to copy and paste; only when you cannot run commands, give each command in its own fenced block tagged `bash` (one command per block, no leading `$`, no output inside) so they can click Run or copy it. Say what they should see when it works. Never ask them to paste a secret into this chat, never read `.env`, and never render your own form for secrets. Secrets are typed only into the browser form that `npm run cirg:auth` opens.
+The user is a content editor, not a developer: plain English, one step at a time, no raw JSON. Start with: "I'll check what's ready and guide you through the rest. It takes a few minutes." Whenever you ask them to choose, use your question tool (for example `AskUserQuestion`) with clickable options, so they click instead of typing an answer; ask in plain text only if you have no such tool. You run every command yourself with your shell tool. Never ask them to run a command, open a terminal, paste into a terminal, or use `npm`. If you have no shell tool, stop and tell them setup is not available on this platform yet. Say what they should see when it works. Secrets are typed only into the credentials widget described in Step 2, which you draw from the template in this skill, never into your own form and never in free text. Do not read `.env`. Do not leave their agent platform for any step: no browser page, no other app.
 
 ## Step 1. Check everything
 
 Run `npm run cirg:doctor` and keep the result (it prints names of problems only, never values). It gives one READY or NOT READY verdict per skill (keyword research, recipe draft, image edit, video edit) and one fix per problem.
 
-If `npm` is not found, they need Node 20 or newer (download from nodejs.org) and Git (Mac: `brew install git`; Windows: `winget install Git.Git`); have them close and reopen the terminal afterwards.
+If `npm` is not found, they need Node 20 or newer and Git. Install them yourself with your shell tool (Mac: `brew install node git`; Windows: `winget install OpenJS.NodeJS.LTS Git.Git`); only if that fails, point them to nodejs.org and git-scm.com, then ask them to reopen this app. Never ask them to use a terminal.
 
-If the command says `Missing script: "cirg:…"` or `cirg: not found`, the tool is not installed in this folder: have them run the install command from the README (step 2) again here (it installs the tool), then re-run Step 1.
+If the command says `Missing script: "cirg:…"` or `cirg: not found`, the tool is not installed in this folder: run the install command from the README (step 2) yourself in this folder (it installs the tool), then re-run Step 1.
 
 If it says `READY: every skill can be used.`: skip to Step 4.
 
 ## Step 2. Credentials
 
-Collect the accounts that are not connected or are rejected from the doctor output. If more than one service needs fixing, ask with clickable options (do not give any command first): "How do you want to connect your accounts?" Options: "All accounts in one form" and "One account at a time". If only one needs fixing, skip the question.
+Collect the accounts that are not connected or are rejected from the doctor output. They all go in one widget; they fill the ones they have and leave the others for later.
 
-Before running anything, tell them what they need for the services in this run (a message you send first, because a command that waits for the form can block you from writing until it ends):
+First tell them what they need for the services in this run:
 
 - **wp** (their own WordPress login): their WordPress username and an application password. To make it: wp-admin, Users, their profile, Application Passwords, name it "cirg", Add. It is shown once, so keep the page open until the form is filled. Never use a shared account: it becomes the post author.
 - **notion**: they need a Notion connection (integration) with access to the keywords table. Point them to `guides/NOTION-SETUP.md` (about 5 minutes: create the connection, tick the capabilities, add it to the table with the table's "…" menu, Connections, copy the database ID). If the team lead gave them a secret, they still must add the connection to the table. Ask with clickable options whether they have the secret and database ID now ("I have them" / "Show me how" / "Later"). On "Show me how", walk them through the guide one step at a time.
-- **ahrefs** (shared team account): the API key comes from the team lead through the password manager. They must not ask for it in chat or email. Ask with clickable options whether they have it now ("I have it" / "Later"). On "Later", skip that service, finish the other steps, and at the end say it is still not connected and give `npm run cirg:auth <service>` (in a `bash` block) to run when they have the key; do not claim everything works.
+- **ahrefs** (shared team account): the API key comes from the team lead through the password manager. They must not ask for it in chat or email. Ask with clickable options whether they have it now ("I have it" / "Later"). On "Later", skip that service, finish the other steps, and at the end say it is still not connected and tell them to say "connect ahrefs" when they have the key; do not claim everything works.
 
-Then run the auth command yourself, without asking them to run it and without waiting for them to ask. It opens a browser form on their computer and finishes when they save it (it waits up to 10 minutes), so run it in the background and poll until it ends. They type the secrets in the form; you never see or ask for them. If it cannot start or no browser opens (for example a sandbox), give the same command in its own `bash` block for them to run in the Terminal panel.
+Then show the credentials widget:
 
-- **All at once:** run `npm run cirg:auth`. One form lists every account that is not set yet; they fill what they have, press **Save all**, and the form closes itself.
-- **One at a time:** run `npm run cirg:auth <service>` for each service, in this order: wp, then notion, then ahrefs.
+1. Run `npm run cirg:auth -- --describe <services>` (for example `wp notion`; no name means every service). It prints JSON with each service's label, fields, help text and whether it is already connected. It never prints a value.
+2. Read `references/credentials-widget.html` (next to this file). Replace the one `__SERVICES__` with the `services` array from step 1, keeping only the services that are not connected or were rejected. Show the result with your widget tool: in Claude apps it is `show_widget` (the `visualize` tool, often `mcp__visualize__show_widget`); call its `read_me` once first. If the tool is listed as deferred, load it with your tool-search tool before you decide it is missing. Do not change the script.
+3. Tell them: "Fill in what you have and press **Connect**, then press **Send**. Your entries will show in this chat." Say it before they submit, because the values do pass through the chat. The widget puts them in the message box; they press Send.
+4. When their message arrives (it holds a JSON block of `KEY: value` pairs), save it without a terminal: write that JSON to `.cirg-auth.json` in the work folder with your file-write tool, then run `npm run cirg:auth -- --from-file .cirg-auth.json`. The command checks each value against its service, saves the good ones to `.env`, and deletes the file (if the command did not run or failed to start, delete `.cirg-auth.json` yourself before going on). Never repeat a value in your reply, never put one in a command line, and never read `.env`.
+5. Re-run `npm run cirg:doctor` yourself. A service that is still `invalid` or `missing`: give the `reason` in one sentence (for example "Notion can't see the table: share it with the integration, … menu, Connections"), offer a clickable "Try again", and show the widget again for just that service.
 
-When a command ends, re-run `npm run cirg:doctor` yourself (no need to ask them to say "done"). If a service is `invalid`, give the `reason` in one sentence (for example "Notion can't see the table: share it with the integration, … menu, Connections") and offer a clickable "Try again". If you gave them the command to run, ask them to click "Done" (clickable) when the form closes.
+The widget is the only way to connect accounts, so always try it first. Never ask them to run `npm run cirg:auth` (or any command) themselves, and never ask them to type or paste a secret as plain chat text. If you looked for a widget tool (and tried to load it) and found none, or the widget would not show, say so in one sentence and stop: setup is not available on this platform yet.
 
 ## Step 3. Fonts and references
 
@@ -41,4 +44,4 @@ When a command ends, re-run `npm run cirg:doctor` yourself (no need to ask them 
 
 ## Step 4. Confirm
 
-Re-run `npm run cirg:doctor` once more and tell them the verdict per skill in plain words (ready or not, and why). The WordPress site is fixed (`https://wp.cookitrealgood.com`): never ask for a URL. When ready, give one example ask for each skill: "do keyword research", "draft a post for this recipe", "make the images for this folder of photos", "make the reel and story from this folder of raw videos", and say they can run `npm run cirg:doctor` any time. If something still fails, name the one thing left and what to do; do not list everything. Finish with: "Open `guides/START-HERE.md` for the full step-by-step, `guides/NOTION-SETUP.md` for Notion and `guides/TROUBLESHOOTING.md` if anything goes wrong."
+Re-run `npm run cirg:doctor` once more and tell them the verdict per skill in plain words (ready or not, and why). The WordPress site is fixed (`https://wp.cookitrealgood.com`): never ask for a URL. When ready, give one example ask for each skill: "do keyword research", "draft a post for this recipe", "make the images for this folder of photos", "make the reel and story from this folder of raw videos", and say they can ask "is everything ready?" any time. If something still fails, name the one thing left and what to do; do not list everything. Finish with: "Open `guides/START-HERE.md` for the full step-by-step, `guides/NOTION-SETUP.md` for Notion and `guides/TROUBLESHOOTING.md` if anything goes wrong."

@@ -18,7 +18,7 @@ Start with: "I'll check your keywords in Ahrefs, show you the ones worth writing
 Run `npm run cirg:check cirg-keyword-research`.
 
 - Exit 0: continue.
-- Anything under `missing` or `invalid`: stop. Tell the editor in one sentence which service is the problem and to run the `fix` command from the output in their own terminal, inside the work folder (the folder this session is open in) (a browser form opens; they type the secret there). Show the `fix` command in a code block they can copy. Never ask them to paste a secret into this chat and never read `.env`. For any other problem, point them to `guides/TROUBLESHOOTING.md`. Once they say it is done, run the check again.
+- Anything under `missing` or `invalid`: stop. Tell the editor in one sentence which service is the problem and to say "connect <service>" (the `fix` text from the output), which opens the credentials form from the `cirg-setup` skill in this chat. Never ask them to paste a secret into this chat and never read `.env`. For any other problem, point them to `guides/TROUBLESHOOTING.md`. Once they say it is done, run the check again.
 
 ## Step 2. Get the keywords
 

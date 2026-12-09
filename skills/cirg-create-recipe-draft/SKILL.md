@@ -35,7 +35,7 @@ One question per message, then wait. Always ask with your question tool (for exa
 
 Run `npm run cirg:check cirg-create-recipe-draft`.
 
-- `missing` or `invalid`: stop. Say in one sentence which service is the problem and to run the `fix` command in their own terminal, inside the work folder (a browser form opens; they type the secret there). Show the `fix` command in a code block. Never ask for a secret in chat and never read `.env`. For any other problem, point them to `guides/TROUBLESHOOTING.md`. Re-run the check afterwards.
+- `missing` or `invalid`: stop. Say in one sentence which service is the problem and to say "connect <service>" (the `fix` text), which opens the credentials form from the `cirg-setup` skill in this chat. Never ask for a secret in chat and never read `.env`. For any other problem, point them to `guides/TROUBLESHOOTING.md`. Re-run the check afterwards.
 - `references.status` is `missing` or `stale`: run `npm run cirg:references fetch` yourself, then say "Refreshed the 10 latest articles."
 
 The check lists `optional` accounts. A missing one never stops you; it only limits one step:
