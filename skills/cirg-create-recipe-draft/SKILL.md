@@ -52,8 +52,8 @@ The editor gives, in the message or in the final recipe package (a md, docx or p
 | Input | Required | Where to look, in this order |
 | --- | --- | --- |
 | Final recipe | yes | The message or the attached file (`references/example-input.md` shows the layout). |
-| Focus keyword | yes | 1. the message, 2. the recipe document, 3. Notion: run `npm run cirg:keywords lookup "<dish name>"` (read-only; exit code 3 and `found: false` mean no row; skip when Notion is not `ready`), 4. ask. |
-| Related keywords | yes | Same order. The `lookup` result has `related` (read from the Notion column whose name contains "related"). An empty `related` means none stored: ask. |
+| Focus keyword | yes | 1. the message, 2. the recipe document, 3. the keyword results file (`results/keywords/keyword-results.csv`, an `approved` row for the dish), 4. Notion: run `npm run cirg:keywords lookup "<dish name>"` (read-only; exit code 3 and `found: false` mean no row; skip when Notion is not `ready`), 5. ask. |
+| Related keywords | yes | Same order. The results file keeps them in the `related_keywords` column of the focus keyword's row, and the `lookup` result has `related` (the Notion column "Related Keywords"). Both come from the keyword research skill, where the editor picked them. If both are empty, none are stored: ask. |
 | Recommended internal links | no | The message or document. |
 | Recommended external links | no | The message or document. |
 
