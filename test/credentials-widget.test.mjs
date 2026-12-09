@@ -15,12 +15,15 @@ test('widget template has one placeholder and a script that parses with real ser
   assert.doesNotThrow(() => new Function(script.replace('__SERVICES__', data)));
 });
 
-test('widget never sends what is typed to the chat: only a fixed text goes through sendPrompt', () => {
-  const calls = [...script.matchAll(/sendPrompt\(([^)]*)\)/g)].map((m) => m[1]);
-  assert.deepEqual(calls, ["'I ran the command.'"]);
-  assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(script));
+test('widget hands the typed values to the message box through sendPrompt and nowhere else', () => {
+  const calls = [...script.matchAll(/sendPrompt\(/g)];
+  assert.equal(calls.length, 1);
+  assert.match(script, /JSON\.stringify\(c\.values\)/);
+  assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|clipboard/.test(script));
 });
 
-test('widget builds the --from-env command the CLI understands', () => {
-  assert.match(script, /npm run cirg:auth -- ' \+ c\.names\.join\(' '\) \+ ' --from-env/);
+test('widget sends only field keys the CLI knows, in the {KEY: value} shape --from-file reads', () => {
+  const data = describeServices(Object.keys(SERVICES), {});
+  assert.ok(data.every((s) => s.fields.every((f) => /^[A-Z_]+$/.test(f.key))));
+  assert.doesNotMatch(html, /Build command|Copy command|Terminal panel/);
 });

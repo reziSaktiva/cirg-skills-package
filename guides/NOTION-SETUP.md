@@ -40,7 +40,7 @@ If the table sits inside another page, add the connection to the table itself. A
 
 ## 5. Save it and check
 
-Say "connect notion" to your agent. It shows a form: type the secret and the database ID there, copy the command it builds and paste it into the Terminal panel of this app. The command checks them with Notion and saves them. Then run `npm run cirg:doctor` and look for **Keyword research: READY**.
+Say "connect notion" to your agent. It shows a form: type the secret and the database ID there, press Connect, then Send. Your agent checks them with Notion and saves them. Then ask "is everything ready?" and look for **Keyword research: READY**.
 
 ## 6. Optional: a column for related keywords
 
