@@ -15,7 +15,7 @@ First time here, or something is missing? Say **"set me up"**.
 
 ## What each step needs from you
 
-- **Keyword research:** A list of keywords, typed in chat or in a CSV file (up to 25 per run). It uses Ahrefs credit, and the agent tells you the estimate and waits for your OK first.
+- **Keyword research:** A list of keywords, typed in chat or in a CSV file (up to 25 per run). It uses Ahrefs credit, and the agent tells you the estimate and waits for your OK first. Step by step in `KEYWORD-RESEARCH.md`.
 - **Recipe draft:** A finished, tested recipe in the team layout, and the focus keyphrase (the search phrase the post should rank for). The agent suggests one if you are unsure.
 - **Images:** A folder of your photos. One recipe: photos directly inside. Several recipes: one subfolder per recipe, named after the recipe.
 
