@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { buildRun, splitBatch } from '../src/keywords/run.mjs';
+import { buildRows, approvedRows, pushToNotion } from '../src/keywords/save.mjs';
+import { readKeywordList, saveResults, readResults, findChecked, parseCsv, toCsv } from '../src/keywords/results.mjs';
+
+const hist = [{ date: '2026-02-01', volume: 100 }, { date: '2026-10-01', volume: 900 }];
+// Fake Ahrefs: per country, per keyword.
+const DATA = {
+  US: { 'beef stew': { sv: 5000, kd: 20, history: hist }, 'hard one': { sv: 9000, kd: 60, history: [] } },
+  GB: { 'uk only': { sv: 2000, kd: 10, history: hist } },
+};
+const fakeAhrefs = () => ({
+  calls: [],
+  async overview(keywords, iso) {
+    this.calls.push(iso);
+    return { ok: true, byKeyword: new Map(keywords.filter((k) => DATA[iso]?.[k]).map((k) => [k, DATA[iso][k]])) };
+  },
+});
+
+test('splitBatch: dedupes, drops unsendable, caps at 25', () => {
+  const many = Array.from({ length: 30 }, (_, i) => `keyword number ${i}`);
+  const r = splitBatch(['Beef Stew', 'beef  stew', 'a,b', ...many]);
+  assert.equal(r.batch.length, 25);
+  assert.deepEqual(r.notCheckable, ['a,b']);
+  assert.equal(r.waiting.length, 6);
+});
+
+test('buildRun: one call per country, filter, rank, trending month', async () => {
+  const ahrefs = fakeAhrefs();
+  const run = await buildRun({ ahrefs, keywords: ['hard one', 'uk only', 'beef stew', 'no such'], now: new Date('2026-12-09T00:00:00Z') });
+  assert.deepEqual(ahrefs.calls, ['US', 'CA', 'AU', 'GB', 'NZ']);
+  assert.deepEqual(run.rows.map((r) => [r.keyword, r.result]), [['beef stew', 'passed'], ['uk only', 'passed'], ['hard one', 'notPassed'], ['no such', 'noData']]);
+  assert.equal(run.rows[0].trendingMonth, '2026-10');
+  assert.equal(run.rows[1].best.name, 'UK');
+});
+
+test('buildRun: a failed call stops the run with a clear message', async () => {
+  const ahrefs = { async overview() { return { ok: false, reason: 'status 500' }; } };
+  await assert.rejects(buildRun({ ahrefs, keywords: ['beef stew'] }), /Ahrefs call failed for US/);
+});
+
+test('buildRows: approved vs rejected vs not passed vs not cooking', async () => {
+  const run = await buildRun({ ahrefs: fakeAhrefs(), keywords: ['beef stew', 'uk only', 'hard one'] });
+  const rows = buildRows({ run, decisions: { approved: ['Beef Stew'], notCooking: ['car tires'] }, now: new Date('2026-12-09T00:00:00Z') });
+  const by = Object.fromEntries(rows.map((r) => [r.keyword, r.outcome]));
+  assert.deepEqual(by, { 'beef stew': 'approved', 'uk only': 'rejected', 'hard one': 'did not pass filter', 'car tires': 'not cooking' });
+  assert.deepEqual(approvedRows(run, { approved: ['beef stew'] }).map((r) => r.keyword), ['beef stew']);
+});
+
+test('results file: replace by keyword, find checked, CSV quoting', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-kw-'));
+  saveResults(dir, [{ keyword: 'beef stew', outcome: 'approved', checked_on: '2026-12-01', sv: 5000 }, { keyword: 'a "quoted", one', outcome: 'rejected', checked_on: '2026-12-01' }]);
+  const replaced = saveResults(dir, [{ keyword: 'Beef  Stew', outcome: 'rejected', checked_on: '2026-12-09', sv: 4000 }]);
+  assert.equal(replaced, 1);
+  const rows = readResults(dir);
+  assert.equal(rows.length, 2);
+  assert.equal(rows.find((r) => r.keyword === 'Beef  Stew' || r.keyword === 'beef stew').outcome, 'rejected');
+  assert.ok(rows.some((r) => r.keyword === 'a "quoted", one'));
+  const hit = findChecked(dir, ['beef stew', 'new one']);
+  assert.equal(hit[0].checked.outcome, 'rejected');
+  assert.equal(hit[1].checked, null);
+  assert.deepEqual(parseCsv(toCsv([{ keyword: 'x,y', outcome: 'z' }], ['keyword', 'outcome'])), [['keyword', 'outcome'], ['x,y', 'z']]);
+});
+
+test('readKeywordList: lines or CSV, header skipped, deduped', () => {
+  assert.deepEqual(readKeywordList('Beef Stew\n\nbeef  stew\nchili\n'), ['beef stew', 'chili']);
+  assert.deepEqual(readKeywordList('Focus Keyword,notes\nBeef Stew,x\n"a, b",y\n'), ['beef stew', 'a, b']);
+});
+
+test('pushToNotion: updates an existing Focus Keyword, creates a new one, only existing country options', async () => {
+  const db = { properties: {
+    'Focus Keyword': { type: 'title' }, KD: { type: 'number' }, SV: { type: 'number' }, Note: { type: 'rich_text' },
+    'Country (Ahref)': { type: 'multi_select', multi_select: { options: [{ name: 'USA' }, { name: 'UK' }] } },
+  } };
+  const calls = [];
+  const existing = { pageId: 'p1', keyword: 'beef stew', kd: 50, sv: 100, country: ['UK'], noteRich: [], note: '' };
+  const notion = {
+    getDatabase: async () => db,
+    findByKeyword: async (_d, k) => (k === 'beef stew' ? [existing] : []),
+    updatePage: async (id, props) => calls.push(['update', id, props]),
+    createPage: async (_d, props) => calls.push(['create', props]),
+  };
+  const run = await buildRun({ ahrefs: fakeAhrefs(), keywords: ['beef stew', 'uk only'] });
+  const rows = approvedRows(run, { approved: ['beef stew', 'uk only'] });
+  const res = await pushToNotion({ notion, databaseId: 'a'.repeat(32), rows, now: new Date('2026-12-09T00:00:00Z') });
+  assert.deepEqual(res.map((r) => r.result), ['Updated', 'Created']);
+  assert.match(calls[0][2].Note.rich_text.at(-1).text.content, /Previous values: KD 50, SV 100, Country UK/);
+  assert.deepEqual(calls[0][2]['Country (Ahref)'].multi_select, [{ name: 'USA' }]);
+  assert.equal(calls[1][1]['Focus Keyword'].title[0].text.content, 'uk only');
+  assert.equal('Keyword Status' in calls[0][2], false);
+});

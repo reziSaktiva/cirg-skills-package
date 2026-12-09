@@ -4,13 +4,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const COLUMNS = {
   keyword: ['Focus Keyword', 'title'],
-  status: ['Keyword Status', 'select'],
   kd: ['KD', 'number'],
   sv: ['SV', 'number'],
   country: ['Country (Ahref)', 'multi_select'],
   note: ['Note', 'rich_text'],
 };
-export const STATUS = { queue: 'AI Processing', review: 'In Review', rejected: 'Rejected' };
 
 export function normalizeId(id) {
   const m = String(id).replace(/-/g, '').match(/[0-9a-f]{32}/i);
@@ -40,12 +38,15 @@ export function createNotion({ token, fetchImpl = fetch, pauseMs = 350 }) {
     getDatabase: (id) => call('GET', `/databases/${normalizeId(id)}`),
     getPage: (id) => call('GET', `/pages/${id}`),
     updatePage: (id, properties) => call('PATCH', `/pages/${id}`, { properties }),
-    async queryQueue(id, limit) {
-      const out = await call('POST', `/databases/${normalizeId(id)}/query`, {
-        filter: { property: COLUMNS.status[0], select: { equals: STATUS.queue } },
-        page_size: limit,
+    createPage: (databaseId, properties) => call('POST', '/pages', { parent: { database_id: normalizeId(databaseId) }, properties }),
+    // Rows whose Focus Keyword matches (case and extra spaces ignored): `contains` narrows, the exact match is checked here.
+    async findByKeyword(databaseId, keyword) {
+      const out = await call('POST', `/databases/${normalizeId(databaseId)}/query`, {
+        filter: { property: COLUMNS.keyword[0], title: { contains: keyword } },
+        page_size: 25,
       });
-      return { pages: out.results, hasMore: !!out.has_more };
+      const norm = (t) => String(t).trim().replace(/\s+/g, ' ').toLowerCase();
+      return out.results.map(parseRow).filter((r) => norm(r.keyword) === norm(keyword));
     },
   };
 }
@@ -58,8 +59,6 @@ export function checkSchema(db) {
     if (!props[name]) problems.push(`The table is missing the column "${name}".`);
     else if (props[name].type !== type) problems.push(`The column "${name}" must be type ${type} (it is ${props[name].type}).`);
   }
-  const opts = optionNames(db, COLUMNS.status[0]);
-  for (const s of Object.values(STATUS)) if (props[COLUMNS.status[0]] && !opts.includes(s)) problems.push(`Keyword Status has no "${s}" choice yet.`);
   return problems;
 }
 
@@ -75,7 +74,6 @@ export function parseRow(page) {
   return {
     pageId: page.id,
     keyword: plain(p[COLUMNS.keyword[0]]?.title).trim(),
-    status: p[COLUMNS.status[0]]?.select?.name ?? null,
     kd: p[COLUMNS.kd[0]]?.number ?? null,
     sv: p[COLUMNS.sv[0]]?.number ?? null,
     country: (p[COLUMNS.country[0]]?.multi_select ?? []).map((o) => o.name),

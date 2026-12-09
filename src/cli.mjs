@@ -2,7 +2,7 @@ const HELP = `cirg: Cook It Real Good admin CLI
 
 Usage:
   cirg init [--agent auto|all|claude,cursor,...]   Install skills into this folder
-  cirg auth [all|notion|dataforseo|wp ...] [--terminal]
+  cirg auth [all|notion|ahrefs|wp ...] [--terminal]
                                           Save credentials to .env via a local form.
                                           No name or "all": every service not set yet.
                                           One or several names: just those.
@@ -11,7 +11,7 @@ Usage:
                                           Is the project ready to use? One verdict per skill, with the fix
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)
   cirg references fetch [--count N]       Save latest articles and link index to reference/
-  cirg keywords plan | apply <file>        Plan to results/, then write the plan to Notion
+  cirg keywords check|run|save|notion      Check keywords with Ahrefs, keep the results, optionally add to Notion
   cirg images plan <folder> | apply [plan] [--only=roles]
                                           Make the 8 branded images from recipe photos
   cirg video plan <folder> | frames [plan] [--rendered] | apply [plan] [--only=reel,story]
