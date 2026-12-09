@@ -45,7 +45,7 @@ export async function pushToNotion({ notion, databaseId, rows, now = new Date() 
       if (known.length) props[COLUMNS.country[0]] = { multi_select: known.map((name) => ({ name })) };
       const [existing] = await notion.findByKeyword(databaseId, r.keyword);
       if (existing) {
-        const differs = existing.kd !== props[COLUMNS.kd[0]].number || existing.sv !== props[COLUMNS.sv[0]].number || existing.country.join() !== known.join();
+        const differs = existing.kd !== props[COLUMNS.kd[0]].number || existing.sv !== props[COLUMNS.sv[0]].number || (known.length > 0 && existing.country.join() !== known.join());
         if (differs) {
           const line = `Previous values: KD ${existing.kd ?? '-'}, SV ${existing.sv ?? '-'}, Country ${existing.country.join(' + ') || '-'} (replaced ${day(now)}).`;
           props[COLUMNS.note[0]] = { rich_text: [...existing.noteRich, text((existing.note ? '\n' : '') + line)] };

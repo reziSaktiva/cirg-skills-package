@@ -43,6 +43,8 @@ export const SERVICES = {
       if (r.ok) return r;
       if (r.status === 401) return { ok: false, reason: 'Ahrefs rejected the API key.' };
       if (r.status === 403) return { ok: false, reason: 'Ahrefs accepted the key but says it cannot use the API. Check that the plan includes API access.' };
+      // This ping path is not confirmed against a live key: a missing page or an Ahrefs outage must not block a valid key.
+      if (r.status === 404 || r.status >= 500) return { ok: true, status: r.status, warning: `Ahrefs answered ${r.status} to the key check; the key could not be confirmed.` };
       return { ok: false, reason: r.reason ?? `Ahrefs answered ${r.status}.` };
     },
   },

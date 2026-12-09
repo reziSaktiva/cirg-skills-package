@@ -8,7 +8,7 @@ import { buildRun, renderRun, splitBatch } from '../keywords/run.mjs';
 import { buildRows, approvedRows, pushToNotion, renderSummary } from '../keywords/save.mjs';
 import { estimateUnits } from '../keywords/rules.mjs';
 
-const USAGE = 'Usage: cirg keywords check <list> | run <list> [--estimate] | save <run.json> <decisions.json> | notion <run.json> <decisions.json>';
+const USAGE = 'Usage: cirg keywords check <list> | estimate <list> | run <list> | save <run.json> <decisions.json> | notion <run.json> <decisions.json>';
 
 function need(env, keys) {
   const missing = keys.filter((k) => !env[k]);
@@ -19,7 +19,7 @@ const readJson = (cwd, f) => JSON.parse(readText(cwd, f));
 const out = (o) => console.log(JSON.stringify(o, null, 2));
 const stampOf = (iso) => iso.replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 
-export default async function keywords({ args, flags, cwd }) {
+export default async function keywords({ args, cwd }) {
   const [sub, file, file2] = args;
 
   // Which of these keywords are in the result file already? Costs nothing.
@@ -31,16 +31,21 @@ export default async function keywords({ args, flags, cwd }) {
     return list.length ? 0 : 3; // 3 = the list was empty
   }
 
-  // Ask Ahrefs (spends units), filter, rank. With --estimate it only says what it would cost.
+  // What a run would cost. Its own command, not a flag, because npm drops flags that do not follow `--`. Spends nothing.
+  if (sub === 'estimate') {
+    if (!file) throw new Error(USAGE);
+    const list = readKeywordList(readText(cwd, file));
+    if (!list.length) { out({ willCheck: 0 }); return 3; }
+    const { batch, waiting, notCheckable } = splitBatch(list);
+    out({ willCheck: batch.length, waiting: waiting.length, notCheckable: notCheckable.length, estimatedUnits: estimateUnits(batch.length), spentUnits: 0 });
+    return 0;
+  }
+
+  // Ask Ahrefs (spends units), filter, rank.
   if (sub === 'run') {
     if (!file) throw new Error(USAGE);
     const list = readKeywordList(readText(cwd, file));
     if (!list.length) { out({ counts: { checked: 0 } }); return 3; }
-    if (flags.estimate) {
-      const { batch, waiting, notCheckable } = splitBatch(list);
-      out({ willCheck: batch.length, waiting: waiting.length, notCheckable: notCheckable.length, estimatedUnits: estimateUnits(batch.length), spentUnits: 0 });
-      return 0;
-    }
     const env = loadEnv(cwd);
     need(env, ['AHREFS_API_KEY']);
     const run = await buildRun({ ahrefs: createAhrefs({ key: env.AHREFS_API_KEY }), keywords: list });

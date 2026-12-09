@@ -40,7 +40,7 @@ Judge which keywords are about cooking or food. Show the ones that are not, and 
 
 ## Step 5. Estimate, then confirm
 
-Write the final list (what will be checked) to `results/keywords/input-<stamp>.txt` again if it changed. Run `npm run cirg:keywords run <list file> --estimate`. It costs nothing. Say: "This will check N keywords in 5 countries, about X Ahrefs units." Mention how many are waiting for the next run (the limit is 25 per run). Then ask one question with clickable options (recommended first): "Yes, check them" or "Cancel".
+Write the final list (what will be checked) to `results/keywords/input-<stamp>.txt` again if it changed. Run `npm run cirg:keywords estimate <list file>`. It costs nothing (never use `run` for this: it spends units). Say: "This will check N keywords in 5 countries, about X Ahrefs units." Mention how many are waiting for the next run (the limit is 25 per run). Then ask one question with clickable options (recommended first): "Yes, check them" or "Cancel".
 
 ## Step 6. Check in Ahrefs
 
@@ -68,7 +68,7 @@ On "Yes": `npm run cirg:keywords notion <runFile> <decisions file>`. It updates 
 
 ## Step 9. Summary, then more
 
-Read the summary file from `save` and show it: the approved keywords best first (SV, KD, passing countries, trending month), and everything else with its outcome. Say whether they were added to Notion. Then ask: "Do you have more keywords to check?"
+Read the summary file from `save` and show it: the approved keywords best first (SV, KD, passing countries, trending month), and everything else with its outcome. Say whether they were added to Notion. If the `run` output listed `waiting` keywords (more than 25 were given), say how many are left and ask with clickable options: "Check the remaining N keywords now?" ("Yes" / "Not now"). On "Yes", write them to a new input file and start again from Step 3 with them. Then ask: "Do you have more keywords to check?"
 
 ## Rules
 

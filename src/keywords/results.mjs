@@ -15,7 +15,8 @@ export const OUTCOME = {
 };
 
 const quote = (v) => {
-  const s = String(v ?? '');
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // Excel and Sheets would run it as a formula; readResults drops the prefix
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
@@ -55,7 +56,8 @@ export function readResults(cwd) {
   if (!fs.existsSync(file)) return [];
   const [head, ...body] = parseCsv(fs.readFileSync(file, 'utf8'));
   if (!head) return [];
-  return body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+  const unquote = (v) => (/^'[=+\-@\t\r]/.test(v ?? '') ? v.slice(1) : v ?? '');
+  return body.map((r) => Object.fromEntries(head.map((h, i) => [h, unquote(r[i])])));
 }
 
 // Insert or replace by normalized keyword. Returns the number of rows replaced.
@@ -92,11 +94,14 @@ export function readKeywordList(text) {
   const rows = isCsv ? parseCsv(text) : lines.map((l) => [l]);
   const out = [];
   const seen = new Set();
-  rows.forEach((r, i) => {
-    const raw = (r[0] ?? '').trim();
-    const k = normalizeKeyword(raw);
-    if (!k || (i === 0 && /^(focus )?keywords?$/.test(k))) return;
+  let firstRow = true; // the header, when there is one, is the first non-empty row
+  for (const r of rows) {
+    const k = normalizeKeyword((r[0] ?? '').trim().replace(/^"(.*)"$/, '$1'));
+    if (!k) continue;
+    const isHeader = firstRow && /^(focus )?keywords?$/.test(k);
+    firstRow = false;
+    if (isHeader) continue;
     if (!seen.has(k)) { seen.add(k); out.push(k); }
-  });
+  }
   return out;
 }

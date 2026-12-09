@@ -101,3 +101,24 @@ test('renderSummary: rows without numbers show blanks, never "undefined"', async
   const md = renderSummary({ counts: { checked: 0 } }, [{ keyword: 'car tires', outcome: 'not cooking', checked_on: '2026-12-09' }]);
   assert.equal(md.includes('undefined'), false);
 });
+
+test('results file: formula-looking keywords are written with a prefix and read back unchanged', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-kw-'));
+  saveResults(dir, [{ keyword: '=SUM(1,2)', outcome: 'rejected', checked_on: '2026-12-09' }]);
+  assert.match(fs.readFileSync(path.join(dir, 'results', 'keywords', 'keyword-results.csv'), 'utf8'), /"'=SUM\(1,2\)"/);
+  assert.equal(readResults(dir)[0].keyword, '=SUM(1,2)');
+});
+
+test('readKeywordList: header after a blank line is skipped, quotes are stripped', () => {
+  assert.deepEqual(readKeywordList('\nkeyword\n"beef stew"\n'), ['beef stew']);
+});
+
+test('pushToNotion: no Country note when no Country option exists to write', async () => {
+  const db = { properties: { 'Focus Keyword': { type: 'title' }, KD: { type: 'number' }, SV: { type: 'number' }, Note: { type: 'rich_text' }, 'Country (Ahref)': { type: 'multi_select', multi_select: { options: [] } } } };
+  const calls = [];
+  const existing = { pageId: 'p1', keyword: 'beef stew', kd: 20, sv: 5000, country: ['UK'], noteRich: [], note: '' };
+  const notion = { getDatabase: async () => db, findByKeyword: async () => [existing], updatePage: async (id, props) => calls.push(props), createPage: async () => {} };
+  const run = await buildRun({ ahrefs: fakeAhrefs(), keywords: ['beef stew'] });
+  await pushToNotion({ notion, databaseId: 'a'.repeat(32), rows: approvedRows(run, { approved: ['beef stew'] }) });
+  assert.equal('Note' in calls[0], false);
+});
