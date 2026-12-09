@@ -5,6 +5,8 @@ name: Bump version
 # Level follows the branch types merged since main: feat = minor, fix = patch, breaking (feat!/ or BREAKING CHANGE) = major,
 # anything else (docs, chore, style, refactor, test, ci) = no bump, so no tag and no release.
 # The labels "minor" and "major" on the release PR can raise it.
+# staging only accepts changes through a pull request, so the bump is opened as a PR
+# (chore/bump-version-<version>) into staging. Merge it; the release PR then updates by itself.
 on:
   pull_request:
     branches: [main]
@@ -13,7 +15,7 @@ on:
 permissions:
   contents: write
   actions: write
-  pull-requests: read
+  pull-requests: write
 
 jobs:
   bump:
@@ -45,9 +47,15 @@ jobs:
           NEXT=$(node scripts/next-version.mjs "$MAIN" "$CURRENT" "$LEVEL")
           if [ -z "$NEXT" ]; then echo "Version $CURRENT needs no change (main is $MAIN)"; exit 0; fi
           npm version "$NEXT" --no-git-tag-version --allow-same-version
+          # A bump PR that is still open means the version is already on its way: do nothing.
+          OPEN=$(gh pr list --base staging --state open --json headRefName --jq '[.[] | select(.headRefName | startswith("chore/bump-version-"))] | length')
+          if [ "$OPEN" != "0" ]; then echo "A version bump PR into staging is already open: merge it first"; exit 0; fi
+          BRANCH="chore/bump-version-$NEXT"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Bump version to $NEXT"
-          git push origin staging
-          # Pushes by GITHUB_TOKEN don't start other workflows, so run the tests on the new commit.
-          gh workflow run test.yml --ref staging
+          git switch -c "$BRANCH"
+          git commit -am "chore: bump version to $NEXT"
+          git push --force origin "$BRANCH"
+          gh pr create --base staging --head "$BRANCH" --title "chore: bump version to $NEXT" --body "Version bump for the release PR #${{ github.event.pull_request.number }} (staging into main). Merge this into staging, then the release PR picks it up."
+          # Pushes and PRs made with GITHUB_TOKEN don't start other workflows, so run the tests on the new commit.
+          gh workflow run test.yml --ref "$BRANCH"
