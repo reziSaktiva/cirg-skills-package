@@ -67,7 +67,7 @@ export async function pushToNotion({ notion, databaseId, rows, now = new Date() 
 export function renderSummary(run, rows) {
   const approved = rows.filter((r) => r.outcome === OUTCOME.approved);
   const ranked = approved.map((r, i) => `| ${i + 1} | ${r.keyword} | ${r.sv} | ${r.kd} | ${r.passing_countries} | ${r.trending_month} |`);
-  const others = rows.filter((r) => r.outcome !== OUTCOME.approved).map((r) => `| ${r.keyword} | ${r.outcome} | ${r.country} | ${r.sv} | ${r.kd} |`);
+  const others = rows.filter((r) => r.outcome !== OUTCOME.approved).map((r) => `| ${r.keyword} | ${r.outcome} | ${r.country ?? ''} | ${r.sv ?? ''} | ${r.kd ?? ''} |`);
   return [
     '# Keyword summary', '',
     `Checked ${run.counts.checked} keywords: ${approved.length} approved.`, '',

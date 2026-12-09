@@ -69,6 +69,8 @@ test('results file: replace by keyword, find checked, CSV quoting', () => {
 test('readKeywordList: lines or CSV, header skipped, deduped', () => {
   assert.deepEqual(readKeywordList('Beef Stew\n\nbeef  stew\nchili\n'), ['beef stew', 'chili']);
   assert.deepEqual(readKeywordList('Focus Keyword,notes\nBeef Stew,x\n"a, b",y\n'), ['beef stew', 'a, b']);
+  // no header: a comma never splits a keyword; it stays whole and is reported as not checkable
+  assert.deepEqual(readKeywordList('beef stew\nfish, chips\n'), ['beef stew', 'fish, chips']);
 });
 
 test('pushToNotion: updates an existing Focus Keyword, creates a new one, only existing country options', async () => {
@@ -92,4 +94,10 @@ test('pushToNotion: updates an existing Focus Keyword, creates a new one, only e
   assert.deepEqual(calls[0][2]['Country (Ahref)'].multi_select, [{ name: 'USA' }]);
   assert.equal(calls[1][1]['Focus Keyword'].title[0].text.content, 'uk only');
   assert.equal('Keyword Status' in calls[0][2], false);
+});
+
+test('renderSummary: rows without numbers show blanks, never "undefined"', async () => {
+  const { renderSummary } = await import('../src/keywords/save.mjs');
+  const md = renderSummary({ counts: { checked: 0 } }, [{ keyword: 'car tires', outcome: 'not cooking', checked_on: '2026-12-09' }]);
+  assert.equal(md.includes('undefined'), false);
 });

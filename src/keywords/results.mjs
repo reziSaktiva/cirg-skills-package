@@ -82,9 +82,14 @@ export function findChecked(cwd, keywords) {
   });
 }
 
-// Reads the editor's keyword list: one per line, or a CSV (the first column; a "keyword" header row is skipped).
+// Reads the editor's keyword list: one keyword per line, or a CSV that starts with a "keyword" header row (then the first column).
+// A line with a comma and no header is one keyword, never split: it is reported as not checkable.
 export function readKeywordList(text) {
-  const rows = String(text ?? '').split(/\r?\n/).some((l) => l.includes(',')) ? parseCsv(text) : String(text).split(/\r?\n/).map((l) => [l]);
+  const lines = String(text ?? '').split(/\r?\n/);
+  const first = lines.find((l) => l.trim()) ?? '';
+  const header = first.split(',')[0].trim().replace(/^"|"$/g, '').toLowerCase();
+  const isCsv = first.includes(',') && /^(focus )?keywords?$/.test(header);
+  const rows = isCsv ? parseCsv(text) : lines.map((l) => [l]);
   const out = [];
   const seen = new Set();
   rows.forEach((r, i) => {

@@ -57,7 +57,7 @@ export function renderRun(run) {
   };
   return [
     '# Keyword check', '',
-    `${c.checked} keywords checked: ${c.passed} pass (SV above 1000 and KD below 30 in the same country), ${c.notPassed} do not, ${c.noData} have no data, ${c.notCheckable} cannot be checked.${c.waiting ? ` ${c.waiting} more are waiting for the next run (max 25 per run).` : ''}`,
+    `${c.checked} keywords checked: ${c.passed} pass (SV above 1000 and KD below 30 in the same country); did not pass: ${c.notPassed}; no data: ${c.noData}; cannot be checked: ${c.notCheckable}.${c.waiting ? ` ${c.waiting} more are waiting for the next run (max 25 per run).` : ''}`,
     `Estimated Ahrefs usage: about ${run.estimatedUnits} units.`, '',
     '| # | Focus Keyword | SV | KD | Country | Trending month | Result |', '| --- | --- | --- | --- | --- | --- | --- |',
     ...run.rows.map(line), '',
