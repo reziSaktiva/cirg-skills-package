@@ -3,13 +3,13 @@ import path from 'node:path';
 import { loadEnv } from '../env.mjs';
 import { createNotion } from '../notion.mjs';
 import { createAhrefs } from '../ahrefs.mjs';
-import { findChecked, readKeywordList, readResults, saveResults, RESULT_FILE } from '../keywords/results.mjs';
+import { findChecked, readKeywordList, readResults, saveResults, saveRelatedInResults, RESULT_FILE } from '../keywords/results.mjs';
 import { buildRun, renderRun, splitBatch } from '../keywords/run.mjs';
 import { buildRelated, renderRelated } from '../keywords/related.mjs';
-import { buildRows, approvedRows, pushToNotion, renderSummary } from '../keywords/save.mjs';
+import { buildRows, approvedRows, pushToNotion, saveRelated, renderSummary } from '../keywords/save.mjs';
 import { estimateUnits, relatedUnits, normalizeKeyword, sendable, MAX_RELATED_SEEDS, RELATED_LIMIT } from '../keywords/rules.mjs';
 
-const USAGE = 'Usage: cirg keywords check <list> | estimate <list> | run <list> | related-estimate <list> | related <list> | save <run.json> <decisions.json> | notion <run.json> <decisions.json>';
+const USAGE = 'Usage: cirg keywords check <list> | estimate <list> | run <list> | related-estimate <list> | related <list> | save <run.json> <decisions.json> | notion <run.json> <decisions.json> | related-save <picks.json> [add|replace] | related-notion <picks.json> [add|replace]';
 
 function need(env, keys) {
   const missing = keys.filter((k) => !env[k]);
@@ -122,6 +122,28 @@ export default async function keywords({ args, cwd }) {
     const results = await pushToNotion({ notion: createNotion({ token: env.NOTION_TOKEN }), databaseId: env.NOTION_KEYWORDS_DB, rows });
     out(results);
     return results.some((r) => r.result.startsWith('Failed')) ? 1 : 0;
+  }
+
+  // Save the related keywords the editor picked into the focus keyword's row of the results file. Exit 4 = a row already has
+  // related keywords: nothing was written; ask the editor "add or replace", then run again with add or replace.
+  if (sub === 'related-save') {
+    if (!file) throw new Error(USAGE);
+    if (file2 && !['add', 'replace'].includes(file2)) throw new Error(USAGE);
+    const res = saveRelatedInResults(cwd, readJson(cwd, file), file2);
+    out({ resultFile: RESULT_FILE, ...res });
+    return res.needsChoice.length ? 4 : 0;
+  }
+
+  // The same for the focus keyword's row in Notion (only after the editor said yes to Notion). Same exit 4.
+  if (sub === 'related-notion') {
+    if (!file) throw new Error(USAGE);
+    if (file2 && !['add', 'replace'].includes(file2)) throw new Error(USAGE);
+    const env = loadEnv(cwd);
+    need(env, ['NOTION_TOKEN', 'NOTION_KEYWORDS_DB']);
+    const res = await saveRelated({ notion: createNotion({ token: env.NOTION_TOKEN }), databaseId: env.NOTION_KEYWORDS_DB, picks: readJson(cwd, file), mode: file2 });
+    out(res);
+    if (res.needsChoice.length) return 4;
+    return res.results.some((r) => r.result.startsWith('Failed')) ? 1 : 0;
   }
 
   throw new Error(USAGE);
