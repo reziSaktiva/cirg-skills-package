@@ -1,10 +1,10 @@
 // The cumulative result file: one row per keyword, the latest outcome wins.
 import fs from 'node:fs';
 import path from 'node:path';
-import { normalizeKeyword } from './rules.mjs';
+import { normalizeKeyword, cleanIdeas, mergeRelated, splitRelated, joinRelated } from './rules.mjs';
 
 export const RESULT_FILE = path.join('results', 'keywords', 'keyword-results.csv');
-export const COLUMNS = ['keyword', 'outcome', 'checked_on', 'country', 'sv', 'kd', 'passing_countries', 'trending_month'];
+export const COLUMNS = ['keyword', 'outcome', 'checked_on', 'country', 'sv', 'kd', 'passing_countries', 'trending_month', 'related_keywords'];
 export const OUTCOME = {
   approved: 'approved',
   rejected: 'rejected', // passed the filter, the editor said no
@@ -68,11 +68,41 @@ export function saveResults(cwd, newRows) {
   for (const r of newRows) {
     const k = normalizeKeyword(r.keyword);
     if (byKey.has(k)) replaced++;
-    byKey.set(k, Object.fromEntries(COLUMNS.map((c) => [c, r[c] ?? ''])));
+    // A re-check of a keyword keeps the related keywords already saved for it.
+    const kept = byKey.get(k)?.related_keywords ?? '';
+    byKey.set(k, Object.fromEntries(COLUMNS.map((c) => [c, r[c] ?? (c === 'related_keywords' ? kept : '')])));
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, toCsv([...byKey.values()]));
   return replaced;
+}
+
+// Save the related keywords the editor picked into each focus keyword's row (column related_keywords).
+// picks: { "<focus keyword>": ["idea", ...] }. Same rule as Notion: a row that already has related keywords is not
+// touched until the editor chose add or replace (mode); without a mode nothing is written and needsChoice lists them.
+export function saveRelatedInResults(cwd, picks, mode) {
+  const file = path.join(cwd, RESULT_FILE);
+  const rows = readResults(cwd);
+  const byKey = new Map(rows.map((r) => [normalizeKeyword(r.keyword), r]));
+  const plan = Object.entries(picks).map(([seed, ideas]) => ({ seed, want: cleanIdeas(seed, ideas), row: byKey.get(normalizeKeyword(seed)) }));
+  const needsChoice = plan.filter((p) => p.row && splitRelated(p.row.related_keywords).length && p.want.length && !mode)
+    .map((p) => ({ keyword: p.seed, saved: splitRelated(p.row.related_keywords), picked: p.want }));
+  if (needsChoice.length) return { needsChoice, results: [] };
+  const results = [];
+  for (const { seed, want, row } of plan) {
+    if (!row) { results.push({ keyword: seed, result: 'Not in the results file. Check the focus keyword first.' }); continue; }
+    if (!want.length) { results.push({ keyword: seed, result: 'Nothing to save' }); continue; }
+    const saved = splitRelated(row.related_keywords);
+    const next = mergeRelated(saved, want, mode);
+    if (joinRelated(next) === joinRelated(saved)) { results.push({ keyword: seed, result: 'Unchanged', related: next }); continue; }
+    row.related_keywords = joinRelated(next);
+    results.push({ keyword: seed, result: saved.length ? (mode === 'replace' ? 'Replaced' : 'Added') : 'Saved', related: next });
+  }
+  if (results.some((r) => ['Saved', 'Added', 'Replaced'].includes(r.result))) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, toCsv(rows.map((r) => Object.fromEntries(COLUMNS.map((c) => [c, r[c] ?? ''])))));
+  }
+  return { needsChoice: [], results };
 }
 
 // Keywords in `keywords` that already have a row, with that row's outcome and date.

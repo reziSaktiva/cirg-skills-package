@@ -1,4 +1,6 @@
 // Minimal Notion REST client for the keywords table. Pinned to a stable API version.
+import { splitRelated, joinRelated } from './keywords/rules.mjs';
+export { splitRelated, joinRelated };
 const VERSION = '2022-06-28';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -9,6 +11,17 @@ export const COLUMNS = {
   country: ['Country (Ahref)', 'multi_select'],
   note: ['Note', 'rich_text'],
 };
+
+// Optional column: the related keywords of a focus keyword, one text cell, comma-separated. The table works without it;
+// it is only needed once related keywords are saved (see relatedColumnProblem).
+export const RELATED_COLUMN = ['Related Keywords', 'rich_text'];
+
+export function relatedColumnProblem(db) {
+  const p = db.properties?.[RELATED_COLUMN[0]];
+  if (!p) return `The table is missing the column "${RELATED_COLUMN[0]}" (type text).`;
+  if (p.type !== RELATED_COLUMN[1]) return `The column "${RELATED_COLUMN[0]}" must be type text (it is ${p.type}).`;
+  return null;
+}
 
 export function normalizeId(id) {
   const m = String(id).replace(/-/g, '').match(/[0-9a-f]{32}/i);
@@ -79,5 +92,6 @@ export function parseRow(page) {
     country: (p[COLUMNS.country[0]]?.multi_select ?? []).map((o) => o.name),
     noteRich: p[COLUMNS.note[0]]?.rich_text ?? [],
     note: plain(p[COLUMNS.note[0]]?.rich_text),
+    related: splitRelated(plain(p[RELATED_COLUMN[0]]?.rich_text)),
   };
 }

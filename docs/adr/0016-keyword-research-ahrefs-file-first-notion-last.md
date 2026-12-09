@@ -10,6 +10,8 @@ Rules: a keyword passes when SV > 1000 and KD < 30 in the same country. Rank: US
 
 Optional related keywords, after the summary: for up to 5 approved keywords, `related-estimate` (spends nothing) then `related` (Ahrefs `GET /v3/keywords-explorer/related-terms`, USA only, `order_by=volume:desc`, `limit=20`, `select=keyword,volume,difficulty`, one call per keyword; about 21 units per row, 420 per keyword). The editor picks ideas and they start the normal flow again at the already-checked step. Ideas are suggestions only and never skip the 5-country check.
 
+Picked related ideas are also saved on the focus keyword they came from: `related-save` writes the `related_keywords` column of the results file, and `related-notion` writes the text column "Related Keywords" in the Notion table (the admin adds that column once; the other columns are unchanged). A cell that already has related keywords is only changed after the editor chooses add or replace (exit code 4 asks for the choice; replace keeps the old list in the Note). The recipe draft skill reads them back with `keywords lookup`.
+
 Left out of v1: a recommended article word count (Ahrefs has none; the top-10 word counts need a Rank Tracker project or a second tool). The `Previous values` note line on Notion updates is kept.
 
 Not yet verified against a live key (the related-terms call included: country code case, and whether `limit` above the plan row cap is cut down or rejected): the shape of `volume_monthly_history`, the supported country codes, the unit cost per call (estimated at about 56 units per keyword per country), and the free `subscription-info/limits-and-usage` ping used by `cirg check`.

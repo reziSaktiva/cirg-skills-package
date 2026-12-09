@@ -1,7 +1,7 @@
 // Turns a run plus the editor's decisions into result-file rows, and pushes approved keywords to Notion.
 import { OUTCOME } from './results.mjs';
-import { COLUMNS, checkSchema, optionNames } from '../notion.mjs';
-import { normalizeKeyword } from './rules.mjs';
+import { COLUMNS, RELATED_COLUMN, checkSchema, optionNames, relatedColumnProblem, joinRelated } from '../notion.mjs';
+import { normalizeKeyword, cleanIdeas, mergeRelated } from './rules.mjs';
 
 const day = (d) => d.toISOString().slice(0, 10);
 
@@ -62,6 +62,48 @@ export async function pushToNotion({ notion, databaseId, rows, now = new Date() 
     }
   }
   return results;
+}
+
+// Related keywords picked for focus keywords, saved into each focus keyword's "Related Keywords" cell.
+// picks: { "<focus keyword>": ["idea", ...] }. mode: undefined | 'add' | 'replace'.
+// A cell that already has keywords is never touched until the editor chose: without a mode nothing is written and
+// the answer lists the cells that need a choice (needsChoice).
+const MAX_CELL = 1900; // a Notion text value holds 2000 characters
+export async function saveRelated({ notion, databaseId, picks, mode, now = new Date() }) {
+  const db = await notion.getDatabase(databaseId);
+  const problem = relatedColumnProblem(db);
+  if (problem) throw new Error(`${problem} Ask the site admin to add it.`);
+  const plan = [];
+  for (const [seed, ideas] of Object.entries(picks)) {
+    const want = cleanIdeas(seed, ideas);
+    const [row] = await notion.findByKeyword(databaseId, seed);
+    plan.push({ seed, want, row });
+  }
+  const needsChoice = plan.filter((p) => p.row?.related.length && p.want.length && !mode)
+    .map((p) => ({ keyword: p.seed, saved: p.row.related, picked: p.want }));
+  if (needsChoice.length) return { needsChoice, results: [] };
+  const results = [];
+  for (const { seed, want, row } of plan) {
+    const res = { keyword: seed };
+    try {
+      if (!row) { results.push({ ...res, result: 'Not in Notion. Add the focus keyword to Notion first.' }); continue; }
+      if (!want.length) { results.push({ ...res, result: 'Nothing to save' }); continue; }
+      const next = mergeRelated(row.related, want, mode);
+      const cell = joinRelated(next);
+      if (cell === joinRelated(row.related)) { results.push({ ...res, result: 'Unchanged', related: next }); continue; }
+      if (cell.length > MAX_CELL) { results.push({ ...res, result: `Failed: too many related keywords for one cell (${next.length}). Pick fewer.` }); continue; }
+      const props = { [RELATED_COLUMN[0]]: { rich_text: [text(cell)] } };
+      if (mode === 'replace' && row.related.length) {
+        const line = `Previous related keywords: ${joinRelated(row.related)} (replaced ${day(now)}).`;
+        props[COLUMNS.note[0]] = { rich_text: [...row.noteRich, text((row.note ? '\n' : '') + line)] };
+      }
+      await notion.updatePage(row.pageId, props);
+      results.push({ ...res, result: row.related.length ? (mode === 'replace' ? 'Replaced' : 'Added') : 'Saved', related: next });
+    } catch (e) {
+      results.push({ ...res, result: `Failed: ${e.message}. Run it again to retry.` });
+    }
+  }
+  return { needsChoice: [], results };
 }
 
 export function renderSummary(run, rows) {

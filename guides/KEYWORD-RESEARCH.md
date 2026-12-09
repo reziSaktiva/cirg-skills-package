@@ -26,7 +26,7 @@ Then send your keywords. The agent asks questions one at a time. Answer by click
 7. **You approve.** You choose which of the good keywords you want: some, all or none.
 8. **Notion (optional).** The agent asks "Add the approved keywords to Notion?" If you say yes, it adds each one, or updates it if that Focus Keyword is already there. If you say no, the keywords stay in your results file only.
 9. **Summary.** You see the approved keywords and what happened to every other keyword.
-10. **Related ideas (optional).** The agent can look up ideas related to your approved keywords (up to 5 keywords, up to 20 ideas each, USA only). It tells you the cost first and waits for your yes. You pick the ideas you like and they go through the same steps again, starting at "Already checked?". Related ideas are only suggestions. They are never approved or added to Notion by themselves.
+10. **Related ideas (optional).** The agent can look up ideas related to your approved keywords (up to 5 keywords, up to 20 ideas each, USA only). It tells you the cost first and waits for your yes. You pick the ideas you like and they go through the same steps again, starting at "Already checked?". The ideas you pick are also saved as **related keywords** of the keyword they came from: in the results file, and in Notion if you said yes to Notion. If that keyword already has related keywords, the agent asks whether to add the new ones or replace them. Related ideas are never approved or added to Notion as keywords of their own without the normal steps.
 
 ## What "worth writing about" means
 
@@ -43,10 +43,11 @@ Everything is in `results/keywords/` inside this folder:
 
 | File | What it is |
 | --- | --- |
-| `keyword-results.csv` | Every keyword you have ever checked, one row each: outcome, date, SV, KD, countries, trending month. Open it in Excel or Sheets. |
+| `keyword-results.csv` | Every keyword you have ever checked, one row each: outcome, date, SV, KD, countries, trending month, related keywords. Open it in Excel or Sheets. |
 | `run-<date>.md` | The table of one check. |
 | `run-<date>-summary.md` | The summary after your approvals. |
 | `related-<date>.md` | The related ideas from one lookup. |
+| `related_keywords` column in `keyword-results.csv` | The related keywords you picked for each focus keyword, comma-separated. |
 
 The other files in that folder (`.json` and `input-*.txt`) are for the tool. Leave them alone. Deleting `keyword-results.csv` makes the agent forget what was checked before.
 

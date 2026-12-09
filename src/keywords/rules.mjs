@@ -66,3 +66,18 @@ export function historyRange(now = new Date()) {
   const m = now.getUTCMonth();
   return { from: first(y, m - 12), to: first(y, m - 1) };
 }
+
+// Related keywords of a focus keyword live in one cell, comma-separated (a keyword never contains a comma).
+export const splitRelated = (s) => [...new Set(String(s ?? '').split(/[,\n]/).map((x) => x.trim()).filter(Boolean))];
+export const joinRelated = (list) => list.join(', ');
+
+// The editor's picks for one focus keyword: cleaned like any keyword, without the focus keyword itself or repeats.
+export const cleanIdeas = (seed, ideas) => [...new Set((ideas ?? []).map(normalizeKeyword).filter((k) => k && sendable(k) && k !== normalizeKeyword(seed)))];
+
+// add: keep what is saved and append the new ones; replace: only the new ones.
+// Repeats are found ignoring case, so "Easy Beef Stew" typed by hand in Notion is not added a second time.
+export const mergeRelated = (saved, wanted, mode) => {
+  if (mode === 'replace') return wanted;
+  const have = new Set(saved.map((s) => s.toLowerCase()));
+  return [...saved, ...wanted.filter((w) => !have.has(w.toLowerCase()))];
+};

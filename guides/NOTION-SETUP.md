@@ -46,10 +46,20 @@ npm run cirg:auth notion
 
 Paste the secret and the database ID in the form. It checks them with Notion and saves them. Then run `npm run cirg:doctor` and look for **Keyword research: READY**.
 
+## 6. Optional: a column for related keywords
+
+To keep the related keywords you pick for each keyword in Notion, add one column to the table (once, by whoever manages the table):
+
+- Name: `Related Keywords` (exactly like this)
+- Type: **Text**
+
+Without it, everything else still works and the related keywords stay in the results file only. If you pick related keywords and the column is missing, the agent tells you what to add.
+
 ## If the check fails
 
 | Message | What it means | Fix |
 | --- | --- | --- |
 | Notion rejected the token | The secret is wrong or from a different integration | Copy the Internal Integration Secret again (step 2) |
 | Notion cannot see that table | The connection was not added to the table, or the ID is not the table's | Do step 3, then check step 4 |
+| The table is missing the column "Related Keywords" | The optional column for related keywords is not in the table | Add a Text column named `Related Keywords` (step 6) |
 | Could not reach the service | No internet or a blocked network | Check your connection and try again |
