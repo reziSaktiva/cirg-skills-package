@@ -13,6 +13,12 @@
   "outputs": {
     "reel": {
       "maxSeconds": 59,
+      "captions": [
+        { "start": 0, "end": 3, "text": "Air Fryer Garlic Bread" },
+        { "start": 14, "end": 15.5, "style": "label", "prefix": "Add", "text": "Softened butter" }
+      ],
+      "music": "lazy-river.m4a",
+      "musicLoudness": -30,
       "segments": [
         { "angle": "side", "file": "C0012.mp4", "start": 41.0, "end": 45.5 },
         { "angle": "top", "file": "C0007.mp4", "start": 3.2, "end": 8.0, "speed": 1 },
@@ -32,6 +38,10 @@
 | `segments[].start`, `end` | Seconds in the clip to keep. `0 <= start < end <= clip duration`. |
 | `segments[].speed` | Optional, default 1. From 0.25 to 8. A segment adds `(end - start) / speed` seconds to the video. |
 | `segments[].crop` | Optional `{ left, top, width, height }` in the clip's pixels. Default: the largest centred 9:16 area. Any shape is scaled to 1080x1920, so give it a 9:16 shape (width : height = 9 : 16) or the picture will stretch. |
+| `outputs.<name>.captions` | Optional list of captions, times in seconds of the finished video. Each: `text` (required; `\n` breaks a line, long text wraps by itself), `start` and `end` (`0 <= start < end <= video length`), `style` (`step`, the default: yellow bold in the lower third; or `label`: white text curved near the top, for an ingredient), `prefix` (only with `label`: the small yellow word above it, for example `Add`). Captions may overlap in time: a label and a step caption can show together. |
+| `outputs.<name>.music` | Optional file name from `skills/cirg-video-edit/assets/music/` (see the README there). Left out or `null`: no music. The track is trimmed to the video, faded in (1s) and out (2s). |
+| `outputs.<name>.musicLoudness` | Optional, default -30 (LUFS), between -60 and -10. Higher is louder. The footage's own sound in the reel is about -25. |
+| `segments[].sound` | Optional. `false` mutes that segment's own sound in the reel. Sound is also muted when `speed` is above 2 or below 0.5. |
 | `notes` | Warnings from `plan`. Do not edit. |
 
-The total of all segments of an output must not pass its `maxSeconds`; `apply` refuses to render otherwise. Output: `reel.mp4` and `story.mp4`, H.264, 1080x1920, 30fps, no sound.
+The total of all segments of an output must not pass its `maxSeconds`; `apply` refuses to render otherwise. Output: `reel.mp4` and `story.mp4`, H.264, 1080x1920, 30fps. The reel keeps each segment's own sound (muted where noted above); the story has no clip sound. Either has a sound track only if it has `music` (or, for the reel, clips with sound). Text uses the bundled brand font and needs no setup; a character the font lacks gives a plain error (the degree sign is drawn separately and works).

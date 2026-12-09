@@ -77,11 +77,28 @@ What differed in the first silent cuts: the hero opening was 3s (the team uses 8
 
 Recut result: reel 58.5s and story 29.8s, same sections and timings as the team's videos.
 
+## Decisions on captions and audio (2026-12-08)
+
+Checked against the team's finished reel and story (frames at 1 per second, audio spectrograms):
+
+- **No logo in the team's videos, and none will be added.** The end card is text only (checked, and confirmed by the admin).
+- **No whoosh, no separate SFX.** The reel's "sound effects" are the original sound of the raw clips, kept. Earlier notes that said whoosh and SFX were wrong. Reel audio = raw clip sound (per segment) + licensed music. The admin supplies the music files; they go in a package assets folder.
+- **Reel captions**: sentence case, yellow-green bold with a thick black outline, lower third; ingredient labels are a yellow "Add" over a white curved label at the top. Temperatures in °C.
+- **Story captions and voice-over: postponed.** The story uses °F on purpose (reel °C, story °F). Not decided: human recording or text-to-speech, and how words are timed.
+- Caption text is drafted by the agent from the recipe draft and approved in the plan before render.
+
+## Built after the decisions above (branch feat/video-edit-command)
+
+- `src/video/captions.mjs`: caption pictures from the bundled Khula font (outlined paths, same method as the image command): `step` (yellow-green #E8F800, black outline, lower third) and `label` (white, curved near the top, yellow "Add" prefix). The degree sign is drawn as a ring because Khula has none. Sizes were matched by eye to the team's reel; adjust `CAPTION_STYLE` if the editor wants them bigger or smaller.
+- Audio in `render.mjs`: the reel keeps each segment's own sound (muted above 2x or below 0.5x speed, or with `sound: false`), the story keeps none; one music track per output is trimmed, normalised (`musicLoudness`, default -30 LUFS), faded and mixed under. A second encode pass puts the captions on, so a reel with captions takes about 2 minutes on a laptop (1080p source).
+- `skills/cirg-video-edit/assets/music/`: the 28 licensed tracks the admin gave (committed, not gitignored, by the admin's decision; the repo is public, see ADR 0013), with a README of names and lengths.
+- Flow: `apply` renders without music, returns `askUser`, the agent asks which track for the reel and for the story (they can differ), sets `music`, applies again.
+- Tests in `test/video.test.mjs` (captions, music, sound, validation). Three tests in other files fail on Windows because of path handling (`C:\C:\...`); they predate this work.
+
 ## Next steps
 
 1. **Try footage that is still unchecked**: 4K or HEVC camera files (encode speed) and a rotated phone clip. Real 1080p footage has already gone through the whole flow twice (see the runs above).
 2. Decide how big the first real run is: edit `references/editing-rules.md` from what the admin says is wrong.
-3. **Captions and voice-over (next version).** Open decisions: who writes the caption and voice-over text (agent draft from the recipe draft plus the admin's approval was proposed, not decided); where the story voice comes from (text-to-speech with one fixed brand voice was proposed, not decided; it is unclear whether the example is a recording); caption look to copy (yellow bold step captions, small white labels for ingredients, word-by-word highlight on the story); end card ("For more recipes, visit our website" then COOKITREALGOOD.COM). Fonts: the brand fonts are already bundled for images (ADR 0013).
-4. SFX and the whoosh transition (needs a sound source: where do the sounds come from, and are they licensed?).
-5. Publish step-by-step images to WordPress (separate task, not part of the video skill).
-6. Add `cirg-video-edit` to `guides/START-HERE.md` and `cirg-setup` once the first real run works.
+3. **Story voice-over and subtitles (still open; reel captions are built).** Open decisions: who writes the caption and voice-over text (agent draft from the recipe draft plus the admin's approval was proposed, not decided); where the story voice comes from (text-to-speech with one fixed brand voice was proposed, not decided; it is unclear whether the example is a recording); caption look to copy (yellow bold step captions, small white labels for ingredients, word-by-word highlight on the story); end card ("For more recipes, visit our website" then COOKITREALGOOD.COM). Fonts: the brand fonts are already bundled for images (ADR 0013).
+4. Publish step-by-step images to WordPress (separate task, not part of the video skill).
+5. Add `cirg-video-edit` to `guides/START-HERE.md` and `cirg-setup` once the first real run works.
