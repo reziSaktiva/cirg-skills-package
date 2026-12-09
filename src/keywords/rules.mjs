@@ -1,53 +1,59 @@
-// Pure rules ported from the cirg-keyword-research skill. No I/O here.
+// Pure keyword rules. No I/O here.
 
-export const MAX_ROWS = 25;
-export const MAX_EXTRA_COUNTRY_CALLS = 2;
+export const MAX_ROWS = 25; // keywords per run
+export const MIN_SV = 1000; // passes when SV is above this ...
+export const MAX_KD = 30; // ... and KD is below this, in the same country
+export const UNITS_PER_KEYWORD = 56; // estimate: SV + KD + 12 months of history
+export const MIN_UNITS_PER_CALL = 50;
+
+// Priority order: the USA first. iso = Ahrefs country code, name = the Notion option name.
+export const COUNTRIES = [
+  { iso: 'US', name: 'USA' },
+  { iso: 'CA', name: 'Canada' },
+  { iso: 'AU', name: 'Australia' },
+  { iso: 'GB', name: 'UK' },
+  { iso: 'NZ', name: 'New Zealand' },
+];
 
 export const normalizeKeyword = (raw) => String(raw ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
-// Too long or too short keywords are never sent to DataForSEO.
+// Too long, too short or containing a comma (the API takes a comma-separated list) are never sent.
 export function sendable(k) {
-  return k.length >= 3 && k.length <= 80 && k.split(' ').length <= 10;
+  return k.length >= 3 && k.length <= 80 && k.split(' ').length <= 10 && !k.includes(',');
 }
-
-// DataForSEO country_iso_code -> Notion option name (existing options only).
-export const COUNTRY_OPTION = { US: 'USA', AU: 'Australia', GB: 'UK' };
-// Location names for extra lookups, and for matching other options like "Canada".
-export const ISO_TO_NAME = {
-  US: 'United States', AU: 'Australia', GB: 'United Kingdom', CA: 'Canada', NZ: 'New Zealand',
-  IE: 'Ireland', IN: 'India', ZA: 'South Africa', SG: 'Singapore', PH: 'Philippines', DE: 'Germany', FR: 'France',
-};
 
 export const hasData = (d) => !!d && d.sv != null && d.kd != null;
+export const passes = (d) => hasData(d) && d.sv > MIN_SV && d.kd < MAX_KD;
 
-// Higher SV / (KD + 1) wins; a tie goes to the US.
-export function pickKdSv(us, au) {
-  const cands = [];
-  if (hasData(us)) cands.push({ from: 'US', ...us });
-  if (hasData(au)) cands.push({ from: 'AU', ...au });
-  if (!cands.length) return null;
-  const opp = (c) => c.sv / (c.kd + 1);
-  return cands.reduce((best, c) => (opp(c) > opp(best) ? c : best));
+// perCountry: { US: {sv, kd, history}, ... } (missing countries allowed).
+// Returns every passing country in priority order and the first one as `best`.
+export function evaluate(perCountry) {
+  const passing = COUNTRIES.filter((c) => passes(perCountry?.[c.iso])).map((c) => ({ ...c, sv: perCountry[c.iso].sv, kd: perCountry[c.iso].kd }));
+  return { passing, best: passing[0] ?? null };
 }
 
-// distribution: [{iso, sv}]; options: existing Notion option names. Top 2, never invents an option.
-export function chooseCountries(distribution, options) {
-  const lower = new Map(options.map((o) => [o.toLowerCase(), o]));
-  const out = [];
-  for (const { iso, sv } of [...(distribution ?? [])].sort((a, b) => b.sv - a.sv)) {
-    if (!(sv > 0)) continue;
-    const opt = (COUNTRY_OPTION[iso] && options.includes(COUNTRY_OPTION[iso]) && COUNTRY_OPTION[iso]) || lower.get((ISO_TO_NAME[iso] ?? '').toLowerCase());
-    if (opt && !out.includes(opt)) out.push(opt);
-    if (out.length === 2) break;
-  }
-  return out;
+// The month with the most searches in the history ("2026-11"), or null when there is no history.
+export function trendingMonth(history) {
+  const rows = (history ?? []).filter((h) => h?.date && h.volume != null);
+  if (!rows.length) return null;
+  return rows.reduce((best, h) => (h.volume > best.volume ? h : best)).date.slice(0, 7);
 }
 
-export function tierAndScore(kd, sv, countries) {
-  const eligible = kd < 30 && sv > 1000;
-  if (!eligible) return { tier: null, eligible: false, score: Math.round(sv / (kd + 1)) }; // weight 0
-  const n = ['USA', 'Australia'].filter((c) => countries.includes(c)).length;
-  const tier = n === 2 ? 1 : n === 1 ? 2 : 3;
-  const weight = { 1: 3, 2: 2, 3: 1 }[tier];
-  return { tier, eligible: true, score: weight * 1_000_000 + Math.round(sv / (kd + 1)) };
+// Best first: passing in the USA, then biggest SV, then lowest KD (using each keyword's best country).
+export function rankCompare(a, b) {
+  const us = (r) => (r.best?.iso === 'US' ? 0 : 1);
+  return us(a) - us(b) || b.best.sv - a.best.sv || a.best.kd - b.best.kd;
+}
+
+export function estimateUnits(keywordCount, countryCount = COUNTRIES.length) {
+  if (!keywordCount) return 0;
+  return countryCount * Math.max(MIN_UNITS_PER_CALL, keywordCount * UNITS_PER_KEYWORD);
+}
+
+// The 12 whole months before this one, as YYYY-MM-01 dates, for the history request.
+export function historyRange(now = new Date()) {
+  const first = (y, m) => new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth();
+  return { from: first(y, m - 12), to: first(y, m - 1) };
 }

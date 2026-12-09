@@ -1,10 +1,12 @@
 # Keyword research results
 
-This folder holds each keyword research run, so you can open it any time.
+This folder holds your keyword research, so you can open it any time.
 
-- `keywords-<date>.md`: a table of the keywords checked, with KD, search volume and country.
-- `keywords-<date>.json`: the same run for the tool. You do not need to open it.
+- `keyword-results.csv`: every keyword you have checked, one row each, with its outcome (approved, rejected, did not pass filter, no data, not cooking), the date, SV, KD, passing countries and trending month. Open it in Excel or Sheets. The agent uses it to tell you when a keyword was checked before.
+- `run-<date>.md`: the table of one check. `run-<date>.json` is the same run for the tool.
+- `run-<date>-summary.md`: the summary of that run after your approvals.
+- `input-*.txt` and `decisions-*.json`: what you gave and what you chose, for the tool.
 
 To make a new one, ask your AI agent: "run keyword research".
 
-Nothing here is uploaded by itself. The agent only updates Notion after you say yes. It is safe to delete files in this folder.
+Nothing here is uploaded by itself. The agent only adds keywords to Notion after you say yes. Deleting `keyword-results.csv` makes the agent forget what was checked before.

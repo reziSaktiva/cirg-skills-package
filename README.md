@@ -61,7 +61,7 @@ You need:
 
 - Your own WordPress username and an application password (wp-admin, Users, your profile, Application Passwords, name it "cirg", Add; shown once). The site address is fixed to `https://wp.cookitrealgood.com`, so there is no URL to type.
 - A Notion connection with access to the keywords table, step by step in `guides/NOTION-SETUP.md`.
-- The DataForSEO login and password from the team lead, through the password manager.
+- The Ahrefs API key from the team lead, through the password manager.
 
 Without an agent: run `npm run cirg:auth` in the work folder (all accounts in one form), or copy `.env.example` to `.env` and fill it in. Then run `npm run cirg:doctor`.
 
@@ -69,7 +69,7 @@ Without an agent: run `npm run cirg:auth` in the work folder (all accounts in on
 
 Ask Claude in the **cirg-work** folder:
 
-- "do keyword research" (checks the keywords you marked AI Processing in Notion)
+- "do keyword research" (then send your keywords, typed or as a CSV)
 - "draft a post for this recipe" (then send the recipe document)
 - "make the images for this folder of photos"
 - "make the reel and story from this folder of raw videos" (a `side` and a `top` folder inside; silent videos for now)
@@ -87,11 +87,11 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | Command | Status |
 | --- | --- |
 | `cirg init [--agent claude\|agents\|all]` | done |
-| `npm run cirg:auth [all\|notion\|dataforseo\|wp ...]`; flags go after `--`: `npm run cirg:auth -- --terminal` (also `--no-verify`, `--no-open`) | done (no name = every service not set yet; one form, one or bulk save, closes itself when done) |
+| `npm run cirg:auth [all\|notion\|ahrefs\|wp ...]`; flags go after `--`: `npm run cirg:auth -- --terminal` (also `--no-verify`, `--no-open`) | done (no name = every service not set yet; one form, one or bulk save, closes itself when done) |
 | `cirg doctor [--offline] [--json]` | done (READY / NOT READY per skill, one fix per problem; never prints values) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |
-| `cirg keywords plan` / `apply <file>` | done, not tried live (ADR 0009) |
+| `cirg keywords check` / `run` / `save` / `notion` | built, not tried against a live Ahrefs key (ADR 0016) |
 | `cirg images plan <folder>` / `apply [plan] [--only=roles]` | done, tuned against the chocolate fudge cake examples; not yet tried with real source photos |
 | `cirg video plan <folder>` / `frames [plan] [--rendered]` / `apply [plan] [--only=reel,story]` | v1 done and tested on generated clips and on two real runs of the Air Fryer Garlic Bread footage (1080p); 4K or HEVC encode speed and rotated phone clips are not checked yet. See `docs/video-handoff.md` |
 | `cirg wp validate` / `create-draft <file>` | done, tried live with one draft (ADR 0010, 0004) |

@@ -53,16 +53,16 @@ test('form renders secret fields as password and escapes html', () => {
 
 test('form shows a Save all button only when several services are listed', () => {
   assert.ok(!renderForm(['wp']).includes('value="all"'));
-  const html = renderForm(['notion', 'dataforseo', 'wp']);
+  const html = renderForm(['notion', 'ahrefs', 'wp']);
   assert.match(html, /value="all"/);
-  for (const n of ['notion', 'dataforseo', 'wp']) assert.match(html, new RegExp(`value="${n}"`));
+  for (const n of ['notion', 'ahrefs', 'wp']) assert.match(html, new RegExp(`value="${n}"`));
 });
 
 test('neededServices: explicit names always, bulk only the ones not set yet', () => {
-  const env = { DATAFORSEO_LOGIN: 'a', DATAFORSEO_PASSWORD: 'b' };
-  assert.deepEqual(neededServices(['notion', 'dataforseo', 'wp'], env, false), ['notion', 'wp']);
-  assert.deepEqual(neededServices(['dataforseo'], env, true), ['dataforseo']);
-  assert.deepEqual(neededServices(['dataforseo'], env, false), []);
+  const env = { AHREFS_API_KEY: 'a' };
+  assert.deepEqual(neededServices(['notion', 'ahrefs', 'wp'], env, false), ['notion', 'wp']);
+  assert.deepEqual(neededServices(['ahrefs'], env, true), ['ahrefs']);
+  assert.deepEqual(neededServices(['ahrefs'], env, false), []);
 });
 
 // Start the form server and return its URL, origin and completion promise.
@@ -79,37 +79,36 @@ const post = (url, origin, body) => fetch(url, { method: 'POST', headers: { 'con
 
 test('form server saves to .env, rejects wrong token and host, and closes', async () => {
   const d = tmp();
-  const { url, origin, done } = await startForm(['dataforseo'], d);
+  const { url, origin, done } = await startForm(['ahrefs'], d);
   assert.equal((await fetch(origin + '/wrong')).status, 404);
   const evilStatus = await new Promise((resolve) => {
     const u = new URL(url);
     http.get({ host: '127.0.0.1', port: u.port, path: u.pathname, headers: { host: 'evil.test' } }, (r) => { r.resume(); resolve(r.statusCode); });
   });
   assert.equal(evilStatus, 404, 'wrong Host header (DNS rebinding) must be refused');
-  const res = await post(url, origin, 'submit=dataforseo&DATAFORSEO_LOGIN=a%40b.c&DATAFORSEO_PASSWORD=s3cret');
+  const res = await post(url, origin, 'submit=ahrefs&AHREFS_API_KEY=s3cret');
   assert.equal(res.status, 200);
   assert.match(await res.text(), /window\.close/);
   const r = await done;
-  assert.deepEqual(r.saved, ['dataforseo']);
+  assert.deepEqual(r.saved, ['ahrefs']);
   const text = fs.readFileSync(path.join(d, '.env'), 'utf8');
-  assert.match(text, /DATAFORSEO_LOGIN=a@b\.c/);
-  assert.match(text, /DATAFORSEO_PASSWORD=s3cret/);
+  assert.match(text, /AHREFS_API_KEY=s3cret/);
   assert.match(fs.readFileSync(path.join(d, '.gitignore'), 'utf8'), /\.env/);
   await assert.rejects(fetch(url), 'server must be closed after success');
 });
 
 test('bulk form: Save all saves the filled services, skips blank ones, and stays open until all needed are done', async () => {
   const d = tmp();
-  const { url, origin, done } = await startForm(['notion', 'dataforseo', 'wp'], d, { explicit: false });
-  const first = await post(url, origin, 'submit=all&NOTION_TOKEN=t&NOTION_KEYWORDS_DB=db&DATAFORSEO_LOGIN=&DATAFORSEO_PASSWORD=&WP_USER=&WP_APP_PASSWORD=');
+  const { url, origin, done } = await startForm(['notion', 'ahrefs', 'wp'], d, { explicit: false });
+  const first = await post(url, origin, 'submit=all&NOTION_TOKEN=t&NOTION_KEYWORDS_DB=db&AHREFS_API_KEY=&WP_USER=&WP_APP_PASSWORD=');
   assert.equal(first.status, 200);
   assert.ok(!(await first.text()).includes('window.close'), 'still waiting for the other services');
   assert.match(fs.readFileSync(path.join(d, '.env'), 'utf8'), /NOTION_TOKEN=t/);
-  assert.equal((await post(url, origin, 'submit=dataforseo&DATAFORSEO_LOGIN=l&DATAFORSEO_PASSWORD=p')).status, 200);
+  assert.equal((await post(url, origin, 'submit=ahrefs&AHREFS_API_KEY=k')).status, 200);
   const last = await post(url, origin, 'submit=wp&WP_USER=u&WP_APP_PASSWORD=a+b');
   assert.match(await last.text(), /window\.close/);
   const r = await done;
-  assert.deepEqual(r.saved.sort(), ['dataforseo', 'notion', 'wp']);
+  assert.deepEqual(r.saved.sort(), ['ahrefs', 'notion', 'wp']);
   assert.deepEqual(r.pending, []);
 });
 

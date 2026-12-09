@@ -9,7 +9,7 @@ Run `npm run cirg:doctor`. It says in plain words whether the project is ready t
 ## Secrets
 
 - Never read, print, open, search or copy `.env`, and never ask the person to paste a password, token or key into the chat.
-- Credentials are typed only into the local browser form: run `npm run cirg:auth` (or `npm run cirg:auth <notion|dataforseo|wp>`). It opens a page on this computer, checks each value and saves it to `.env`. You never see the values.
+- Credentials are typed only into the local browser form: run `npm run cirg:auth` (or `npm run cirg:auth <notion|ahrefs|wp>`). It opens a page on this computer, checks each value and saves it to `.env`. You never see the values.
 - If a skill reports a missing or invalid credential, give the one-line reason and run the form again. Do not render your own form or collect secrets in the chat.
 - Run `npm run cirg:doctor` again to confirm. It prints variable names and verdicts, never values.
 

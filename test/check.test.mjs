@@ -10,9 +10,9 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
 test('reports missing variables by name and the fix command', async () => {
   const r = await check('cirg-keyword-research', { cwd: tmp(), offline: true, env: { NOTION_TOKEN: 'x' } });
   assert.equal(r.ok, false);
-  assert.deepEqual(r.missing.map((m) => m.service), ['notion', 'dataforseo']);
+  assert.deepEqual(r.missing.map((m) => m.service), ['notion', 'ahrefs']);
   assert.deepEqual(r.missing[0].vars, ['NOTION_KEYWORDS_DB']);
-  assert.equal(r.missing[1].fix, 'npm run cirg:auth dataforseo');
+  assert.equal(r.missing[1].fix, 'npm run cirg:auth ahrefs');
   assert.ok(!JSON.stringify(r).includes('"x"'), 'must not echo values');
 });
 

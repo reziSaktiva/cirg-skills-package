@@ -51,7 +51,7 @@ Run `npm run cirg:doctor`. Tell the user in plain words which skills are ready a
 
 ## Step 5. Connect the accounts
 
-Use the `cirg-setup` skill. It walks through Notion, DataForSEO and WordPress one at a time.
+Use the `cirg-setup` skill. It walks through Notion, Ahrefs and WordPress one at a time.
 
 - For Notion, point the user to `guides/NOTION-SETUP.md` (create a connection and share the keywords table with it).
 - Secrets go only through the browser form from `npm run cirg:auth`. Tell the user a page opens in their browser and they type there. You never see the values.
