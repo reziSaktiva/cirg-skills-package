@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { removeRetiredSkills, installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample, copyGuides, createResultFolders } from '../src/commands/init.mjs';
-import { neededServices, describeServices, authFromEnv } from '../src/commands/auth.mjs';
+import auth, { neededServices, describeServices, authFromEnv } from '../src/commands/auth.mjs';
 import { SERVICES } from '../src/services.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
@@ -93,6 +93,57 @@ test('authFromEnv: a partial change fills the gap from .env, and a still-missing
   assert.ok(!fs.existsSync(path.join(e, '.env')));
 });
 
+// Run the auth command with a stubbed environment and capture what it prints.
+async function runAuth(args, flags, env, cwd) {
+  const own = /^(NOTION|AHREFS|WP)_/;
+  const keep = Object.fromEntries(Object.entries(process.env).filter(([k]) => own.test(k)));
+  for (const k of Object.keys(keep)) delete process.env[k];
+  Object.assign(process.env, env);
+  const lines = [];
+  const orig = console.log;
+  console.log = (...a) => lines.push(a.join(' '));
+  try {
+    return { code: await auth({ args, flags, cwd }), out: lines.join('\n') };
+  } finally {
+    console.log = orig;
+    for (const k of Object.keys(env)) delete process.env[k];
+    Object.assign(process.env, keep);
+  }
+}
+
+test('auth --from-env --no-verify saves, exits 0 and prints no value', async () => {
+  const d = tmp();
+  const r = await runAuth(['wp'], { 'from-env': true, 'no-verify': true }, { WP_USER: 'user-value-xyz', WP_APP_PASSWORD: 's3cret-value' }, d);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /WordPress saved/);
+  assert.ok(!r.out.includes('s3cret-value') && !r.out.includes('user-value-xyz'));
+  assert.match(fs.readFileSync(path.join(d, '.env'), 'utf8'), /WP_APP_PASSWORD=s3cret-value/);
+});
+
+test('auth --from-env exits 1 and saves nothing when a field is missing or nothing is given', async () => {
+  const d = tmp();
+  const partial = await runAuth(['wp'], { 'from-env': true, 'no-verify': true }, { WP_USER: 'me' }, d);
+  assert.equal(partial.code, 1);
+  assert.match(partial.out, /Missing: WP_APP_PASSWORD/);
+  const none = await runAuth(['wp'], { 'from-env': true, 'no-verify': true }, {}, d);
+  assert.equal(none.code, 1);
+  assert.ok(!fs.existsSync(path.join(d, '.env')));
+});
+
+test('auth --describe prints field names and connected state, never a value', async () => {
+  const r = await runAuth(['wp'], { describe: true }, { WP_USER: 'user-value-xyz', WP_APP_PASSWORD: 'hidden-value' }, tmp());
+  assert.equal(r.code, 0);
+  assert.equal(JSON.parse(r.out).services[0].connected, true);
+  assert.ok(!r.out.includes('hidden-value') && !r.out.includes('user-value-xyz'));
+});
+
+test('auth without a terminal and without flags points to the setup skill and the --from-env flow', { skip: !!process.stdin.isTTY }, async () => {
+  const r = await runAuth([], {}, {}, tmp());
+  assert.equal(r.code, 1);
+  assert.match(r.out, /cirg-setup/);
+  assert.match(r.out, /--from-env/);
+});
+
 test('installCli skips the package folder itself', () => {
   const pkg = path.resolve(import.meta.dirname, '..');
   assert.deepEqual(installCli(pkg, { spawn: () => assert.fail('must not run npm') }), { skipped: true });
@@ -121,7 +172,7 @@ test('installCli reports a failed npm install and keeps an existing package.json
 });
 
 test('only cirg skills ship: no third-party skills in skills/ or the install', () => {
-  const root = new URL('../skills', import.meta.url).pathname;
+  const root = fileURLToPath(new URL('../skills', import.meta.url));
   const names = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   assert.ok(names.length > 0 && names.every((n) => n.startsWith('cirg-')), `unexpected skills: ${names}`);
   const d = tmp();
@@ -165,7 +216,7 @@ test('init copies guides into the work folder and refreshes them each run', () =
 });
 
 test('PHOTO-GUIDE image sizes match skills/cirg-image-edit/references/formats.md', () => {
-  const root = new URL('..', import.meta.url).pathname;
+  const root = fileURLToPath(new URL('..', import.meta.url));
   const formats = fs.readFileSync(path.join(root, 'skills/cirg-image-edit/references/formats.md'), 'utf8');
   const guide = fs.readFileSync(path.join(root, 'guides/PHOTO-GUIDE.md'), 'utf8');
   const rows = [...formats.matchAll(/^\| ([a-z-]+) \| (\d+x\d+) \|/gm)];

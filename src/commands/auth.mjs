@@ -128,7 +128,7 @@ export default async function auth({ args, flags, cwd }) {
   }
 
   if (!flags.terminal && !process.stdin.isTTY) {
-    console.log('To connect your accounts, ask your agent to set you up (the cirg-setup skill opens a credentials widget in the chat).');
+    console.log('Accounts are connected through the cirg-setup skill: ask your agent to set you up. It shows a credentials widget, and the person pastes the command it builds: npm run cirg:auth -- <notion|ahrefs|wp ...> --from-env (npm run cirg:auth -- --describe lists the fields). Without a terminal this command cannot ask for values.');
     return 1;
   }
 
