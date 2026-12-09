@@ -6,13 +6,19 @@ import { RELATED_LIMIT, MAX_RELATED_SEEDS, normalizeKeyword, sendable, passes, r
 export async function buildRelated({ ahrefs, seeds, known = new Set(), now = new Date() }) {
   const unique = [...new Set(seeds.map(normalizeKeyword).filter((k) => k && sendable(k)))];
   const chosen = unique.slice(0, MAX_RELATED_SEEDS);
-  const seen = new Set([...unique, ...known]);
+  const base = new Set([...unique, ...known]); // left out everywhere; an idea may still show under several seeds
   const out = [];
 
   for (const seed of chosen) {
     let r = await ahrefs.relatedTerms(seed, 'US', { limit: RELATED_LIMIT });
     if (!r.ok) r = await ahrefs.relatedTerms(seed, 'US', { limit: RELATED_LIMIT }); // one retry (may spend units again)
-    if (!r.ok) throw new Error(`Ahrefs related keywords failed for "${seed}" (${r.reason}). Nothing was saved; run it again.`);
+    if (!r.ok) {
+      // Seeds done before this one already spent units: hand them back so the caller can keep them.
+      const err = new Error(`Ahrefs related keywords failed for "${seed}" (${r.reason}).`);
+      err.partial = out;
+      throw err;
+    }
+    const seen = new Set(base);
     const ideas = [];
     for (const i of r.ideas) {
       const k = normalizeKeyword(i.keyword);

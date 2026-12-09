@@ -157,3 +157,33 @@ test('buildRelated: at most 5 seeds, a failed call throws', async () => {
   const bad = { async relatedTerms() { return { ok: false, reason: 'status 500' }; } };
   await assert.rejects(buildRelated({ ahrefs: bad, seeds: ['one seed'] }), /related keywords failed/);
 });
+
+import { createAhrefs } from '../src/ahrefs.mjs';
+import keywordsCommand from '../src/commands/keywords.mjs';
+
+test('relatedTerms: request parameters and response parsing', async () => {
+  let url;
+  const fetchImpl = async (u) => { url = new URL(u); return { ok: true, status: 200, headers: new Headers(), json: async () => ({ keywords: [{ keyword: 'Beef Stew Recipe', volume: 4000, difficulty: 12 }, { volume: 1 }, { keyword: 'no numbers' }] }) }; };
+  const r = await createAhrefs({ key: 'k', fetchImpl, pauseMs: 0 }).relatedTerms('beef stew', 'US', { limit: 20 });
+  assert.equal(url.pathname, '/v3/keywords-explorer/related-terms');
+  assert.deepEqual(Object.fromEntries(url.searchParams), { select: 'keyword,volume,difficulty', country: 'US', keywords: 'beef stew', order_by: 'volume:desc', limit: '20' });
+  assert.deepEqual(r.ideas, [{ keyword: 'beef stew recipe', sv: 4000, kd: 12 }, { keyword: 'no numbers', sv: null, kd: null }]);
+});
+
+test('buildRelated: an idea shows under every seed; a failure hands back finished seeds', async () => {
+  const ahrefs = { async relatedTerms(seed) { return seed === 'third seed' ? { ok: false, reason: 'status 500' } : { ok: true, ideas: [{ keyword: 'shared idea', sv: 2000, kd: 10 }] }; } };
+  const res = await buildRelated({ ahrefs, seeds: ['first seed', 'second seed'] });
+  assert.deepEqual(res.seeds.map((s) => s.ideas.length), [1, 1]);
+  await assert.rejects(buildRelated({ ahrefs, seeds: ['first seed', 'third seed'] }), (e) => e.partial.length === 1 && e.partial[0].seed === 'first seed');
+});
+
+test('keywords related-estimate and related: exit codes and no-seed case', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-rel-'));
+  const quiet = async (args) => { const log = console.log; console.log = () => {}; try { return await keywordsCommand({ args, cwd: dir }); } finally { console.log = log; } };
+  fs.writeFileSync(path.join(dir, 'ok.txt'), 'beef stew\nchicken curry\n');
+  fs.writeFileSync(path.join(dir, 'bad.txt'), 'a,b\n');
+  assert.equal(await quiet(['related-estimate', 'ok.txt']), 0);
+  assert.equal(await quiet(['related-estimate', 'bad.txt']), 3);
+  assert.equal(await quiet(['related', 'bad.txt']), 3); // no Ahrefs call, no files
+  assert.equal(fs.existsSync(path.join(dir, 'results')), false);
+});

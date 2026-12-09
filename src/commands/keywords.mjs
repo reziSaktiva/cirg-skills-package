@@ -55,12 +55,25 @@ export default async function keywords({ args, cwd }) {
   if (sub === 'related') {
     if (!file) throw new Error(USAGE);
     const seeds = readKeywordList(readText(cwd, file));
-    if (!seeds.length) { out({ seeds: [] }); return 3; }
+    if (!seeds.map(normalizeKeyword).some((k) => k && sendable(k))) { out({ willSearch: 0 }); return 3; } // nothing can be searched
     const env = loadEnv(cwd);
     need(env, ['AHREFS_API_KEY']);
     const known = new Set(readResults(cwd).map((r) => normalizeKeyword(r.keyword)));
-    const res = await buildRelated({ ahrefs: createAhrefs({ key: env.AHREFS_API_KEY }), seeds, known });
     const dir = path.join(cwd, 'results', 'keywords');
+    let res;
+    try {
+      res = await buildRelated({ ahrefs: createAhrefs({ key: env.AHREFS_API_KEY }), seeds, known });
+    } catch (e) {
+      if (e.partial?.length) { // keep what was already paid for, so a rerun only needs the rest
+        fs.mkdirSync(dir, { recursive: true });
+        const partialFile = path.join(dir, `related-${stampOf(new Date().toISOString())}-partial.md`);
+        fs.writeFileSync(partialFile, renderRelated({ seeds: e.partial }));
+        e.message += ` Ideas for ${e.partial.map((s) => `"${s.seed}"`).join(', ')} were kept in ${path.relative(cwd, partialFile)}. Run it again with only the other keywords.`;
+      } else {
+        e.message += ' Nothing was saved; run it again.';
+      }
+      throw e;
+    }
     fs.mkdirSync(dir, { recursive: true });
     const jsonFile = path.join(dir, `related-${stampOf(res.createdAt)}.json`);
     const tableFile = jsonFile.replace(/\.json$/, '.md');
