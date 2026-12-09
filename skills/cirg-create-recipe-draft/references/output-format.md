@@ -1,6 +1,6 @@
 # Output format
 
-You write one file, `results/drafts/<slug>.json`. `npm run cirg:wp validate` checks it and `npm run cirg:wp create-draft` sends it. The editor never sees the JSON; they see the message from SKILL.md step 6.
+You write one file, `results/drafts/<slug>.json`. `npm run cirg:wp validate` checks it and `npm run cirg:wp create-draft` sends it. The editor never sees the JSON; they see the message from SKILL.md Step 9.
 
 ```json
 {
