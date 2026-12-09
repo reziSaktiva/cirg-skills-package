@@ -75,4 +75,9 @@ export const joinRelated = (list) => list.join(', ');
 export const cleanIdeas = (seed, ideas) => [...new Set((ideas ?? []).map(normalizeKeyword).filter((k) => k && sendable(k) && k !== normalizeKeyword(seed)))];
 
 // add: keep what is saved and append the new ones; replace: only the new ones.
-export const mergeRelated = (saved, wanted, mode) => (mode === 'replace' ? wanted : [...saved, ...wanted.filter((w) => !saved.includes(w))]);
+// Repeats are found ignoring case, so "Easy Beef Stew" typed by hand in Notion is not added a second time.
+export const mergeRelated = (saved, wanted, mode) => {
+  if (mode === 'replace') return wanted;
+  const have = new Set(saved.map((s) => s.toLowerCase()));
+  return [...saved, ...wanted.filter((w) => !have.has(w.toLowerCase()))];
+};

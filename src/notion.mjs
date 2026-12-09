@@ -95,4 +95,3 @@ export function parseRow(page) {
     related: splitRelated(plain(p[RELATED_COLUMN[0]]?.rich_text)),
   };
 }
-

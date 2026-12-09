@@ -136,3 +136,34 @@ test('results file: an old file without the column still reads and gains it on t
   assert.equal(readResults(d)[0].related_keywords, 'easy beef stew');
   assert.match(fs.readFileSync(path.join(d, 'results/keywords/keyword-results.csv'), 'utf8').split('\n')[0], /,related_keywords$/);
 });
+
+import { mergeRelated } from '../src/keywords/rules.mjs';
+import keywordsCommand from '../src/commands/keywords.mjs';
+
+test('mergeRelated: add ignores case when looking for repeats, replace takes only the new ones', () => {
+  assert.deepEqual(mergeRelated(['Easy Beef Stew', 'old idea'], ['easy beef stew', 'new idea'], 'add'), ['Easy Beef Stew', 'old idea', 'new idea']);
+  assert.deepEqual(mergeRelated(['old idea'], ['new idea'], 'replace'), ['new idea']);
+});
+
+test('keywords related-save command: exit 0 on save, exit 4 when a choice is needed, usage error for a bad mode', async () => {
+  const d = folder();
+  saveResults(d, [approved('beef stew')]);
+  const picks = (ideas) => { const f = path.join(d, 'picks.json'); fs.writeFileSync(f, JSON.stringify({ 'beef stew': ideas })); return f; };
+  const run = async (...args) => {
+    const lines = [];
+    const log = console.log;
+    console.log = (s) => lines.push(s);
+    try { return { code: await keywordsCommand({ args, cwd: d }), out: JSON.parse(lines.join('')) }; } finally { console.log = log; }
+  };
+  const first = await run('related-save', picks(['easy beef stew']));
+  assert.equal(first.code, 0);
+  assert.equal(first.out.results[0].result, 'Saved');
+  const ask = await run('related-save', picks(['beef stew with dumplings']));
+  assert.equal(ask.code, 4);
+  assert.equal(ask.out.needsChoice[0].saved[0], 'easy beef stew');
+  assert.equal(readResults(d)[0].related_keywords, 'easy beef stew');
+  const add = await run('related-save', picks(['beef stew with dumplings']), 'add');
+  assert.equal(add.code, 0);
+  assert.equal(readResults(d)[0].related_keywords, 'easy beef stew, beef stew with dumplings');
+  await assert.rejects(run('related-save', picks(['x idea']), 'merge'), /Usage: cirg keywords/);
+});
