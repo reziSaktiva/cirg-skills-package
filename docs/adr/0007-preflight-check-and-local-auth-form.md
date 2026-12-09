@@ -1,6 +1,6 @@
 # 0007. Preflight `cirg check` and a local browser form for credentials
 
-Status: accepted
+Status: partly superseded by ADR 0017 (the preflight `cirg check` stays; the local browser form is removed)
 
 Step 1 of every skill is `npm run cirg:check <skill>` (the CLI is installed in the working folder by `init`), returning JSON of missing/invalid variables (with a cheap live test call). If any are missing the skill stops, tells the admin which `cirg auth <service>` to run, and re-checks. Every `cirg` command also fails with the same machine-readable "missing credential" error as a backstop.
 

@@ -19,7 +19,7 @@ export function createAhrefs({ key, fetchImpl = fetch, pauseMs = 1100 }) {
       await sleep((Number(res.headers?.get?.('retry-after')) || 5) * 1000);
       return get(path, params, attempt + 1);
     }
-    if (res.status === 401) throw new AhrefsAuthError('Ahrefs rejected the API key. Run: npm run cirg:auth ahrefs');
+    if (res.status === 401) throw new AhrefsAuthError('Ahrefs rejected the API key. Say "connect ahrefs" to open the credentials widget (cirg-setup skill).');
     if (res.status === 403) throw new AhrefsPlanError('Ahrefs says this key cannot use the API. Check that the plan includes API access and that the key is an API v3 key.');
     const json = await res.json().catch(() => ({}));
     if (!res.ok) return { ok: false, reason: `status ${res.status}${json.error ? `: ${json.error}` : ''}` };

@@ -40,7 +40,7 @@ export function createNotion({ token, fetchImpl = fetch, pauseMs = 350 }) {
       await sleep((Number(res.headers?.get?.('retry-after')) || 2) * 1000);
       return call(method, path, body, attempt + 1);
     }
-    if (res.status === 401) throw new Error('Notion rejected the token. Run: npm run cirg:auth notion');
+    if (res.status === 401) throw new Error('Notion rejected the token. Say "connect notion" to open the credentials widget (cirg-setup skill).');
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(`Notion ${res.status}: ${json.message ?? 'request failed'}`);
     if (pauseMs) await sleep(pauseMs);

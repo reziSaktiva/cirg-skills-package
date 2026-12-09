@@ -40,7 +40,7 @@ export default async function wp({ args, cwd }) {
 
   const env = loadEnv(cwd);
   const missing = ['WP_USER', 'WP_APP_PASSWORD'].filter((k) => !env[k]);
-  if (missing.length) throw new Error(`Missing in .env: ${missing.join(', ')}. Run: npm run cirg:auth wp`);
+  if (missing.length) throw new Error(`Missing in .env: ${missing.join(', ')}. Say "connect wp" to open the credentials widget (cirg-setup skill).`);
   const result = await createDraft({ wp: createWp({ url: WP_URL, user: env.WP_USER, password: env.WP_APP_PASSWORD }), draft });
   result.warnings = [...warnings, ...result.warnings];
   console.log(JSON.stringify(result, null, 2));

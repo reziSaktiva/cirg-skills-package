@@ -23,22 +23,9 @@ First time here, or something is missing? Say **"set me up"**.
 
 You need Notion, Ahrefs and WordPress details once. Choose one way. Never paste a secret into the chat.
 
-**Way 1: the browser form (easiest).** In a terminal inside this folder, run one command. A form opens, you type the secrets there, each account is checked and saved, and the form closes by itself when everything is connected:
+**Way 1: the form in your agent (easiest).** Say **"set me up"** (or **"connect wp"**, **"connect notion"**, **"connect ahrefs"**). Your agent shows a form right in the chat. Fill in the accounts you have, press **Build command**, then **Copy command**, and paste it into the Terminal panel of this app (inside this folder) and press Enter. Each account is checked and saved to `.env`. Press **I ran it** when it finishes. What you type stays in the form: your agent never sees it.
 
-```bash
-npm run cirg:auth
-```
-
-That connects every account that is not set yet, in one form. Fill in one and press its own **Save** button, or fill in several and press **Save all**. To do just one or two, name them:
-
-```bash
-npm run cirg:auth wp
-npm run cirg:auth notion ahrefs
-```
-
-No browser (for example over SSH)? Add the flag after `--`: `npm run cirg:auth -- --terminal`. Without the `--`, npm drops it.
-
-Your agent can also tell you which one is missing: say **"set me up"**. To see what is ready at any time, run `npm run cirg:doctor`.
+To see what is ready at any time, run `npm run cirg:doctor`.
 
 **Way 2: edit the file yourself.** Copy `.env.example` to `.env` in this folder, then fill in the values. Each line has a comment saying where to find it.
 
@@ -52,5 +39,5 @@ The Ahrefs API key comes from the team lead through the password manager. Notion
 
 - Answer the agent's questions one at a time. It asks only what it cannot work out.
 - The agent never invents quantities, times or steps. Anything it was unsure about is listed under **Please check** at the end. Read that list.
-- Passwords are typed only into the browser form that opens. Never paste a secret into the chat.
+- Passwords are typed only into the form your agent shows. Never paste a secret into a chat message.
 - Stuck? See `TROUBLESHOOTING.md`.

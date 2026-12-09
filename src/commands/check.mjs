@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnv } from '../env.mjs';
-import { SERVICES, SKILL_SERVICES, SKILL_OPTIONAL_SERVICES } from '../services.mjs';
+import { SERVICES, SKILL_SERVICES, SKILL_OPTIONAL_SERVICES, connectHint } from '../services.mjs';
 import { missingFonts } from '../images/text.mjs';
 
 const REFERENCE_MAX_AGE_DAYS = 7;
@@ -24,12 +24,12 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
     const svc = SERVICES[name];
     const absent = svc.fields.filter((f) => !env[f.key]).map((f) => f.key);
     if (absent.length) {
-      missing.push({ service: name, vars: absent, fix: `npm run cirg:auth ${name}` });
+      missing.push({ service: name, vars: absent, fix: connectHint(name) });
       continue;
     }
     if (!offline) {
       const r = await svc.verify(env);
-      if (!r.ok) invalid.push({ service: name, reason: r.reason ?? 'Check failed.', fix: `npm run cirg:auth ${name}` });
+      if (!r.ok) invalid.push({ service: name, reason: r.reason ?? 'Check failed.', fix: connectHint(name) });
     }
   }
   const out = { skill, ok: !missing.length && !invalid.length, missing, invalid };
@@ -39,7 +39,7 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
     for (const name of SKILL_OPTIONAL_SERVICES[skill]) {
       const svc = SERVICES[name];
       const absent = svc.fields.filter((f) => !env[f.key]).map((f) => f.key);
-      const fix = `npm run cirg:auth ${name}`;
+      const fix = connectHint(name);
       if (absent.length) { out.optional.push({ service: name, status: 'missing', vars: absent, fix }); continue; }
       const r = offline ? { ok: true } : await svc.verify(env);
       out.optional.push(r.ok ? { service: name, status: 'ready' } : { service: name, status: 'invalid', reason: r.reason ?? 'Check failed.', fix });

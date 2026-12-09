@@ -17,7 +17,7 @@ Read https://raw.githubusercontent.com/reziSaktiva/cirg-skills-package/main/guid
 Never ask me for a password or key in this chat and never read the .env file.
 ```
 
-3. Answer the agent's questions. Click the options it shows. When the browser form opens, type your passwords there, never in the chat.
+3. Answer the agent's questions. Click the options it shows. When the agent shows the credentials form, type your passwords there, never in a chat message.
 
 You end with a **READY / NOT READY** summary per skill. You can run `npm run cirg:doctor` in the folder at any time to see it again.
 
@@ -54,7 +54,7 @@ A menu asks which AI agents you use (arrow keys and space to select, Enter to co
 
 1. Open the **cirg-work** folder in your agent.
 2. Type **set me up** (any agent), or pick `cirg-setup` from the skills list or type `/cirg-setup` if your agent supports it.
-3. The agent runs the doctor, then asks whether you want to connect all accounts in one form or one at a time. A browser form opens for each password: type secrets there, never in the chat. The agent never sees them.
+3. The agent runs the doctor, then shows one form in the chat for the accounts that are not connected. Fill in what you have, copy the command it builds and paste it into the Terminal panel of the app. The agent never sees your secrets.
 4. When the doctor says **READY**, you can use the skills (see below). If it says **NOT READY**, it names the one thing to fix; fix it and run `npm run cirg:doctor` again.
 
 You need:
@@ -63,7 +63,7 @@ You need:
 - A Notion connection with access to the keywords table, step by step in `guides/NOTION-SETUP.md`.
 - The Ahrefs API key from the team lead, through the password manager.
 
-Without an agent: run `npm run cirg:auth` in the work folder (all accounts in one form), or copy `.env.example` to `.env` and fill it in. Then run `npm run cirg:doctor`.
+Without an agent: copy `.env.example` to `.env` and fill it in. Then run `npm run cirg:doctor`.
 
 ### Use them
 
@@ -87,7 +87,7 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | Command | Status |
 | --- | --- |
 | `cirg init [--agent claude\|agents\|all]` | done |
-| `npm run cirg:auth [all\|notion\|ahrefs\|wp ...]`; flags go after `--`: `npm run cirg:auth -- --terminal` (also `--no-verify`, `--no-open`) | done (no name = every service not set yet; one form, one or bulk save, closes itself when done) |
+| `npm run cirg:auth -- <notion, ahrefs or wp> --from-env` and `npm run cirg:auth -- --describe [names]`; flags go after `--` (also `--no-verify`, and `--terminal` for hidden prompts) | done (`--from-env` reads the fields from environment variables, verifies and writes `.env`; the setup widget builds this command. `--describe` prints field names and connected state, never values) |
 | `cirg doctor [--offline] [--json]` | done (READY / NOT READY per skill, one fix per problem; never prints values) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |
