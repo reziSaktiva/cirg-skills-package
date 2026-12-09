@@ -74,10 +74,22 @@ export function installCli(cwd, { spec = process.env.CIRG_SPEC, spawn = spawnSyn
   return { ok: r.status === 0, target };
 }
 
+// Skills that were renamed or removed: an upgrade deletes their old folders so the agent never sees two skills for one job.
+export const RETIRED_SKILLS = ['cirg-recipe-draft'];
+
+// Interactive installs let the `skills` tool pick the agent folders, so look in every hidden folder for old copies.
+export function removeRetiredSkills(cwd) {
+  for (const d of fs.readdirSync(cwd, { withFileTypes: true })) {
+    if (!d.isDirectory() || !d.name.startsWith('.')) continue;
+    for (const old of RETIRED_SKILLS) fs.rmSync(path.join(cwd, d.name, 'skills', old), { recursive: true, force: true });
+  }
+}
+
 export function installSkills(cwd, agent = 'auto') {
   const targets = resolveAgents(cwd, agent).map((a) => TARGETS[a]);
   const names = fs.readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   for (const t of targets) {
+    for (const old of RETIRED_SKILLS) fs.rmSync(path.join(cwd, t, old), { recursive: true, force: true });
     for (const name of names) {
       const dest = path.join(cwd, t, name);
       fs.rmSync(dest, { recursive: true, force: true });
@@ -127,7 +139,7 @@ export function copyGuides(cwd) {
 
 // Each skill that writes files gets results/<folder>/README.md, so editors see where output goes.
 // Never overwrites a README that is already there.
-export const RESULT_FOLDERS = { 'cirg-keyword-research': 'keywords', 'cirg-recipe-draft': 'drafts', 'cirg-image-edit': 'images', 'cirg-video-edit': 'videos' };
+export const RESULT_FOLDERS = { 'cirg-keyword-research': 'keywords', 'cirg-create-recipe-draft': 'drafts', 'cirg-image-edit': 'images', 'cirg-video-edit': 'videos' };
 
 export function createResultFolders(cwd) {
   const made = [];
@@ -156,6 +168,7 @@ export default async function init({ flags, cwd }) {
       console.error('\nNo agent was selected, so no skills were installed. Run the same install command again and press space to select at least one agent, then Enter.');
       return 1;
     }
+    removeRetiredSkills(cwd);
     names = fs.readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
     targets = ['the agent folders you chose'];
   } else {

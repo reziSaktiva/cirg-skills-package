@@ -61,7 +61,7 @@ You need:
 
 - Your own WordPress username and an application password (wp-admin, Users, your profile, Application Passwords, name it "cirg", Add; shown once). The site address is fixed to `https://wp.cookitrealgood.com`, so there is no URL to type.
 - A Notion connection with access to the keywords table, step by step in `guides/NOTION-SETUP.md`.
-- The DataForSEO login and password from the team lead, through the password manager.
+- The Ahrefs API key from the team lead, through the password manager.
 
 Without an agent: run `npm run cirg:auth` in the work folder (all accounts in one form), or copy `.env.example` to `.env` and fill it in. Then run `npm run cirg:doctor`.
 
@@ -69,7 +69,7 @@ Without an agent: run `npm run cirg:auth` in the work folder (all accounts in on
 
 Ask Claude in the **cirg-work** folder:
 
-- "do keyword research" (checks the keywords you marked AI Processing in Notion)
+- "do keyword research" (then send your keywords, typed or as a CSV)
 - "draft a post for this recipe" (then send the recipe document)
 - "make the images for this folder of photos"
 - "make the reel and story from this folder of raw videos" (a `side` and a `top` folder inside; silent videos for now)
@@ -80,18 +80,18 @@ When the team lead announces a new version, run the command from step 2 again in
 
 ### If something goes wrong
 
-Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into your work folder) and `guides/NOTION-SETUP.md`. Start with `guides/START-HERE.md` for the full flow, recipe template, photo guide and publish checklist.
+Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into your work folder) and `guides/NOTION-SETUP.md`. Start with `guides/START-HERE.md` for the full flow, `guides/KEYWORD-RESEARCH.md` for keyword research, recipe template, photo guide and publish checklist.
 
 ## Commands
 
 | Command | Status |
 | --- | --- |
 | `cirg init [--agent claude\|agents\|all]` | done |
-| `npm run cirg:auth [all\|notion\|dataforseo\|wp ...]`; flags go after `--`: `npm run cirg:auth -- --terminal` (also `--no-verify`, `--no-open`) | done (no name = every service not set yet; one form, one or bulk save, closes itself when done) |
+| `npm run cirg:auth [all\|notion\|ahrefs\|wp ...]`; flags go after `--`: `npm run cirg:auth -- --terminal` (also `--no-verify`, `--no-open`) | done (no name = every service not set yet; one form, one or bulk save, closes itself when done) |
 | `cirg doctor [--offline] [--json]` | done (READY / NOT READY per skill, one fix per problem; never prints values) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |
-| `cirg keywords plan` / `apply <file>` | done, not tried live (ADR 0009) |
+| `cirg keywords check` / `run` / `related` / `related-save` / `related-notion` / `save` / `notion` | built, not tried against a live Ahrefs key (ADR 0016) |
 | `cirg images plan <folder>` / `apply [plan] [--only=roles]` | done, tuned against the chocolate fudge cake examples; not yet tried with real source photos |
 | `cirg video plan <folder>` / `frames [plan] [--rendered]` / `apply [plan] [--only=reel,story]` | v1 done and tested on generated clips and on two real runs of the Air Fryer Garlic Bread footage (1080p); 4K or HEVC encode speed and rotated phone clips are not checked yet. See `docs/video-handoff.md` |
 | `cirg wp validate` / `create-draft <file>` | done, tried live with one draft (ADR 0010, 0004) |
@@ -104,16 +104,16 @@ node bin/cirg.mjs --help
 ```
 
 Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Runtime dependencies: `sharp` and `opentype.js` (ADR 0011) and `ffmpeg-static` (ADR 0014); Node 20+. The package bundles the brand fonts (ADR 0013).
-Skills: cirg-keyword-research, cirg-recipe-draft, cirg-image-edit, cirg-video-edit, cirg-setup (onboarding).
-`cirg-recipe-draft` rules are ported (template, block markup, output format); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.
+Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-image-edit, cirg-video-edit, cirg-setup (onboarding).
+`cirg-create-recipe-draft` rules are ported (template, block markup, output format); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.
 
 ## Release
 
 ```bash
 npm test
-# the version is bumped for you when you open the release PR
+# a version bump PR into staging is opened for you when you open the release PR; merge it first
 ```
 
-Open a PR into `staging` and test. The version follows semantic versioning (`MAJOR.MINOR.PATCH`) and is picked from the branch types merged since `main`: `feat/` = minor (new feature), `fix/` = patch, a breaking change (`feat!/…` or `BREAKING CHANGE` in a PR title) = major, and anything else (`docs`, `chore`, `style`, `refactor`, `test`, `ci`) = no bump, so no tag and no GitHub Release. A `minor` or `major` label on the release PR can raise it. Merge `staging` into `main`: the "Tag release" GitHub Action creates tag `v<version>` and a GitHub Release with generated notes (skipped if the tag exists, so a merge with no feat or fix makes neither). A tag is only a version marker in git; the Release is the page on the repo's Releases tab. The install command has no version: editors always get `main`, and tags are for rollback (`...git#v<version> init`).
+Open a PR into `staging` and test. The version follows semantic versioning (`MAJOR.MINOR.PATCH`) and is picked from the branch types merged since `main`: `feat/` = minor (new feature), `fix/` = patch, a breaking change (`feat!/…` or `BREAKING CHANGE` in a PR title) = major, and anything else (`docs`, `chore`, `style`, `refactor`, `test`, `ci`) = no bump, so no tag and no GitHub Release. A `minor` or `major` label on the release PR can raise it. Because `staging` only takes pull requests, the bump arrives as a PR named `chore: bump version to <version>`: merge it into `staging`, then merge the release PR. Merge `staging` into `main`: the "Tag release" GitHub Action creates tag `v<version>` and a GitHub Release with generated notes (skipped if the tag exists, so a merge with no feat or fix makes neither). A tag is only a version marker in git; the Release is the page on the repo's Releases tab. The install command has no version: editors always get `main`, and tags are for rollback (`...git#v<version> init`).
 
 Admins get it through the private GitHub repo (no npm publish): add them under Settings → Collaborators.

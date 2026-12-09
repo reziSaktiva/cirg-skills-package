@@ -33,17 +33,19 @@ export const SERVICES = {
       return { ok: false, reason: r.reason ?? `Notion answered ${r.status}.` };
     },
   },
-  dataforseo: {
-    label: 'DataForSEO',
+  ahrefs: {
+    label: 'Ahrefs',
     fields: [
-      { key: 'DATAFORSEO_LOGIN', label: 'DataForSEO API login', secret: false, help: 'app.dataforseo.com, then API Access. Get it from your team lead.' },
-      { key: 'DATAFORSEO_PASSWORD', label: 'DataForSEO API password', secret: true, help: 'The API password, not your website password.' },
+      { key: 'AHREFS_API_KEY', label: 'Ahrefs API key', secret: true, help: 'app.ahrefs.com, Account settings, API keys, create an API v3 key. The plan must include API access (Lite or higher). Get it from your team lead.' },
     ],
     async verify(env) {
-      const r = await ping('https://api.dataforseo.com/v3/appendix/user_data', { Authorization: basic(env.DATAFORSEO_LOGIN, env.DATAFORSEO_PASSWORD) });
+      const r = await ping('https://api.ahrefs.com/v3/subscription-info/limits-and-usage', { Authorization: `Bearer ${env.AHREFS_API_KEY}`, Accept: 'application/json' });
       if (r.ok) return r;
-      if (r.status === 401) return { ok: false, reason: 'DataForSEO rejected the login or password.' };
-      return { ok: false, reason: r.reason ?? `DataForSEO answered ${r.status}.` };
+      if (r.status === 401) return { ok: false, reason: 'Ahrefs rejected the API key.' };
+      if (r.status === 403) return { ok: false, reason: 'Ahrefs accepted the key but says it cannot use the API. Check that the plan includes API access.' };
+      // This ping path is not confirmed against a live key: a missing page or an Ahrefs outage must not block a valid key.
+      if (r.status === 404 || r.status >= 500) return { ok: true, status: r.status, warning: `Ahrefs answered ${r.status} to the key check; the key could not be confirmed.` };
+      return { ok: false, reason: r.reason ?? `Ahrefs answered ${r.status}.` };
     },
   },
   wp: {
@@ -63,8 +65,14 @@ export const SERVICES = {
 
 // Which services each skill needs.
 export const SKILL_SERVICES = {
-  'cirg-keyword-research': ['notion', 'dataforseo'],
-  'cirg-recipe-draft': ['wp'],
+  'cirg-keyword-research': ['notion', 'ahrefs'],
+  'cirg-create-recipe-draft': [],
   'cirg-image-edit': [],
   'cirg-video-edit': [],
+};
+
+// Services a skill can use but does not need to start. A missing one never blocks the skill; it only limits one step.
+// Recipe draft: WordPress is only needed to send the draft to the site, Notion only to look up keywords.
+export const SKILL_OPTIONAL_SERVICES = {
+  'cirg-create-recipe-draft': ['notion', 'wp'],
 };

@@ -27,7 +27,7 @@ Find what you see, do the fix. For anything else, tell your agent **"set me up"*
 
 | You see | Do this |
 | --- | --- |
-| "No keywords are waiting" | In Notion set Keyword Status to **AI Processing** on the keywords you want, then ask again |
+| "Ahrefs says this key cannot use the API" | The Ahrefs plan needs API access (Lite or higher). Ask the team lead |
 | The agent says the references are missing or stale | Let it refresh them, or say "refresh the references" |
 | "The website is not ready for automatic drafts" | Ask whoever manages the website to install the draft plugin |
 | A slug already exists | Pick the variant title and slug the agent offers |

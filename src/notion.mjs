@@ -1,16 +1,27 @@
 // Minimal Notion REST client for the keywords table. Pinned to a stable API version.
+import { splitRelated, joinRelated } from './keywords/rules.mjs';
+export { splitRelated, joinRelated };
 const VERSION = '2022-06-28';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const COLUMNS = {
   keyword: ['Focus Keyword', 'title'],
-  status: ['Keyword Status', 'select'],
   kd: ['KD', 'number'],
   sv: ['SV', 'number'],
   country: ['Country (Ahref)', 'multi_select'],
   note: ['Note', 'rich_text'],
 };
-export const STATUS = { queue: 'AI Processing', review: 'In Review', rejected: 'Rejected' };
+
+// Optional column: the related keywords of a focus keyword, one text cell, comma-separated. The table works without it;
+// it is only needed once related keywords are saved (see relatedColumnProblem).
+export const RELATED_COLUMN = ['Related Keywords', 'rich_text'];
+
+export function relatedColumnProblem(db) {
+  const p = db.properties?.[RELATED_COLUMN[0]];
+  if (!p) return `The table is missing the column "${RELATED_COLUMN[0]}" (type text).`;
+  if (p.type !== RELATED_COLUMN[1]) return `The column "${RELATED_COLUMN[0]}" must be type text (it is ${p.type}).`;
+  return null;
+}
 
 export function normalizeId(id) {
   const m = String(id).replace(/-/g, '').match(/[0-9a-f]{32}/i);
@@ -40,12 +51,15 @@ export function createNotion({ token, fetchImpl = fetch, pauseMs = 350 }) {
     getDatabase: (id) => call('GET', `/databases/${normalizeId(id)}`),
     getPage: (id) => call('GET', `/pages/${id}`),
     updatePage: (id, properties) => call('PATCH', `/pages/${id}`, { properties }),
-    async queryQueue(id, limit) {
-      const out = await call('POST', `/databases/${normalizeId(id)}/query`, {
-        filter: { property: COLUMNS.status[0], select: { equals: STATUS.queue } },
-        page_size: limit,
+    createPage: (databaseId, properties) => call('POST', '/pages', { parent: { database_id: normalizeId(databaseId) }, properties }),
+    // Rows whose Focus Keyword matches (case and extra spaces ignored): `contains` narrows, the exact match is checked here.
+    async findByKeyword(databaseId, keyword) {
+      const out = await call('POST', `/databases/${normalizeId(databaseId)}/query`, {
+        filter: { property: COLUMNS.keyword[0], title: { contains: keyword } },
+        page_size: 25,
       });
-      return { pages: out.results, hasMore: !!out.has_more };
+      const norm = (t) => String(t).trim().replace(/\s+/g, ' ').toLowerCase();
+      return out.results.map(parseRow).filter((r) => norm(r.keyword) === norm(keyword));
     },
   };
 }
@@ -58,8 +72,6 @@ export function checkSchema(db) {
     if (!props[name]) problems.push(`The table is missing the column "${name}".`);
     else if (props[name].type !== type) problems.push(`The column "${name}" must be type ${type} (it is ${props[name].type}).`);
   }
-  const opts = optionNames(db, COLUMNS.status[0]);
-  for (const s of Object.values(STATUS)) if (props[COLUMNS.status[0]] && !opts.includes(s)) problems.push(`Keyword Status has no "${s}" choice yet.`);
   return problems;
 }
 
@@ -75,11 +87,11 @@ export function parseRow(page) {
   return {
     pageId: page.id,
     keyword: plain(p[COLUMNS.keyword[0]]?.title).trim(),
-    status: p[COLUMNS.status[0]]?.select?.name ?? null,
     kd: p[COLUMNS.kd[0]]?.number ?? null,
     sv: p[COLUMNS.sv[0]]?.number ?? null,
     country: (p[COLUMNS.country[0]]?.multi_select ?? []).map((o) => o.name),
     noteRich: p[COLUMNS.note[0]]?.rich_text ?? [],
     note: plain(p[COLUMNS.note[0]]?.rich_text),
+    related: splitRelated(plain(p[RELATED_COLUMN[0]]?.rich_text)),
   };
 }

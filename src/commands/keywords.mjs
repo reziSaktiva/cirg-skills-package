@@ -2,42 +2,161 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnv } from '../env.mjs';
 import { createNotion } from '../notion.mjs';
-import { createDfs } from '../dataforseo.mjs';
-import { buildPlan, renderMarkdown } from '../keywords/plan.mjs';
-import { applyPlan } from '../keywords/apply.mjs';
+import { createAhrefs } from '../ahrefs.mjs';
+import { findChecked, readKeywordList, readResults, saveResults, saveRelatedInResults, RESULT_FILE } from '../keywords/results.mjs';
+import { buildRun, renderRun, splitBatch } from '../keywords/run.mjs';
+import { buildRelated, renderRelated } from '../keywords/related.mjs';
+import { buildRows, approvedRows, pushToNotion, saveRelated, renderSummary } from '../keywords/save.mjs';
+import { estimateUnits, relatedUnits, normalizeKeyword, sendable, MAX_RELATED_SEEDS, RELATED_LIMIT } from '../keywords/rules.mjs';
+
+const USAGE = 'Usage: cirg keywords check <list> | estimate <list> | run <list> | related-estimate <list> | related <list> | save <run.json> <decisions.json> | notion <run.json> <decisions.json> | related-save <picks.json> [add|replace] | related-notion <picks.json> [add|replace] | lookup <keyword>';
 
 function need(env, keys) {
   const missing = keys.filter((k) => !env[k]);
   if (missing.length) throw new Error(`Missing in .env: ${missing.join(', ')}. Run: npm run cirg:check cirg-keyword-research`);
 }
+const readText = (cwd, f) => fs.readFileSync(path.resolve(cwd, f), 'utf8');
+const readJson = (cwd, f) => JSON.parse(readText(cwd, f));
+const out = (o) => console.log(JSON.stringify(o, null, 2));
+const stampOf = (iso) => iso.replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 
 export default async function keywords({ args, cwd }) {
-  const [sub, file] = args;
-  const env = loadEnv(cwd);
-  if (sub === 'plan') {
-    need(env, ['NOTION_TOKEN', 'NOTION_KEYWORDS_DB', 'DATAFORSEO_LOGIN', 'DATAFORSEO_PASSWORD']);
-    const plan = await buildPlan({
-      notion: createNotion({ token: env.NOTION_TOKEN }),
-      dfs: createDfs({ login: env.DATAFORSEO_LOGIN, password: env.DATAFORSEO_PASSWORD }),
-      databaseId: env.NOTION_KEYWORDS_DB,
-    });
-    const stamp = plan.createdAt.replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+  const [sub, file, file2] = args;
+
+  // Read one keyword's row from Notion (read only, spends nothing): its numbers and its related keywords.
+  if (sub === 'lookup') {
+    const keyword = args.slice(1).join(' ').trim();
+    if (!keyword) throw new Error(USAGE);
+    const env = loadEnv(cwd);
+    need(env, ['NOTION_TOKEN', 'NOTION_KEYWORDS_DB']);
+    const [row] = await createNotion({ token: env.NOTION_TOKEN }).findByKeyword(env.NOTION_KEYWORDS_DB, keyword);
+    if (!row) { out({ found: false, keyword }); return 3; }
+    out({ found: true, keyword: row.keyword, sv: row.sv, kd: row.kd, country: row.country, note: row.note, related: row.related });
+    return 0;
+  }
+
+  // Which of these keywords are in the result file already? Costs nothing.
+  if (sub === 'check') {
+    if (!file) throw new Error(USAGE);
+    const list = readKeywordList(readText(cwd, file));
+    const { notCheckable } = splitBatch(list);
+    out({ total: list.length, resultFile: RESULT_FILE, keywords: findChecked(cwd, list), notCheckable });
+    return list.length ? 0 : 3; // 3 = the list was empty
+  }
+
+  // What a run would cost. Its own command, not a flag, because npm drops flags that do not follow `--`. Spends nothing.
+  if (sub === 'estimate') {
+    if (!file) throw new Error(USAGE);
+    const list = readKeywordList(readText(cwd, file));
+    if (!list.length) { out({ willCheck: 0 }); return 3; }
+    const { batch, waiting, notCheckable } = splitBatch(list);
+    out({ willCheck: batch.length, waiting: waiting.length, notCheckable: notCheckable.length, estimatedUnits: estimateUnits(batch.length), spentUnits: 0 });
+    return 0;
+  }
+
+  // Optional: what finding related keywords would cost. Spends nothing.
+  if (sub === 'related-estimate') {
+    if (!file) throw new Error(USAGE);
+    const seeds = readKeywordList(readText(cwd, file)).map(normalizeKeyword).filter((k) => k && sendable(k));
+    const unique = [...new Set(seeds)];
+    out({ willSearch: Math.min(unique.length, MAX_RELATED_SEEDS), notSearched: Math.max(0, unique.length - MAX_RELATED_SEEDS), ideasPerKeyword: RELATED_LIMIT, estimatedUnits: relatedUnits(Math.min(unique.length, MAX_RELATED_SEEDS)), spentUnits: 0 });
+    return unique.length ? 0 : 3;
+  }
+
+  // Optional: ideas related to the given keywords, USA only (spends units). Writes related-<stamp>.json and .md.
+  if (sub === 'related') {
+    if (!file) throw new Error(USAGE);
+    const seeds = readKeywordList(readText(cwd, file));
+    if (!seeds.map(normalizeKeyword).some((k) => k && sendable(k))) { out({ willSearch: 0 }); return 3; } // nothing can be searched
+    const env = loadEnv(cwd);
+    need(env, ['AHREFS_API_KEY']);
+    const known = new Set(readResults(cwd).map((r) => normalizeKeyword(r.keyword)));
+    const dir = path.join(cwd, 'results', 'keywords');
+    let res;
+    try {
+      res = await buildRelated({ ahrefs: createAhrefs({ key: env.AHREFS_API_KEY }), seeds, known });
+    } catch (e) {
+      if (e.partial?.length) { // keep what was already paid for, so a rerun only needs the rest
+        fs.mkdirSync(dir, { recursive: true });
+        const partialFile = path.join(dir, `related-${stampOf(new Date().toISOString())}-partial.md`);
+        fs.writeFileSync(partialFile, renderRelated({ seeds: e.partial }));
+        e.message += ` Ideas for ${e.partial.map((s) => `"${s.seed}"`).join(', ')} were kept in ${path.relative(cwd, partialFile)}. Run it again with only the other keywords.`;
+      } else {
+        e.message += ' Nothing was saved; run it again.';
+      }
+      throw e;
+    }
+    fs.mkdirSync(dir, { recursive: true });
+    const jsonFile = path.join(dir, `related-${stampOf(res.createdAt)}.json`);
+    const tableFile = jsonFile.replace(/\.json$/, '.md');
+    fs.writeFileSync(jsonFile, JSON.stringify(res, null, 2));
+    fs.writeFileSync(tableFile, renderRelated(res));
+    out({ file: path.relative(cwd, jsonFile), tableFile: path.relative(cwd, tableFile), estimatedUnits: res.estimatedUnits, skippedSeeds: res.skippedSeeds, ideas: res.seeds.map((s) => ({ seed: s.seed, count: s.ideas.length })) });
+    return 0;
+  }
+
+  // Ask Ahrefs (spends units), filter, rank.
+  if (sub === 'run') {
+    if (!file) throw new Error(USAGE);
+    const list = readKeywordList(readText(cwd, file));
+    if (!list.length) { out({ counts: { checked: 0 } }); return 3; }
+    const env = loadEnv(cwd);
+    need(env, ['AHREFS_API_KEY']);
+    const run = await buildRun({ ahrefs: createAhrefs({ key: env.AHREFS_API_KEY }), keywords: list });
     const dir = path.join(cwd, 'results', 'keywords');
     fs.mkdirSync(dir, { recursive: true });
-    const jsonFile = path.join(dir, `keywords-${stamp}.json`);
-    const mdFile = jsonFile.replace(/\.json$/, '.md');
-    fs.writeFileSync(jsonFile, JSON.stringify(plan, null, 2));
-    fs.writeFileSync(mdFile, renderMarkdown(plan));
-    console.log(JSON.stringify({ planFile: path.relative(cwd, jsonFile), tableFile: path.relative(cwd, mdFile), counts: plan.counts, cost: plan.cost, moreWaiting: plan.moreWaiting, wroteToNotion: false }, null, 2));
-    return plan.counts.total === 0 ? 3 : 0; // 3 = nothing waiting in AI Processing
+    const runFile = path.join(dir, `run-${stampOf(run.createdAt)}.json`);
+    const tableFile = runFile.replace(/\.json$/, '.md');
+    fs.writeFileSync(runFile, JSON.stringify(run, null, 2));
+    fs.writeFileSync(tableFile, renderRun(run));
+    out({ runFile: path.relative(cwd, runFile), tableFile: path.relative(cwd, tableFile), counts: run.counts, estimatedUnits: run.estimatedUnits, waiting: run.waiting });
+    return 0;
   }
-  if (sub === 'apply') {
-    if (!file) throw new Error('Usage: cirg keywords apply <plan.json>');
+
+  // Record every outcome in the result file and write the summary table. Never touches Notion.
+  if (sub === 'save') {
+    if (!file || !file2) throw new Error(USAGE);
+    const run = readJson(cwd, file);
+    const rows = buildRows({ run, decisions: readJson(cwd, file2) });
+    const replaced = saveResults(cwd, rows);
+    const summaryFile = path.resolve(cwd, file).replace(/\.json$/, '-summary.md');
+    fs.writeFileSync(summaryFile, renderSummary(run, rows));
+    out({ resultFile: RESULT_FILE, summaryFile: path.relative(cwd, summaryFile), saved: rows.length, replaced, approved: rows.filter((r) => r.outcome === 'approved').length });
+    return 0;
+  }
+
+  // Put the approved keywords into Notion (create or update by Focus Keyword).
+  if (sub === 'notion') {
+    if (!file || !file2) throw new Error(USAGE);
+    const env = loadEnv(cwd);
     need(env, ['NOTION_TOKEN', 'NOTION_KEYWORDS_DB']);
-    const plan = JSON.parse(fs.readFileSync(path.resolve(cwd, file), 'utf8'));
-    const results = await applyPlan({ notion: createNotion({ token: env.NOTION_TOKEN }), plan, databaseId: env.NOTION_KEYWORDS_DB });
-    console.log(JSON.stringify(results, null, 2));
+    const rows = approvedRows(readJson(cwd, file), readJson(cwd, file2));
+    const results = await pushToNotion({ notion: createNotion({ token: env.NOTION_TOKEN }), databaseId: env.NOTION_KEYWORDS_DB, rows });
+    out(results);
     return results.some((r) => r.result.startsWith('Failed')) ? 1 : 0;
   }
-  throw new Error('Usage: cirg keywords plan | cirg keywords apply <plan.json>');
+
+  // Save the related keywords the editor picked into the focus keyword's row of the results file. Exit 4 = a row already has
+  // related keywords: nothing was written; ask the editor "add or replace", then run again with add or replace.
+  if (sub === 'related-save') {
+    if (!file) throw new Error(USAGE);
+    if (file2 && !['add', 'replace'].includes(file2)) throw new Error(USAGE);
+    const res = saveRelatedInResults(cwd, readJson(cwd, file), file2);
+    out({ resultFile: RESULT_FILE, ...res });
+    return res.needsChoice.length ? 4 : 0;
+  }
+
+  // The same for the focus keyword's row in Notion (only after the editor said yes to Notion). Same exit 4.
+  if (sub === 'related-notion') {
+    if (!file) throw new Error(USAGE);
+    if (file2 && !['add', 'replace'].includes(file2)) throw new Error(USAGE);
+    const env = loadEnv(cwd);
+    need(env, ['NOTION_TOKEN', 'NOTION_KEYWORDS_DB']);
+    const res = await saveRelated({ notion: createNotion({ token: env.NOTION_TOKEN }), databaseId: env.NOTION_KEYWORDS_DB, picks: readJson(cwd, file), mode: file2 });
+    out(res);
+    if (res.needsChoice.length) return 4;
+    return res.results.some((r) => r.result.startsWith('Failed')) ? 1 : 0;
+  }
+
+  throw new Error(USAGE);
 }
