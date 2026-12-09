@@ -30,13 +30,15 @@ First tell them what they need for the services in this run:
 Then show the credentials widget:
 
 1. Run `npm run cirg:auth -- --describe <services>` (for example `wp notion`; no name means every service). It prints JSON with each service's label, fields, help text and whether it is already connected. It never prints a value.
-2. Read `references/credentials-widget.html` (next to this file). Replace the one `__SERVICES__` with the `services` array from step 1, keeping only the services that are not connected or were rejected. Show the result with your widget tool (in Claude apps: `show_widget`; read its `read_me` guide first). Do not change the script, and never add a call that sends what is typed anywhere.
+2. Read `references/credentials-widget.html` (next to this file). Replace the one `__SERVICES__` with the `services` array from step 1, keeping only the services that are not connected or were rejected. Show the result with your widget tool: in Claude apps it is `show_widget` (the `visualize` tool, often `mcp__visualize__show_widget`); call its `read_me` once first. If the tool is listed as deferred, load it with your tool-search tool before you decide it is missing. Do not change the script, and never add a call that sends what is typed anywhere.
 3. Tell them: "Fill in what you have, press **Build command**, press **Copy command**, then paste it into the Terminal panel of this app, inside your work folder, and press Enter. Press **I ran it** when it finishes." Their values stay in the form and the clipboard; the command checks each one against its service before saving it to `.env`.
 4. Never call `read_widget_context` on this widget, never read the Terminal panel after they paste (the pasted command is on screen), never run the pasted command yourself, and never ask them to type or paste a secret into chat.
 
 When they say it ran (or press **I ran it**), re-run `npm run cirg:doctor` yourself. A service that is still `invalid` or `missing`: give the `reason` in one sentence (for example "Notion can't see the table: share it with the integration, … menu, Connections") and offer a clickable "Try again", then show the widget again for just that service.
 
-If your platform has no widget tool, or Copy is blocked, or you cannot show the widget: tell them to open the platform's terminal panel in the work folder and run `npm run cirg:auth -- <services> --terminal`, which asks for each value with hidden typing and checks it. If there is no terminal panel either, stop and tell them setup is not available on this platform yet. Never ask for a secret in chat.
+The widget is the only way to connect accounts, so always try it first. Never tell them to run `--terminal` as the first option, never describe a command that asks for values one at a time, and never read the `cirg` source or `.env` to work out how sign-in works. Use the fallback below only after you looked for a widget tool (and tried to load it) and found none, or the widget would not show, or Copy was blocked. Then say so in one sentence.
+
+Fallback: tell them to open the platform's terminal panel in the work folder and run `npm run cirg:auth -- <services> --terminal`, which asks for each value with hidden typing and checks it. If there is no terminal panel either, stop and tell them setup is not available on this platform yet. Never ask for a secret in chat.
 
 ## Step 3. Fonts and references
 
