@@ -80,7 +80,7 @@ When the team lead announces a new version, run the command from step 2 again in
 
 ### If something goes wrong
 
-Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into your work folder) and `guides/NOTION-SETUP.md`. Start with `guides/START-HERE.md` for the full flow, recipe template, photo guide and publish checklist.
+Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into your work folder) and `guides/NOTION-SETUP.md`. Start with `guides/START-HERE.md` for the full flow, `guides/KEYWORD-RESEARCH.md` for keyword research, recipe template, photo guide and publish checklist.
 
 ## Commands
 
