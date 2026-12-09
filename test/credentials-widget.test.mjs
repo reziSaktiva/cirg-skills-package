@@ -27,3 +27,8 @@ test('widget sends only field keys the CLI knows, in the {KEY: value} shape --fr
   assert.ok(data.every((s) => s.fields.every((f) => /^[A-Z_]+$/.test(f.key))));
   assert.doesNotMatch(html, /Build command|Copy command|Terminal panel/);
 });
+
+test('widget escapes backticks in the JSON so a value cannot close the code fence, and needs sendPrompt', () => {
+  assert.match(script, /replace\(\/`\/g, '\\\\u0060'\)/);
+  assert.match(script, /typeof sendPrompt !== 'function'/);
+});

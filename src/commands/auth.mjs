@@ -10,6 +10,7 @@ import { IGNORED } from './init.mjs';
 //                                        widget sent to the chat; the editor never opens a terminal.
 // cirg auth <names> --from-env           same, reading the fields from environment variables
 
+const VALUES_FILE = '.cirg-auth.json';
 const isSet = (svc, env) => svc.fields.every((f) => env[f.key]);
 
 // Verify then write one service. Returns { ok } or { ok: false, reason }.
@@ -78,9 +79,14 @@ export default async function auth({ args, flags, cwd }) {
     let source = process.env;
     if (flags['from-file']) {
       const file = path.resolve(cwd, String(flags['from-file']));
-      try { source = JSON.parse(fs.readFileSync(file, 'utf8')); }
-      catch { console.log('✗ Could not read the values file. Nothing saved.'); return 1; }
-      finally { fs.rmSync(file, { force: true }); }
+      if (path.basename(file) !== VALUES_FILE) { console.log(`✗ --from-file only reads ${VALUES_FILE}. Nothing saved.`); return 1; }
+      let parsed = null;
+      try { parsed = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* reported below */ } finally { fs.rmSync(file, { force: true }); }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Object.values(parsed).some((v) => typeof v !== 'string')) {
+        console.log('✗ Could not read the values file. Nothing saved.');
+        return 1;
+      }
+      source = parsed;
     }
     const r = await authFromEnv(names, cwd, source, { verify });
     for (const n of r.saved) console.log(`✓ ${SERVICES[n].label} saved to .env${verify ? ' and verified' : ''}.`);
