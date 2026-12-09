@@ -54,7 +54,7 @@ A menu asks which AI agents you use (arrow keys and space to select, Enter to co
 
 1. Open the **cirg-work** folder in your agent.
 2. Type **set me up** (any agent), or pick `cirg-setup` from the skills list or type `/cirg-setup` if your agent supports it.
-3. The agent runs the doctor, then shows one form in the chat for the accounts that are not connected. Fill in what you have, copy the command it builds and paste it into the Terminal panel of the app. The agent never sees your secrets.
+3. The agent runs the doctor, then shows one form in the chat for the accounts that are not connected. Fill in what you have, press Connect, then Send. The agent saves and checks them for you; no terminal needed.
 4. When the doctor says **READY**, you can use the skills (see below). If it says **NOT READY**, it names the one thing to fix; fix it and run `npm run cirg:doctor` again.
 
 You need:
@@ -87,7 +87,7 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | Command | Status |
 | --- | --- |
 | `cirg init [--agent claude\|agents\|all]` | done |
-| `npm run cirg:auth -- <notion, ahrefs or wp> --from-env` and `npm run cirg:auth -- --describe [names]`; flags go after `--` (also `--no-verify`, and `--terminal` for hidden prompts) | done (`--from-env` reads the fields from environment variables, verifies and writes `.env`; the setup widget builds this command. `--describe` prints field names and connected state, never values) |
+| `npm run cirg:auth -- --from-file <json>` (or `<notion, ahrefs or wp> --from-env`) and `npm run cirg:auth -- --describe [names]`; flags go after `--` (also `--no-verify`) | done (`--from-file` reads `{KEY: value}`, verifies, writes `.env` and deletes the file; the agent runs it with what the setup widget sent. `--describe` prints field names and connected state, never values) |
 | `cirg doctor [--offline] [--json]` | done (READY / NOT READY per skill, one fix per problem; never prints values) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |

@@ -21,11 +21,11 @@ First time here, or something is missing? Say **"set me up"**.
 
 ## Two ways to add your passwords
 
-You need Notion, Ahrefs and WordPress details once. Choose one way. Never paste a secret into the chat.
+You need Notion, Ahrefs and WordPress details once. Choose one way.
 
-**Way 1: the form in your agent (easiest).** Say **"set me up"** (or **"connect wp"**, **"connect notion"**, **"connect ahrefs"**). Your agent shows a form right in the chat. Fill in the accounts you have, press **Build command**, then **Copy command**, and paste it into the Terminal panel of this app (inside this folder) and press Enter. Each account is checked and saved to `.env`. Press **I ran it** when it finishes. What you type stays in the form: your agent never sees it.
+**Way 1: the form in your agent (easiest).** Say **"set me up"** (or **"connect wp"**, **"connect notion"**, **"connect ahrefs"**). Your agent shows a form right in the chat. Fill in the accounts you have, press **Connect**, then press **Send**. Your agent saves and checks each account for you. Your entries appear in the chat, so use only accounts you are fine sharing there (keys can be revoked and re-made).
 
-To see what is ready at any time, run `npm run cirg:doctor`.
+To see what is ready at any time, ask your agent "is everything ready?".
 
 **Way 2: edit the file yourself.** Copy `.env.example` to `.env` in this folder, then fill in the values. Each line has a comment saying where to find it.
 
@@ -39,5 +39,5 @@ The Ahrefs API key comes from the team lead through the password manager. Notion
 
 - Answer the agent's questions one at a time. It asks only what it cannot work out.
 - The agent never invents quantities, times or steps. Anything it was unsure about is listed under **Please check** at the end. Read that list.
-- Passwords are typed only into the form your agent shows. Never paste a secret into a chat message.
+- Type passwords only into the form your agent shows, not into a plain chat message.
 - Stuck? See `TROUBLESHOOTING.md`.
