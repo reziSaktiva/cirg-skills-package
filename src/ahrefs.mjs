@@ -49,5 +49,22 @@ export function createAhrefs({ key, fetchImpl = fetch, pauseMs = 1100 }) {
       }
       return { ok: true, byKeyword };
     },
+
+    // Ideas that top-ranking pages for the keyword also rank for. Returns [{keyword, sv, kd}], best SV first.
+    // One call per keyword; the row limit caps what Ahrefs charges. Not tried against a live key yet.
+    async relatedTerms(keyword, country, { limit }) {
+      const r = await get('/keywords-explorer/related-terms', {
+        select: 'keyword,volume,difficulty',
+        country,
+        keywords: keyword,
+        order_by: 'volume:desc',
+        limit: String(limit),
+      });
+      if (!r.ok) return r;
+      const ideas = (r.json.keywords ?? [])
+        .filter((k) => k?.keyword)
+        .map((k) => ({ keyword: String(k.keyword).toLowerCase(), sv: k.volume ?? null, kd: k.difficulty ?? null }));
+      return { ok: true, ideas };
+    },
   };
 }

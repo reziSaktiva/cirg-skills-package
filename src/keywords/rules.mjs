@@ -6,6 +6,11 @@ export const MAX_KD = 30; // ... and KD is below this, in the same country
 export const UNITS_PER_KEYWORD = 56; // estimate: SV + KD + 12 months of history
 export const MIN_UNITS_PER_CALL = 50;
 
+// Related keywords (optional step): ideas for a keyword, USA only, best SV first. Ahrefs charges per row returned.
+export const RELATED_LIMIT = 20; // ideas per keyword
+export const MAX_RELATED_SEEDS = 5; // keywords to find ideas for in one go
+export const UNITS_PER_RELATED_ROW = 21; // estimate: keyword (1) + SV (10) + KD (10)
+
 // Priority order: the USA first. iso = Ahrefs country code, name = the Notion option name.
 export const COUNTRIES = [
   { iso: 'US', name: 'USA' },
@@ -48,6 +53,10 @@ export function rankCompare(a, b) {
 export function estimateUnits(keywordCount, countryCount = COUNTRIES.length) {
   if (!keywordCount) return 0;
   return countryCount * Math.max(MIN_UNITS_PER_CALL, keywordCount * UNITS_PER_KEYWORD);
+}
+
+export function relatedUnits(seedCount) {
+  return seedCount * Math.max(MIN_UNITS_PER_CALL, RELATED_LIMIT * UNITS_PER_RELATED_ROW);
 }
 
 // The 12 whole months before this one, as YYYY-MM-01 dates, for the history request.

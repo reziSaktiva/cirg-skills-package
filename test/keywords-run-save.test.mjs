@@ -122,3 +122,38 @@ test('pushToNotion: no Country note when no Country option exists to write', asy
   await pushToNotion({ notion, databaseId: 'a'.repeat(32), rows: approvedRows(run, { approved: ['beef stew'] }) });
   assert.equal('Note' in calls[0], false);
 });
+
+import { buildRelated, renderRelated } from '../src/keywords/related.mjs';
+import { relatedUnits, RELATED_LIMIT } from '../src/keywords/rules.mjs';
+
+test('buildRelated: USA only, one call per seed, drops seeds, known and repeats', async () => {
+  const calls = [];
+  const ahrefs = {
+    async relatedTerms(keyword, country, { limit }) {
+      calls.push([keyword, country, limit]);
+      return { ok: true, ideas: [
+        { keyword: 'Beef Stew', sv: 9000, kd: 10 }, // the seed itself
+        { keyword: 'slow cooker beef stew', sv: 5000, kd: 20 },
+        { keyword: 'old idea', sv: 3000, kd: 5 }, // already in the results file
+        { keyword: 'hard stew', sv: 8000, kd: 60 },
+        { keyword: 'a,b', sv: 5000, kd: 5 }, // not sendable
+        { keyword: 'slow cooker beef stew', sv: 5000, kd: 20 }, // repeat
+      ] };
+    },
+  };
+  const res = await buildRelated({ ahrefs, seeds: ['beef stew', 'Beef  stew'], known: new Set(['old idea']), now: new Date('2026-12-09T00:00:00Z') });
+  assert.deepEqual(calls, [['beef stew', 'US', RELATED_LIMIT]]);
+  assert.deepEqual(res.seeds[0].ideas.map((i) => [i.keyword, i.goodInUSA]), [['slow cooker beef stew', true], ['hard stew', false]]);
+  assert.equal(res.estimatedUnits, relatedUnits(1));
+  assert.match(renderRelated(res), /slow cooker beef stew \| 5000 \| 20 \| yes/);
+});
+
+test('buildRelated: at most 5 seeds, a failed call throws', async () => {
+  const seeds = Array.from({ length: 7 }, (_, i) => `seed keyword ${i}`);
+  const ok = { async relatedTerms() { return { ok: true, ideas: [] }; } };
+  const res = await buildRelated({ ahrefs: ok, seeds });
+  assert.equal(res.seeds.length, 5);
+  assert.equal(res.skippedSeeds.length, 2);
+  const bad = { async relatedTerms() { return { ok: false, reason: 'status 500' }; } };
+  await assert.rejects(buildRelated({ ahrefs: bad, seeds: ['one seed'] }), /related keywords failed/);
+});

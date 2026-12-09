@@ -8,6 +8,8 @@ Flow, with the logic in tested CLI code and the conversation in the skill: `cirg
 
 Rules: a keyword passes when SV > 1000 and KD < 30 in the same country. Rank: USA first, then SV descending, then KD ascending (lowest first). The old tier and score rules are gone. The "checked before" check uses only the local results file, never Notion, because SV and KD change.
 
+Optional related keywords, after the summary: for up to 5 approved keywords, `related-estimate` (spends nothing) then `related` (Ahrefs `GET /v3/keywords-explorer/related-terms`, USA only, `order_by=volume:desc`, `limit=20`, `select=keyword,volume,difficulty`, one call per keyword; about 21 units per row, 420 per keyword). The editor picks ideas and they start the normal flow again at the already-checked step. Ideas are suggestions only and never skip the 5-country check.
+
 Left out of v1: a recommended article word count (Ahrefs has none; the top-10 word counts need a Rank Tracker project or a second tool). The `Previous values` note line on Notion updates is kept.
 
-Not yet verified against a live key: the shape of `volume_monthly_history`, the supported country codes, the unit cost per call (estimated at about 56 units per keyword per country), and the free `subscription-info/limits-and-usage` ping used by `cirg check`.
+Not yet verified against a live key (the related-terms call included: country code case, and whether `limit` above the plan row cap is cut down or rejected): the shape of `volume_monthly_history`, the supported country codes, the unit cost per call (estimated at about 56 units per keyword per country), and the free `subscription-info/limits-and-usage` ping used by `cirg check`.
