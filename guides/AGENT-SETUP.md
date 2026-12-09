@@ -51,7 +51,37 @@ A new install is often not visible in the same session. Run the version commands
 
 - If they now work, go on.
 - If they still fail, ask the user to close and reopen the agent (or the terminal), then check again. Do not move on until `node --version` shows v20 or newer and `git --version` works.
-- If the install fails, show the user the one-line reason in plain words and fall back to the download links above.
+- If an install fails, say in plain words which one failed (Git, Node, or both) and the one-line reason. Then give the manual guide below for only what failed, one step at a time, and wait for the user to say it is done before the next. Check again after each.
+
+### Manual install guide (when automatic install fails)
+
+Give only the part that failed. Tell the user to keep the default options in every installer screen.
+
+**Node.js (v20 or newer)**
+
+1. Open https://nodejs.org in a browser.
+2. Click the big button marked **LTS** and download the installer (Windows: `.msi`, Mac: `.pkg`).
+3. Open the downloaded file and click **Next** or **Continue** through every screen. Accept the licence and keep the defaults.
+4. When it says finished, close and reopen the agent (or the terminal).
+5. Tell the agent "done". It runs `node --version` to check for v20 or newer.
+
+On Linux, the user follows the "Install Node.js" page for their distribution at nodejs.org/en/download, then reopens the terminal.
+
+**Git**
+
+1. Open https://git-scm.com/downloads in a browser.
+2. Pick the user's system: Windows, macOS or Linux.
+   - Windows: click **Click here to download** for the 64-bit setup, run it, and keep clicking **Next** with the defaults until **Install**, then **Finish**.
+   - Mac: open Terminal and type `xcode-select --install`, then click **Install** in the window that appears. Or follow the macOS link on the page.
+   - Linux: follow the command shown for their distribution (for example `sudo apt-get install git`).
+3. Close and reopen the agent (or the terminal).
+4. Tell the agent "done". It runs `git --version` to check.
+
+**If it still does not work**
+
+- Make sure the agent or terminal was closed fully and reopened. This fixes most cases.
+- On a work computer, the installer may be blocked. Tell the user to ask their IT person to install Node.js LTS and Git.
+- Do not try other install methods or scripts. Stop and tell the user what is still missing.
 
 ## Step 2. Install the skills
 
