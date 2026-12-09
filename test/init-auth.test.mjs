@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { removeRetiredSkills, installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample, copyGuides, createResultFolders } from '../src/commands/init.mjs';
-import auth, { neededServices, describeServices, authFromEnv } from '../src/commands/auth.mjs';
+import auth, { describeServices, authFromEnv } from '../src/commands/auth.mjs';
 import { SERVICES } from '../src/services.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
@@ -42,13 +42,6 @@ test('init auto-detects agent folders and supports lists and all', () => {
 
 test('init rejects unknown agent', () => {
   assert.throws(() => installSkills(tmp(), 'nope'), /Unknown --agent/);
-});
-
-test('neededServices: explicit names always, bulk only the ones not set yet', () => {
-  const env = { AHREFS_API_KEY: 'a' };
-  assert.deepEqual(neededServices(['notion', 'ahrefs', 'wp'], env, false), ['notion', 'wp']);
-  assert.deepEqual(neededServices(['ahrefs'], env, true), ['ahrefs']);
-  assert.deepEqual(neededServices(['ahrefs'], env, false), []);
 });
 
 test('describeServices lists fields and connected state, never values', () => {
@@ -137,11 +130,43 @@ test('auth --describe prints field names and connected state, never a value', as
   assert.ok(!r.out.includes('hidden-value') && !r.out.includes('user-value-xyz'));
 });
 
-test('auth without a terminal and without flags points to the setup skill and the --from-env flow', { skip: !!process.stdin.isTTY }, async () => {
+test('auth --from-file saves the values, deletes the file and prints no value', async () => {
+  const d = tmp();
+  const f = path.join(d, '.cirg-auth.json');
+  fs.writeFileSync(f, JSON.stringify({ WP_USER: 'user-value-xyz', WP_APP_PASSWORD: 's3cret-value' }));
+  const r = await runAuth([], { 'from-file': '.cirg-auth.json', 'no-verify': true }, {}, d);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /WordPress saved/);
+  assert.ok(!r.out.includes('s3cret-value'));
+  assert.ok(!fs.existsSync(f), 'the values file is deleted');
+  assert.match(fs.readFileSync(path.join(d, '.env'), 'utf8'), /WP_APP_PASSWORD=s3cret-value/);
+});
+
+test('auth --from-file with an unreadable file or non-object JSON exits 1, saves nothing and removes the file', async () => {
+  for (const body of ['not json', 'null', '[]', '{"WP_USER": 123}']) {
+    const d = tmp();
+    const f = path.join(d, '.cirg-auth.json');
+    fs.writeFileSync(f, body);
+    const r = await runAuth([], { 'from-file': '.cirg-auth.json', 'no-verify': true }, {}, d);
+    assert.equal(r.code, 1, body);
+    assert.match(r.out, /Could not read the values file/);
+    assert.ok(!fs.existsSync(path.join(d, '.env')));
+    assert.ok(!fs.existsSync(f));
+  }
+});
+
+test('auth --from-file refuses any file but .cirg-auth.json and leaves it alone', async () => {
+  const d = tmp();
+  fs.writeFileSync(path.join(d, '.env'), 'WP_USER=keep\n');
+  const r = await runAuth([], { 'from-file': '.env', 'no-verify': true }, {}, d);
+  assert.equal(r.code, 1);
+  assert.equal(fs.readFileSync(path.join(d, '.env'), 'utf8'), 'WP_USER=keep\n');
+});
+
+test('auth without flags prints the usage and exits 1', async () => {
   const r = await runAuth([], {}, {}, tmp());
   assert.equal(r.code, 1);
-  assert.match(r.out, /cirg-setup/);
-  assert.match(r.out, /--from-env/);
+  assert.match(r.out, /--from-file/);
 });
 
 test('installCli skips the package folder itself', () => {
