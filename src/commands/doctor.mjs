@@ -9,7 +9,7 @@ import { FFMPEG } from '../video/ffmpeg.mjs';
 
 const SKILL_LABELS = {
   'cirg-keyword-research': 'Keyword research',
-  'cirg-recipe-draft': 'Recipe draft',
+  'cirg-create-recipe-draft': 'Recipe draft',
   'cirg-image-edit': 'Image edit',
   'cirg-video-edit': 'Video edit',
 };

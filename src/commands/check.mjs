@@ -33,7 +33,7 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
     }
   }
   const out = { skill, ok: !missing.length && !invalid.length, missing, invalid };
-  if (skill === 'cirg-recipe-draft') {
+  if (skill === 'cirg-create-recipe-draft') {
     const status = referencesStatus(cwd);
     out.references = { status, fix: status === 'fresh' ? null : 'npm run cirg:references fetch' };
   }

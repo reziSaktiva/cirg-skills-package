@@ -14,7 +14,7 @@ test('init copies skills to .claude/skills', () => {
   const d = tmp();
   const { names } = installSkills(d, 'claude');
   assert.ok(names.includes('cirg-keyword-research'));
-  assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-recipe-draft/SKILL.md')));
+  assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-create-recipe-draft/SKILL.md')));
   assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-image-edit/assets/fonts/Lovelo-Black.otf')));
 });
 

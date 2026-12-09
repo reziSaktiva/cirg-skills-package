@@ -66,7 +66,7 @@ export const SERVICES = {
 // Which services each skill needs.
 export const SKILL_SERVICES = {
   'cirg-keyword-research': ['notion', 'ahrefs'],
-  'cirg-recipe-draft': ['wp'],
+  'cirg-create-recipe-draft': ['wp'],
   'cirg-image-edit': [],
   'cirg-video-edit': [],
 };

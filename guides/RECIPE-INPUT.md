@@ -26,7 +26,7 @@ Nov 7, 2026
 - **Ingredients:** one row per ingredient. Each group name (Beef, Sauce, To serve) becomes one ingredient group in the recipe card. Keep the quantity and the unit on every line.
 - **Instructions:** numbered, one action per step. Say how long a step takes ("cook for about 2 minutes") so the agent can check the times.
 
-A complete example is in the skill: `skills/cirg-recipe-draft/references/example-input.md` (the beef stir-fry).
+A complete example is in the skill: `skills/cirg-create-recipe-draft/references/example-input.md` (the beef stir-fry).
 
 ## Also tell the agent in the message
 

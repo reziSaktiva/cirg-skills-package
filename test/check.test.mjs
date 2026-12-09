@@ -22,7 +22,7 @@ test('ok when everything is set (offline)', async () => {
   fs.mkdirSync(path.join(d, 'reference/articles'), { recursive: true });
   fs.writeFileSync(path.join(d, 'reference/articles/a.md'), 'x');
   fs.writeFileSync(path.join(d, 'reference/tags.md'), 'x');
-  const r = await check('cirg-recipe-draft', { cwd: d, offline: true, env });
+  const r = await check('cirg-create-recipe-draft', { cwd: d, offline: true, env });
   assert.equal(r.ok, true);
   assert.equal(r.references.status, 'fresh');
 });

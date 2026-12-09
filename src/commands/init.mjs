@@ -127,7 +127,7 @@ export function copyGuides(cwd) {
 
 // Each skill that writes files gets results/<folder>/README.md, so editors see where output goes.
 // Never overwrites a README that is already there.
-export const RESULT_FOLDERS = { 'cirg-keyword-research': 'keywords', 'cirg-recipe-draft': 'drafts', 'cirg-image-edit': 'images', 'cirg-video-edit': 'videos' };
+export const RESULT_FOLDERS = { 'cirg-keyword-research': 'keywords', 'cirg-create-recipe-draft': 'drafts', 'cirg-image-edit': 'images', 'cirg-video-edit': 'videos' };
 
 export function createResultFolders(cwd) {
   const made = [];
