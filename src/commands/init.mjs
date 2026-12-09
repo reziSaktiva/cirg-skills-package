@@ -197,9 +197,9 @@ export default async function init({ flags, cwd }) {
   if (agentFiles.length) console.log(`Agent instructions: ${agentFiles.map(([f, how]) => `${f} (${how})`).join(', ')}.`);
   if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');
   if (resultFolders.length) console.log(`Added result folders with a README each: ${resultFolders.join(', ')}`);
-  if (envCopied) console.log('Added .env.example (the credentials template; `npm run cirg:auth` fills .env for you).');
+  if (envCopied) console.log('Added .env.example (the credentials template; the cirg-setup skill fills .env for you).');
   if (added.length) console.log(`Added to .gitignore: ${added.join(', ')}`);
   console.log('\nNext: open this folder in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode) and ask for a keyword research run or a recipe draft.');
-  console.log('Check what is ready at any time with: npm run cirg:doctor (a skill will also tell you if a credential is missing; to connect accounts run: npm run cirg:auth).');
+  console.log('Check what is ready at any time with: npm run cirg:doctor (a skill will also tell you if a credential is missing; to connect accounts, ask your agent to set you up).');
   return 0;
 }

@@ -5,7 +5,7 @@ description: Walk a Cook It Real Good teammate through first-time setup until th
 
 # CIRG Setup
 
-The user is a content editor, not a developer: plain English, one step at a time, no raw JSON. Start with: "I'll check what's ready and guide you through the rest. It takes a few minutes." Whenever you ask them to choose, use your question tool (for example `AskUserQuestion`) with clickable options, so they click instead of typing an answer; ask in plain text only if you have no such tool. Run commands yourself with your shell tool instead of asking them to copy and paste; only when you cannot run commands, give each command in its own fenced block tagged `bash` (one command per block, no leading `$`, no output inside) so they can click Run or copy it. Say what they should see when it works. Never ask them to paste a secret into this chat, never read `.env`, and never render your own form for secrets. Secrets are typed only into the browser form that `npm run cirg:auth` opens.
+The user is a content editor, not a developer: plain English, one step at a time, no raw JSON. Start with: "I'll check what's ready and guide you through the rest. It takes a few minutes." Whenever you ask them to choose, use your question tool (for example `AskUserQuestion`) with clickable options, so they click instead of typing an answer; ask in plain text only if you have no such tool. Run commands yourself with your shell tool instead of asking them to copy and paste; only when you cannot run commands, give each command in its own fenced block tagged `bash` (one command per block, no leading `$`, no output inside) so they can click Run or copy it. Say what they should see when it works. Never ask them to paste a secret into this chat and never read `.env`. Secrets are typed only into the credentials widget described in Step 2, which you draw from the template in this skill, never into your own form and never into a chat message. Do not leave their agent platform for any step: no browser page, no other app.
 
 ## Step 1. Check everything
 
@@ -19,20 +19,24 @@ If it says `READY: every skill can be used.`: skip to Step 4.
 
 ## Step 2. Credentials
 
-Collect the accounts that are not connected or are rejected from the doctor output. If more than one service needs fixing, ask with clickable options (do not give any command first): "How do you want to connect your accounts?" Options: "All accounts in one form" and "One account at a time". If only one needs fixing, skip the question.
+Collect the accounts that are not connected or are rejected from the doctor output. They all go in one widget; they fill the ones they have and leave the others for later.
 
-Before running anything, tell them what they need for the services in this run (a message you send first, because a command that waits for the form can block you from writing until it ends):
+First tell them what they need for the services in this run:
 
 - **wp** (their own WordPress login): their WordPress username and an application password. To make it: wp-admin, Users, their profile, Application Passwords, name it "cirg", Add. It is shown once, so keep the page open until the form is filled. Never use a shared account: it becomes the post author.
 - **notion**: they need a Notion connection (integration) with access to the keywords table. Point them to `guides/NOTION-SETUP.md` (about 5 minutes: create the connection, tick the capabilities, add it to the table with the table's "…" menu, Connections, copy the database ID). If the team lead gave them a secret, they still must add the connection to the table. Ask with clickable options whether they have the secret and database ID now ("I have them" / "Show me how" / "Later"). On "Show me how", walk them through the guide one step at a time.
-- **ahrefs** (shared team account): the API key comes from the team lead through the password manager. They must not ask for it in chat or email. Ask with clickable options whether they have it now ("I have it" / "Later"). On "Later", skip that service, finish the other steps, and at the end say it is still not connected and give `npm run cirg:auth <service>` (in a `bash` block) to run when they have the key; do not claim everything works.
+- **ahrefs** (shared team account): the API key comes from the team lead through the password manager. They must not ask for it in chat or email. Ask with clickable options whether they have it now ("I have it" / "Later"). On "Later", skip that service, finish the other steps, and at the end say it is still not connected and tell them to say "connect ahrefs" when they have the key; do not claim everything works.
 
-Then run the auth command yourself, without asking them to run it and without waiting for them to ask. It opens a browser form on their computer and finishes when they save it (it waits up to 10 minutes), so run it in the background and poll until it ends. They type the secrets in the form; you never see or ask for them. If it cannot start or no browser opens (for example a sandbox), give the same command in its own `bash` block for them to run in the Terminal panel.
+Then show the credentials widget:
 
-- **All at once:** run `npm run cirg:auth`. One form lists every account that is not set yet; they fill what they have, press **Save all**, and the form closes itself.
-- **One at a time:** run `npm run cirg:auth <service>` for each service, in this order: wp, then notion, then ahrefs.
+1. Run `npm run cirg:auth -- --describe <services>` (for example `wp notion`; no name means every service). It prints JSON with each service's label, fields, help text and whether it is already connected. It never prints a value.
+2. Read `references/credentials-widget.html` (next to this file). Replace the one `__SERVICES__` with the `services` array from step 1, keeping only the services that are not connected or were rejected. Show the result with your widget tool (in Claude apps: `show_widget`; read its `read_me` guide first). Do not change the script, and never add a call that sends what is typed anywhere.
+3. Tell them: "Fill in what you have, press **Build command**, press **Copy command**, then paste it into the Terminal panel of this app, inside your work folder, and press Enter. Press **I ran it** when it finishes." Their values stay in the form and the clipboard; the command checks each one against its service before saving it to `.env`.
+4. Never call `read_widget_context` on this widget, never read the Terminal panel after they paste (the pasted command is on screen), never run the pasted command yourself, and never ask them to type or paste a secret into chat.
 
-When a command ends, re-run `npm run cirg:doctor` yourself (no need to ask them to say "done"). If a service is `invalid`, give the `reason` in one sentence (for example "Notion can't see the table: share it with the integration, … menu, Connections") and offer a clickable "Try again". If you gave them the command to run, ask them to click "Done" (clickable) when the form closes.
+When they say it ran (or press **I ran it**), re-run `npm run cirg:doctor` yourself. A service that is still `invalid` or `missing`: give the `reason` in one sentence (for example "Notion can't see the table: share it with the integration, … menu, Connections") and offer a clickable "Try again", then show the widget again for just that service.
+
+If your platform has no widget tool, or Copy is blocked, or you cannot show the widget: tell them to open the platform's terminal panel in the work folder and run `npm run cirg:auth -- <services> --terminal`, which asks for each value with hidden typing and checks it. If there is no terminal panel either, stop and tell them setup is not available on this platform yet. Never ask for a secret in chat.
 
 ## Step 3. Fonts and references
 

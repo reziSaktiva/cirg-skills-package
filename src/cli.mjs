@@ -2,11 +2,11 @@ const HELP = `cirg: Cook It Real Good admin CLI
 
 Usage:
   cirg init [--agent auto|all|claude,cursor,...]   Install skills into this folder
-  cirg auth [all|notion|ahrefs|wp ...] [--terminal]
-                                          Save credentials to .env via a local form.
-                                          No name or "all": every service not set yet.
-                                          One or several names: just those.
-                                          Run via npm: flags go after --, e.g. npm run cirg:auth -- --terminal
+  cirg auth --describe [names]            JSON of the services and fields the credentials widget draws (no values)
+  cirg auth <notion|ahrefs|wp ...> --from-env
+                                          Read the fields from environment variables, verify, save to .env
+                                          (the credentials widget in the cirg-setup skill builds this command)
+                                          Run via npm: flags go after --, e.g. npm run cirg:auth -- wp --from-env
   cirg doctor [--offline] [--json] [--strict]
                                           Is the project ready to use? One verdict per skill, with the fix
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)

@@ -19,9 +19,9 @@ Find what you see, do the fix. For anything else, tell your agent **"set me up"*
 
 | You see | Do this |
 | --- | --- |
-| A skill says a service is missing or invalid | Run the `fix` command it shows, in this folder. A browser form opens; type the secret there |
+| A skill says a service is missing or invalid | Say "connect <service>" to your agent. It shows a form in the chat; fill it in and paste the command it builds into the Terminal panel |
 | A skill says Notion can't see the table | Ask the team lead to share the table with the integration |
-| `.env.example` is missing | Run the install command again. It adds the file. You can also run `npm run cirg:auth` to fill in all accounts in one form |
+| `.env.example` is missing | Run the install command again. It adds the file. You can also say "set me up" to fill in all accounts in one form |
 
 ## Working
 

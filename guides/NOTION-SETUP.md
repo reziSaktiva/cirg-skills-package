@@ -1,6 +1,6 @@
 # Connect Notion (about 5 minutes)
 
-The keyword research skill reads and updates the keywords table in Notion. Notion only lets a tool see a table when you create a **connection** (an "integration") and add it to that table. Do the three steps below. Your agent does not need to see any of these values: you type them into the browser form (`npm run cirg:auth notion`).
+The keyword research skill reads and updates the keywords table in Notion. Notion only lets a tool see a table when you create a **connection** (an "integration") and add it to that table. Do the three steps below. Your agent does not need to see any of these values: you type them into the form your agent shows (say "connect notion").
 
 If your team lead already gave you a Notion secret through the password manager, skip step 1 and 2, but still do step 3 and 4 (the table must have the connection added).
 
@@ -19,7 +19,7 @@ On the integration's **Configuration** tab, under **Capabilities**, tick:
 - **Update content**
 - **Insert content**
 
-Then click **Show** next to **Internal Integration Secret** and copy it. It starts with `ntn_` or `secret_`. Treat it like a password: type it into the browser form only, never into the chat.
+Then click **Show** next to **Internal Integration Secret** and copy it. It starts with `ntn_` or `secret_`. Treat it like a password: type it into the form your agent shows only, never into a chat message.
 
 ## 3. Give the connection access to the keywords table
 
@@ -40,11 +40,7 @@ If the table sits inside another page, add the connection to the table itself. A
 
 ## 5. Save it and check
 
-```bash
-npm run cirg:auth notion
-```
-
-Paste the secret and the database ID in the form. It checks them with Notion and saves them. Then run `npm run cirg:doctor` and look for **Keyword research: READY**.
+Say "connect notion" to your agent. It shows a form: type the secret and the database ID there, copy the command it builds and paste it into the Terminal panel of this app. The command checks them with Notion and saves them. Then run `npm run cirg:doctor` and look for **Keyword research: READY**.
 
 ## 6. Optional: a column for related keywords
 
