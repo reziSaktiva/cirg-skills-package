@@ -51,11 +51,14 @@ test('form renders secret fields as password, never refills them, and escapes ht
   assert.match(html, /&lt;b&gt;/);
 });
 
-test('form shows a Save all button only when several services are listed', () => {
-  assert.ok(!renderForm(['wp']).includes('value="all"'));
-  const html = renderForm(['notion', 'ahrefs', 'wp']);
-  assert.match(html, /value="all"/);
-  for (const n of ['notion', 'ahrefs', 'wp']) assert.match(html, new RegExp(`value="${n}"`));
+test('form has only two buttons, Save and Finish later, for one service or several', () => {
+  for (const names of [['wp'], ['notion', 'ahrefs', 'wp']]) {
+    const html = renderForm(names);
+    assert.equal((html.match(/<button[^>]*>[^<]+<\/button>/g) ?? []).filter((b) => !b.includes('aria-hidden')).length, 2);
+    assert.match(html, />Save<\/button>/);
+    assert.match(html, />Finish later<\/button>/);
+    assert.ok(!/only<\/button>|Save all/.test(html));
+  }
 });
 
 test('neededServices: explicit names always, bulk only the ones not set yet', () => {
@@ -142,7 +145,7 @@ test('a rejected key saves nothing, is not echoed back, and keeps the form open 
   assert.deepEqual((await done).saved, ['fake']);
 });
 
-test('bulk form: Save all saves the filled services, skips blank ones, and stays open until all needed are done', async () => {
+test('bulk form: Save saves the filled services, skips blank ones, and stays open until all needed are done', async () => {
   const d = tmp();
   const { openSession, post, done } = await startForm(['notion', 'ahrefs', 'wp'], d, { explicit: false });
   await openSession();
