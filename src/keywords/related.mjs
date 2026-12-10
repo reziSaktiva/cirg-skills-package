@@ -10,11 +10,10 @@ export async function buildRelated({ ahrefs, seeds, known = new Set(), now = new
   const out = [];
 
   for (const seed of chosen) {
-    let r = await ahrefs.relatedTerms(seed, 'US', { limit: RELATED_LIMIT });
-    if (!r.ok) r = await ahrefs.relatedTerms(seed, 'US', { limit: RELATED_LIMIT }); // one retry (may spend units again)
+    const r = await ahrefs.relatedTerms(seed, 'US', { limit: RELATED_LIMIT });
     if (!r.ok) {
       // Seeds done before this one already spent units: hand them back so the caller can keep them.
-      const err = new Error(`Ahrefs related keywords failed for "${seed}" (${r.reason}).`);
+      const err = new Error(`Ahrefs related keywords are missing for "${seed}" (${r.reason}).`);
       err.partial = out;
       throw err;
     }

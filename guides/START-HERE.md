@@ -33,7 +33,7 @@ To see what is ready at any time, ask your agent "is everything ready?".
 cp .env.example .env
 ```
 
-The Ahrefs API key comes from the team lead through the password manager. Notion needs a connection with access to the keywords table: follow `NOTION-SETUP.md`. Your WordPress username and application password are your own; the site address is fixed, so there is nothing to type for it. `.env` stays on your computer and is never committed.
+The Ahrefs MCP key comes from the team lead through the password manager. Notion needs a connection with access to the keywords table: follow `NOTION-SETUP.md`. Your WordPress username and application password are your own; the site address is fixed, so there is nothing to type for it. `.env` stays on your computer and is never committed.
 
 ## Good to know
 

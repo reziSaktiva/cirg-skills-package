@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnv } from '../env.mjs';
 import { createNotion } from '../notion.mjs';
-import { createAhrefs } from '../ahrefs.mjs';
+import { fromAhrefsData } from '../ahrefs-data.mjs';
 import { findChecked, readKeywordList, readResults, saveResults, saveRelatedInResults, RESULT_FILE } from '../keywords/results.mjs';
 import { buildRun, renderRun, splitBatch } from '../keywords/run.mjs';
 import { buildRelated, renderRelated } from '../keywords/related.mjs';
 import { buildRows, approvedRows, pushToNotion, saveRelated, renderSummary } from '../keywords/save.mjs';
-import { estimateUnits, relatedUnits, normalizeKeyword, sendable, MAX_RELATED_SEEDS, RELATED_LIMIT } from '../keywords/rules.mjs';
+import { estimateUnits, relatedUnits, historyRange, COUNTRIES, normalizeKeyword, sendable, MAX_RELATED_SEEDS, RELATED_LIMIT } from '../keywords/rules.mjs';
 
-const USAGE = 'Usage: cirg keywords check <list> | estimate <list> | run <list> | related-estimate <list> | related <list> | save <run.json> <decisions.json> | notion <run.json> <decisions.json> | related-save <picks.json> [add|replace] | related-notion <picks.json> [add|replace] | lookup <keyword>';
+const USAGE = 'Usage: cirg keywords check <list> | estimate <list> | run <list> <ahrefs.json> | related-estimate <list> | related <list> <ahrefs.json> | save <run.json> <decisions.json> | notion <run.json> <decisions.json> | related-save <picks.json> [add|replace] | related-notion <picks.json> [add|replace] | lookup <keyword>';
 
 function need(env, keys) {
   const missing = keys.filter((k) => !env[k]);
@@ -50,7 +50,9 @@ export default async function keywords({ args, cwd }) {
     const list = readKeywordList(readText(cwd, file));
     if (!list.length) { out({ willCheck: 0 }); return 3; }
     const { batch, waiting, notCheckable } = splitBatch(list);
-    out({ willCheck: batch.length, waiting: waiting.length, notCheckable: notCheckable.length, estimatedUnits: estimateUnits(batch.length), spentUnits: 0 });
+    // fetch = what the agent asks the Ahrefs MCP keywords-explorer overview tool, once per country, USA first.
+    const range = historyRange(new Date());
+    out({ willCheck: batch.length, waiting: waiting.length, notCheckable: notCheckable.length, estimatedUnits: estimateUnits(batch.length), spentUnits: 0, fetch: { keywords: batch, countries: COUNTRIES.map((c) => c.iso), select: 'keyword,volume,difficulty,volume_monthly_history', volume_monthly_date_from: range.from, volume_monthly_date_to: range.to } });
     return 0;
   }
 
@@ -59,22 +61,22 @@ export default async function keywords({ args, cwd }) {
     if (!file) throw new Error(USAGE);
     const seeds = readKeywordList(readText(cwd, file)).map(normalizeKeyword).filter((k) => k && sendable(k));
     const unique = [...new Set(seeds)];
-    out({ willSearch: Math.min(unique.length, MAX_RELATED_SEEDS), notSearched: Math.max(0, unique.length - MAX_RELATED_SEEDS), ideasPerKeyword: RELATED_LIMIT, estimatedUnits: relatedUnits(Math.min(unique.length, MAX_RELATED_SEEDS)), spentUnits: 0 });
+    out({ fetchSeeds: unique.slice(0, MAX_RELATED_SEEDS), country: 'US', limit: RELATED_LIMIT, order_by: 'volume:desc', select: 'keyword,volume,difficulty', willSearch: Math.min(unique.length, MAX_RELATED_SEEDS), notSearched: Math.max(0, unique.length - MAX_RELATED_SEEDS), ideasPerKeyword: RELATED_LIMIT, estimatedUnits: relatedUnits(Math.min(unique.length, MAX_RELATED_SEEDS)), spentUnits: 0 });
     return unique.length ? 0 : 3;
   }
 
-  // Optional: ideas related to the given keywords, USA only (spends units). Writes related-<stamp>.json and .md.
+  // Optional: ideas related to the given keywords, USA only. The agent already fetched them through the Ahrefs MCP (spent units)
+  // and saved the results to <ahrefs.json>; this only reads them. Writes related-<stamp>.json and .md.
   if (sub === 'related') {
     if (!file) throw new Error(USAGE);
     const seeds = readKeywordList(readText(cwd, file));
     if (!seeds.map(normalizeKeyword).some((k) => k && sendable(k))) { out({ willSearch: 0 }); return 3; } // nothing can be searched
-    const env = loadEnv(cwd);
-    need(env, ['AHREFS_API_KEY']);
+    if (!file2) throw new Error(USAGE);
     const known = new Set(readResults(cwd).map((r) => normalizeKeyword(r.keyword)));
     const dir = path.join(cwd, 'results', 'keywords');
     let res;
     try {
-      res = await buildRelated({ ahrefs: createAhrefs({ key: env.AHREFS_API_KEY }), seeds, known });
+      res = await buildRelated({ ahrefs: fromAhrefsData(readJson(cwd, file2)), seeds, known });
     } catch (e) {
       if (e.partial?.length) { // keep what was already paid for, so a rerun only needs the rest
         fs.mkdirSync(dir, { recursive: true });
@@ -82,7 +84,7 @@ export default async function keywords({ args, cwd }) {
         fs.writeFileSync(partialFile, renderRelated({ seeds: e.partial }));
         e.message += ` Ideas for ${e.partial.map((s) => `"${s.seed}"`).join(', ')} were kept in ${path.relative(cwd, partialFile)}. Run it again with only the other keywords.`;
       } else {
-        e.message += ' Nothing was saved; run it again.';
+        e.message += ' Nothing was saved; fetch the missing results through the Ahrefs MCP and run it again.';
       }
       throw e;
     }
@@ -95,14 +97,13 @@ export default async function keywords({ args, cwd }) {
     return 0;
   }
 
-  // Ask Ahrefs (spends units), filter, rank.
+  // Filter and rank the results the agent fetched through the Ahrefs MCP (this command makes no Ahrefs call).
   if (sub === 'run') {
     if (!file) throw new Error(USAGE);
     const list = readKeywordList(readText(cwd, file));
     if (!list.length) { out({ counts: { checked: 0 } }); return 3; }
-    const env = loadEnv(cwd);
-    need(env, ['AHREFS_API_KEY']);
-    const run = await buildRun({ ahrefs: createAhrefs({ key: env.AHREFS_API_KEY }), keywords: list });
+    if (!file2) throw new Error(USAGE);
+    const run = await buildRun({ ahrefs: fromAhrefsData(readJson(cwd, file2)), keywords: list });
     const dir = path.join(cwd, 'results', 'keywords');
     fs.mkdirSync(dir, { recursive: true });
     const runFile = path.join(dir, `run-${stampOf(run.createdAt)}.json`);

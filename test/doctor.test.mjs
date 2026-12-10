@@ -27,7 +27,7 @@ test('ready when project files and credentials are in place (offline)', async ()
   fs.mkdirSync(path.join(d, 'reference/articles'), { recursive: true });
   fs.writeFileSync(path.join(d, 'reference/articles/a.md'), 'x');
   fs.writeFileSync(path.join(d, 'reference/tags.md'), 'x');
-  const env = { NOTION_TOKEN: 't', NOTION_KEYWORDS_DB: 'd', AHREFS_API_KEY: 'k', WP_USER: 'u', WP_APP_PASSWORD: 'a' };
+  const env = { NOTION_TOKEN: 't', NOTION_KEYWORDS_DB: 'd', AHREFS_MCP_KEY: 'k', WP_USER: 'u', WP_APP_PASSWORD: 'a' };
   const r = await doctor({ cwd: d, offline: true, env });
   assert.deepEqual(r.project, []);
   const bad = r.skills.filter((s) => !s.ready).map((s) => s.skill);

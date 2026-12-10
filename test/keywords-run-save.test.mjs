@@ -40,7 +40,7 @@ test('buildRun: one call per country, filter, rank, trending month', async () =>
 
 test('buildRun: a failed call stops the run with a clear message', async () => {
   const ahrefs = { async overview() { return { ok: false, reason: 'status 500' }; } };
-  await assert.rejects(buildRun({ ahrefs, keywords: ['beef stew'] }), /Ahrefs call failed for US/);
+  await assert.rejects(buildRun({ ahrefs, keywords: ['beef stew'] }), /Ahrefs data is missing for US/);
 });
 
 test('buildRows: approved vs rejected vs not passed vs not cooking', async () => {
@@ -155,19 +155,23 @@ test('buildRelated: at most 5 seeds, a failed call throws', async () => {
   assert.equal(res.seeds.length, 5);
   assert.equal(res.skippedSeeds.length, 2);
   const bad = { async relatedTerms() { return { ok: false, reason: 'status 500' }; } };
-  await assert.rejects(buildRelated({ ahrefs: bad, seeds: ['one seed'] }), /related keywords failed/);
+  await assert.rejects(buildRelated({ ahrefs: bad, seeds: ['one seed'] }), /related keywords are missing/);
 });
 
-import { createAhrefs } from '../src/ahrefs.mjs';
+import { fromAhrefsData } from '../src/ahrefs-data.mjs';
 import keywordsCommand from '../src/commands/keywords.mjs';
 
-test('relatedTerms: request parameters and response parsing', async () => {
-  let url;
-  const fetchImpl = async (u) => { url = new URL(u); return { ok: true, status: 200, headers: new Headers(), json: async () => ({ keywords: [{ keyword: 'Beef Stew Recipe', volume: 4000, difficulty: 12 }, { volume: 1 }, { keyword: 'no numbers' }] }) }; };
-  const r = await createAhrefs({ key: 'k', fetchImpl, pauseMs: 0 }).relatedTerms('beef stew', 'US', { limit: 20 });
-  assert.equal(url.pathname, '/v3/keywords-explorer/related-terms');
-  assert.deepEqual(Object.fromEntries(url.searchParams), { select: 'keyword,volume,difficulty', country: 'US', keywords: 'beef stew', order_by: 'volume:desc', limit: '20' });
+test('fromAhrefsData: reads MCP results, lowercases, keeps missing numbers as null', async () => {
+  const a = fromAhrefsData({
+    overview: { US: { keywords: [{ keyword: 'Beef Stew', volume: 4000, difficulty: 12, volume_monthly_history: [{ date: '2026-01-01', volume: 5 }] }, { volume: 1 }] } },
+    related: { 'Beef Stew': [{ keyword: 'Beef Stew Recipe', volume: 4000, difficulty: 12 }, { volume: 1 }, { keyword: 'no numbers' }] },
+  });
+  const o = await a.overview(['beef stew'], 'US');
+  assert.deepEqual(o.byKeyword.get('beef stew'), { sv: 4000, kd: 12, history: [{ date: '2026-01-01', volume: 5 }] });
+  assert.equal((await a.overview(['beef stew'], 'CA')).ok, false);
+  const r = await a.relatedTerms('beef stew', 'US', { limit: 20 });
   assert.deepEqual(r.ideas, [{ keyword: 'beef stew recipe', sv: 4000, kd: 12 }, { keyword: 'no numbers', sv: null, kd: null }]);
+  assert.equal((await a.relatedTerms('other', 'US', {})).ok, false);
 });
 
 test('buildRelated: an idea shows under every seed; a failure hands back finished seeds', async () => {

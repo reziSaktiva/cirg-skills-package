@@ -19,9 +19,8 @@ export async function buildRun({ ahrefs, keywords, now = new Date() }) {
 
   for (const { iso } of COUNTRIES) {
     if (!batch.length) break;
-    let r = await ahrefs.overview(batch, iso, range);
-    if (!r.ok) r = await ahrefs.overview(batch, iso, range); // one retry (may spend units again)
-    if (!r.ok) throw new Error(`Ahrefs call failed for ${iso} (${r.reason}). Nothing was saved; run it again.`);
+    const r = await ahrefs.overview(batch, iso, range);
+    if (!r.ok) throw new Error(`Ahrefs data is missing for ${iso} (${r.reason}). Nothing was saved; fetch it through the Ahrefs MCP and run it again.`);
     data[iso] = r.byKeyword;
   }
 
