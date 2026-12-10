@@ -32,7 +32,7 @@ export function neededServices(names, env, explicit, services = SERVICES) {
 
 // state: { env, done: Set, errors: {name: msg}, prefill: {KEY: value}, action }
 // Secret fields are never filled in again, whatever was typed or saved.
-export function renderForm(names, { services = SERVICES, env = {}, done = new Set(), errors = {}, prefill = {}, action = '' } = {}) {
+export function renderForm(names, { services = SERVICES, env = {}, done = new Set(), errors = {}, prefill = {}, action = '', notice = '' } = {}) {
   const sections = names.map((name) => {
     const svc = services[name];
     const saved = done.has(name) || isSet(svc, env);
@@ -43,16 +43,15 @@ export function renderForm(names, { services = SERVICES, env = {}, done = new Se
         <small>${esc(f.help)}</small>
       </label>`).join('');
     return `<section><h2>${esc(svc.label)} ${badge}</h2>
-      ${errors[name] ? `<p class="err">${esc(errors[name])} Nothing was saved for ${esc(svc.label)}.</p>` : ''}${fields}
-      <button type="submit" name="submit" value="${name}" formnovalidate>Save ${esc(svc.label)} only</button></section>`;
+      ${errors[name] ? `<p class="err">${esc(errors[name])} Nothing was saved for ${esc(svc.label)}.</p>` : ''}${fields}</section>`;
   }).join('');
-  const bulk = names.length > 1 ? '<button type="submit" name="submit" value="all" class="primary" formnovalidate>Save all</button>' : '';
+  const saveValue = names.length > 1 ? 'all' : esc(names[0]); // one service: an empty Save asks for the missing fields
   return `<!doctype html><meta charset="utf-8"><title>CIRG: connect accounts</title>
 <style>body{font:16px system-ui;max-width:36rem;margin:2.5rem auto;padding:0 1rem}section{border:1px solid #ddd;border-radius:8px;padding:0 1.2rem 1.2rem;margin:1.2rem 0}h2{font-size:1.15rem}label{display:block;margin:1rem 0}input{display:block;width:100%;padding:.5rem;margin:.3rem 0;font:inherit;box-sizing:border-box}small{color:#555}button{padding:.55rem 1.1rem;font:inherit;cursor:pointer}.primary{background:#111;color:#fff;border:0;border-radius:6px}.err{background:#fde8e8;padding:.7rem;border-radius:6px}.ok{color:#0a7a2f;font-size:.8rem;margin-left:.4rem}.todo{color:#a35b00;font-size:.8rem;margin-left:.4rem}.row{display:flex;gap:.8rem;align-items:center}</style>
 <h1>Connect your accounts</h1>
-<p>Type your keys here. They are saved on this computer, in the <code>.env</code> file, and checked with each service first. Fill in one account and save it, or fill in several and use <b>Save all</b>. This page closes by itself when everything is connected.</p>
-<form method="post" action="${esc(action)}"><button type="submit" name="submit" value="${names.length > 1 ? 'all' : esc(names[0])}" formnovalidate tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px"></button>${sections}
-<div class="row">${bulk}<button type="submit" name="submit" value="finish" formnovalidate>Finish later</button></div></form>`;
+${notice ? `<p class="err">${esc(notice)}</p>` : ''}<p>Type your keys here. They are saved on this computer, in the <code>.env</code> file, and checked with each service first. Fill in what you have and press <b>Save</b>. Accounts you leave empty are skipped. This page closes by itself when everything is connected.</p>
+<form method="post" action="${esc(action)}"><button type="submit" name="submit" value="${saveValue}" formnovalidate tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px"></button>${sections}
+<div class="row"><button type="submit" name="submit" value="${saveValue}" class="primary" formnovalidate>Save</button><button type="submit" name="submit" value="finish" formnovalidate>Finish later</button></div></form>`;
 }
 
 const donePage = ({ title, body }) => `<!doctype html><meta charset="utf-8"><title>Done</title><body style="font:16px system-ui;max-width:34rem;margin:3rem auto"><h1>${esc(title)}</h1><p>${body}</p>`;
@@ -110,7 +109,7 @@ export function formServer(names, cwd, { verify = true, timeoutMs = 10 * 60 * 10
       }
       if (url !== '/form' || parseCookies(req.headers.cookie).cirg_session !== session) return notFound();
 
-      const form = (prefill = {}) => renderForm(names, { services, env: loadEnv(cwd), done, errors, prefill, action: '/form' });
+      const form = (prefill = {}, notice = '') => renderForm(names, { services, env: loadEnv(cwd), done, errors, prefill, action: '/form', notice });
       if (req.method === 'GET') return page(form());
       if (req.method !== 'POST') return reply(405);
       if (req.headers.origin !== `http://${host}`) return reply(403);
@@ -125,6 +124,7 @@ export function formServer(names, cwd, { verify = true, timeoutMs = 10 * 60 * 10
       }
       const targets = names.includes(action) ? [action] : names;
       const prefill = {};
+      let typedAny = false;
       for (const name of targets) {
         const svc = services[name];
         const alreadySet = isSet(svc, loadEnv(cwd));
@@ -144,12 +144,13 @@ export function formServer(names, cwd, { verify = true, timeoutMs = 10 * 60 * 10
           const r = verify ? await svc.verify(loadEnv(cwd)) : { ok: true };
           if (r.ok) done.add(name); else { done.delete(name); errors[name] = r.reason ?? 'The check failed.'; }
         };
+        if (!blank) typedAny = true;
         if (blank && action === 'all') { // bulk: skip services the user left untouched
           if (alreadySet && needs.includes(name)) await recheck();
           continue;
         }
         delete errors[name];
-        if (blank && alreadySet) { await recheck(); continue; } // "Save X only" with nothing typed: keep what is saved, if it still passes
+        if (blank && alreadySet) { await recheck(); continue; } // single-service Save with nothing typed: keep what is saved, if it still passes
         if (Object.keys(values).length < svc.fields.length) {
           // Fill gaps from what is already saved so a partial edit still verifies.
           for (const f of svc.fields) if (!values[f.key] && saved[f.key]) values[f.key] = saved[f.key];
@@ -161,7 +162,8 @@ export function formServer(names, cwd, { verify = true, timeoutMs = 10 * 60 * 10
       if (needs.every((n) => done.has(n))) {
         return page(donePage({ title: 'All connected', body: 'You can close this tab and go back to the app.' }), 200, () => finish(resolve, result()));
       }
-      return page(form(prefill), Object.keys(errors).length ? 400 : 200);
+      const notice = action === 'all' && !typedAny && !Object.keys(errors).length ? 'Nothing to save yet. Fill in at least one account, or press Finish later.' : '';
+      return page(form(prefill, notice), Object.keys(errors).length ? 400 : 200);
     });
     server.listen(0, '127.0.0.1', () => {
       const link = `http://127.0.0.1:${server.address().port}/${token}`;
