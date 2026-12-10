@@ -28,7 +28,24 @@ The agent never opens the link, never uses browser, screenshot or page-reading t
 ## Staging
 
 - Stage A (this ADR): the form opens in the editor's default browser on every platform. The editor goes to a browser tab for a minute.
-- Stage B (later): open the form in the app's own browser pane on the Claude Code tab and in VS Code, only where a control stops the agent reading it (a deny rule or hook on the pane's read tools; VS Code's Share with Agent gate) and a canary test (type a fake key, search the transcript, logs and tool output for it) passes on that platform.
+- Stage B (later, per platform): open the form in the app's own browser pane only on a platform where a control stops the agent reading that pane and a canary test passes there. The canary test: type a fake key into the form, then search the transcript, logs and tool output for it. Until a platform passes, it stays on Stage A.
+
+### Stage B: what is known per platform
+
+Research of 10 December 2026, from vendor docs and forum posts. No platform was tested hands-on. An iframe inside the chat message is not an option: MCP Apps (the standard for it) is optional and must be negotiated, only some hosts render it, and the pane next to the chat is the same one the agent's browser tools read.
+
+| Platform | Pane opens localhost? | Control that could hide it from the agent | Stage B status |
+|---|---|---|---|
+| VS Code (Integrated browser) | Yes | Share with Agent: an agent cannot read a page the user opened unless the user clicks Share; auto-declined in autopilot | First candidate, after a canary test |
+| Claude desktop, Code tab | Yes, no approval for localhost | None documented per tab. A deny rule or PreToolUse hook on every `mcp__Claude_Browser__*` read tool might work, if the app applies them to the pane | Second candidate, only after a deny rule and a canary test |
+| Claude desktop chat, Cowork | Not for servers Claude starts | `browserExternalPageTools` | Not possible |
+| Claude Code CLI, IDE extensions, Gemini CLI, Codex CLI | No embedded pane | n/a | Stage A only |
+| Codex desktop | Yes | Per-site permissions and confirmations; no hide control | Stage A only |
+| Cursor / Grok Build | Yes | Approval modes and a block list; no hide control; a typed password showed in a snapshot (October 2026 report) | Stage A only |
+| Windsurf / Devin Desktop, OpenCode desktop | Yes | None documented | Stage A only |
+| Antigravity App | Yes, per-port approval | Masks sign-in and payment pages only | Stage A only |
+
+Stage B work, when started: a deny rule or hook for the Claude Code tab, a skill step that opens the pane only on a passing platform, and the canary test run on each platform before it is listed as passing.
 
 ## Trade-offs accepted
 
