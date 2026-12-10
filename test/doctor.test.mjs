@@ -92,6 +92,8 @@ test('init --agent writes AGENTS.md and only the chosen pointer files, and keeps
   } finally { console.log = log; }
   assert.ok(fs.existsSync(path.join(d, 'AGENTS.md')));
   assert.ok(fs.existsSync(path.join(d, '.cursor/rules/cirg.mdc')));
+  assert.ok(fs.existsSync(path.join(d, '.cursor/mcp.json')), 'cursor chosen: Ahrefs MCP added');
+  assert.ok(!fs.existsSync(path.join(d, '.mcp.json')), 'claude not chosen: no .mcp.json');
   assert.ok(!fs.existsSync(path.join(d, 'CLAUDE.md')), 'not chosen, so no CLAUDE.md even though .claude exists');
   const g = fs.readFileSync(path.join(d, 'GEMINI.md'), 'utf8');
   assert.match(g, /^# mine/);

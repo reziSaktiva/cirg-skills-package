@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ensureGitignore } from '../env.mjs';
 import { installAgentFiles } from '../agent-files.mjs';
-import { installAhrefsMcp } from './mcp.mjs';
+import { installAhrefsMcp, installAhrefsMcpCursor } from './mcp.mjs';
 
 const SKILLS_DIR = fileURLToPath(new URL('../../skills', import.meta.url));
 // Every agent reads the same SKILL.md format; only the folder differs.
@@ -203,7 +203,9 @@ export default async function init({ flags, cwd }) {
     : resolveAgents(cwd, flags.agent || 'auto');
   const agentFiles = installAgentFiles(cwd, chosen);
   const denied = chosen.includes('claude') && path.resolve(cwd) !== PKG_DIR ? installEnvDeny(cwd) : null;
-  const mcpJson = path.resolve(cwd) !== PKG_DIR ? installAhrefsMcp(cwd) : null;
+  const own = path.resolve(cwd) !== PKG_DIR;
+  const mcpJson = own && chosen.includes('claude') ? installAhrefsMcp(cwd) : null;
+  const mcpCursor = own && chosen.includes('cursor') ? installAhrefsMcpCursor(cwd) : null;
   const envCopied = copyEnvExample(cwd);
   const guidesCopied = copyGuides(cwd);
   const resultFolders = createResultFolders(cwd);
@@ -221,6 +223,7 @@ export default async function init({ flags, cwd }) {
   if (agentFiles.length) console.log(`Agent instructions: ${agentFiles.map(([f, how]) => `${f} (${how})`).join(', ')}.`);
   if (denied === 'created' || denied === 'updated') console.log('Added a Claude rule (.claude/settings.json) that stops the agent reading .env.');
   if (mcpJson === 'created' || mcpJson === 'updated') console.log('Added the Ahrefs MCP to .mcp.json (the key stays in .env).');
+  if (mcpCursor === 'created' || mcpCursor === 'updated') console.log('Added the Ahrefs MCP to .cursor/mcp.json (Cursor reads the key from the AHREFS_MCP_KEY environment variable).');
   if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');
   if (resultFolders.length) console.log(`Added result folders with a README each: ${resultFolders.join(', ')}`);
   if (envCopied) console.log('Added .env.example (the credentials template; the cirg-setup skill fills .env for you).');

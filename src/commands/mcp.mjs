@@ -18,21 +18,27 @@ export function ahrefsServer() {
   };
 }
 
-export function installAhrefsMcp(cwd) {
-  const file = path.join(cwd, '.mcp.json');
+// Shared by every agent that reads a JSON file with an "mcpServers" map (.mcp.json for Claude Code, .cursor/mcp.json for Cursor).
+function installServer(file, server) {
   let cfg = {};
   const existed = fs.existsSync(file);
   if (existed) {
-    try { cfg = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch { return 'skipped'; }
+    try { cfg = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return 'skipped'; }
   }
   if (cfg.mcpServers != null && typeof cfg.mcpServers !== 'object') return 'skipped';
   const servers = (cfg.mcpServers ??= {});
-  const next = ahrefsServer();
-  if (JSON.stringify(servers.ahrefs) === JSON.stringify(next)) return 'unchanged';
-  servers.ahrefs = next;
+  if (JSON.stringify(servers.ahrefs) === JSON.stringify(server)) return 'unchanged';
+  servers.ahrefs = server;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + '\n');
   return existed ? 'updated' : 'created';
 }
+
+export const installAhrefsMcp = (cwd) => installServer(path.join(cwd, '.mcp.json'), ahrefsServer());
+
+// Cursor has no headersHelper: it reads the key from the AHREFS_MCP_KEY environment variable it was started with.
+export const cursorServer = () => ({ url: AHREFS_MCP_URL, headers: { Authorization: 'Bearer ${env:AHREFS_MCP_KEY}' } });
+export const installAhrefsMcpCursor = (cwd) => installServer(path.join(cwd, '.cursor', 'mcp.json'), cursorServer());
 
 export default async function mcp({ args, cwd }) {
   const [sub] = args;
@@ -42,6 +48,6 @@ export default async function mcp({ args, cwd }) {
     process.stdout.write(JSON.stringify({ Authorization: `Bearer ${key}` }));
     return 0;
   }
-  if (sub === 'install') { console.log(JSON.stringify({ mcpJson: installAhrefsMcp(cwd) })); return 0; }
+  if (sub === 'install') { console.log(JSON.stringify({ mcpJson: installAhrefsMcp(cwd), cursor: installAhrefsMcpCursor(cwd) })); return 0; }
   throw new Error('Usage: cirg mcp ahrefs-header | install');
 }
