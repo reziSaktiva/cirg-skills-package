@@ -35,7 +35,12 @@ cp .env.example .env
 
 The Ahrefs MCP key comes from the team lead through the password manager. Notion needs a connection with access to the keywords table: follow `NOTION-SETUP.md`. Your WordPress username and application password are your own; the site address is fixed, so there is nothing to type for it. `.env` stays on your computer and is never committed.
 
-**Cursor only:** Cursor cannot read `.env`, so set the Ahrefs key as an environment variable too (`AHREFS_MCP_KEY`), then reopen Cursor. Mac: run `launchctl setenv AHREFS_MCP_KEY your-key` in Terminal. Windows: run `setx AHREFS_MCP_KEY your-key` in a terminal. Claude Code needs nothing extra.
+**The Ahrefs MCP is added for you.** When you install, each agent you chose gets its Ahrefs connection: Claude Code `.mcp.json`, Cursor `.cursor/mcp.json`, VS Code (Copilot) `.vscode/mcp.json`, Codex `.codex/config.toml`, Gemini CLI `.gemini/settings.json`, OpenCode `opencode.json`. No key is written into these files.
+
+- **Claude Code:** reads the key from `.env`. Nothing extra: restart Claude Code.
+- **VS Code (Copilot):** asks for the key the first time you use the Ahrefs tools and stores it itself. Paste it there.
+- **Cursor, Codex, Gemini CLI, OpenCode:** cannot read `.env`, so also set the key as an environment variable `AHREFS_MCP_KEY`, then reopen the agent. Mac: run `launchctl setenv AHREFS_MCP_KEY your-key` in Terminal (or `export AHREFS_MCP_KEY=your-key` in the terminal you start the agent from). Windows: run `setx AHREFS_MCP_KEY your-key` in a terminal.
+- **Windsurf:** has no project file, so add the server yourself: Windsurf, Settings, Cascade, MCP, add a remote server with the URL `https://api.ahrefs.com/mcp/mcp?tools=keywords-explorer,subscription-info` and the header `Authorization: Bearer ${env:AHREFS_MCP_KEY}` (set `AHREFS_MCP_KEY` as above).
 
 ## Good to know
 

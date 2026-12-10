@@ -1,6 +1,6 @@
 // The Ahrefs MCP connection for the agent. The key stays in .env (never in a config file).
 //   cirg mcp ahrefs-header   print {"Authorization":"Bearer <key>"} from .env: Claude Code runs it as the MCP server's headersHelper
-//   cirg mcp install         add the "ahrefs" server to .mcp.json (keeps every other entry)
+//   cirg mcp install [agents]  add the "ahrefs" server to each agent's project MCP file (keeps every other entry)
 // Only the agent's own MCP client talks to Ahrefs. This command never calls Ahrefs: its terms do not permit scripts to use the MCP endpoint.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,27 +18,68 @@ export function ahrefsServer() {
   };
 }
 
-// Shared by every agent that reads a JSON file with an "mcpServers" map (.mcp.json for Claude Code, .cursor/mcp.json for Cursor).
-function installServer(file, server) {
+// Write one server into a JSON config, keeping every other entry. `mapKey` is where servers live ("mcpServers", "servers", "mcp").
+function installJson(file, mapKey, server, extra) {
   let cfg = {};
   const existed = fs.existsSync(file);
   if (existed) {
     try { cfg = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return 'skipped'; }
   }
-  if (cfg.mcpServers != null && typeof cfg.mcpServers !== 'object') return 'skipped';
-  const servers = (cfg.mcpServers ??= {});
-  if (JSON.stringify(servers.ahrefs) === JSON.stringify(server)) return 'unchanged';
+  if (cfg[mapKey] != null && (typeof cfg[mapKey] !== 'object' || Array.isArray(cfg[mapKey]))) return 'skipped';
+  const servers = (cfg[mapKey] ??= {});
+  let changed = JSON.stringify(servers.ahrefs) !== JSON.stringify(server);
   servers.ahrefs = server;
+  if (extra) changed = extra(cfg) || changed;
+  if (!changed) return 'unchanged';
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + '\n');
   return existed ? 'updated' : 'created';
 }
 
-export const installAhrefsMcp = (cwd) => installServer(path.join(cwd, '.mcp.json'), ahrefsServer());
+// Codex reads TOML. No parser here: append one block, never rewrite the file.
+function installCodex(file) {
+  const block = `[mcp_servers.ahrefs]\nurl = "${AHREFS_MCP_URL}"\nbearer_token_env_var = "AHREFS_MCP_KEY"\n`;
+  const existed = fs.existsSync(file);
+  const text = existed ? fs.readFileSync(file, 'utf8') : '';
+  if (/^\s*\[mcp_servers\.ahrefs\]/m.test(text)) return 'unchanged';
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text + (text && !text.endsWith('\n') ? '\n' : '') + (text ? '\n' : '') + block);
+  return existed ? 'updated' : 'created';
+}
 
-// Cursor has no headersHelper: it reads the key from the AHREFS_MCP_KEY environment variable it was started with.
-export const cursorServer = () => ({ url: AHREFS_MCP_URL, headers: { Authorization: 'Bearer ${env:AHREFS_MCP_KEY}' } });
-export const installAhrefsMcpCursor = (cwd) => installServer(path.join(cwd, '.cursor', 'mcp.json'), cursorServer());
+const bearer = (v) => ({ Authorization: `Bearer ${v}` });
+const KEY_PROMPT = { id: 'ahrefs-mcp-key', type: 'promptString', description: 'Ahrefs MCP key', password: true };
+
+// agent -> { file, env: does the editor have to set AHREFS_MCP_KEY as an environment variable?, install(cwd) }.
+// Agents not listed (Windsurf has no project-level MCP file; Cursor etc. are below) are connected by hand: see guides/START-HERE.md.
+export const MCP_AGENTS = {
+  claude: { file: '.mcp.json', env: false, install: (cwd) => installJson(path.join(cwd, '.mcp.json'), 'mcpServers', ahrefsServer()) },
+  cursor: { file: '.cursor/mcp.json', env: true, install: (cwd) => installJson(path.join(cwd, '.cursor', 'mcp.json'), 'mcpServers', { url: AHREFS_MCP_URL, headers: bearer('${env:AHREFS_MCP_KEY}') }) },
+  // VS Code (GitHub Copilot) asks for the key once and stores it itself, so no environment variable is needed.
+  copilot: {
+    file: '.vscode/mcp.json', env: false,
+    install: (cwd) => installJson(path.join(cwd, '.vscode', 'mcp.json'), 'servers', { type: 'http', url: AHREFS_MCP_URL, headers: bearer('${input:ahrefs-mcp-key}') }, (cfg) => {
+      if (!Array.isArray(cfg.inputs)) cfg.inputs = [];
+      if (cfg.inputs.some((i) => i?.id === KEY_PROMPT.id)) return false;
+      cfg.inputs.push(KEY_PROMPT);
+      return true;
+    }),
+  },
+  codex: { file: '.codex/config.toml', env: true, install: (cwd) => installCodex(path.join(cwd, '.codex', 'config.toml')) },
+  gemini: { file: '.gemini/settings.json', env: true, install: (cwd) => installJson(path.join(cwd, '.gemini', 'settings.json'), 'mcpServers', { httpUrl: AHREFS_MCP_URL, headers: bearer('$AHREFS_MCP_KEY') }) },
+  opencode: { file: 'opencode.json', env: true, install: (cwd) => installJson(path.join(cwd, 'opencode.json'), 'mcp', { type: 'remote', url: AHREFS_MCP_URL, headers: bearer('{env:AHREFS_MCP_KEY}'), enabled: true }) },
+};
+// `agents` also covers the shared ".agents" folder that Codex reads.
+const ALIASES = { agents: 'codex' };
+
+// Install for the chosen agents. Returns [{ agent, file, result, env }], where result is created|updated|unchanged|skipped.
+export function installAhrefsMcpFor(cwd, agents) {
+  const names = [...new Set(agents.map((a) => ALIASES[a] ?? a))].filter((a) => MCP_AGENTS[a]);
+  return names.map((agent) => ({ agent, file: MCP_AGENTS[agent].file, env: MCP_AGENTS[agent].env, result: MCP_AGENTS[agent].install(cwd) }));
+}
+
+export const installAhrefsMcp = (cwd) => MCP_AGENTS.claude.install(cwd);
+export const installAhrefsMcpCursor = (cwd) => MCP_AGENTS.cursor.install(cwd);
 
 export default async function mcp({ args, cwd }) {
   const [sub] = args;
@@ -48,6 +89,10 @@ export default async function mcp({ args, cwd }) {
     process.stdout.write(JSON.stringify({ Authorization: `Bearer ${key}` }));
     return 0;
   }
-  if (sub === 'install') { console.log(JSON.stringify({ mcpJson: installAhrefsMcp(cwd), cursor: installAhrefsMcpCursor(cwd) })); return 0; }
-  throw new Error('Usage: cirg mcp ahrefs-header | install');
+  if (sub === 'install') {
+    const agents = args.slice(1).length ? args.slice(1) : Object.keys(MCP_AGENTS);
+    console.log(JSON.stringify(installAhrefsMcpFor(cwd, agents), null, 2));
+    return 0;
+  }
+  throw new Error('Usage: cirg mcp ahrefs-header | install [claude cursor copilot codex gemini opencode]');
 }
