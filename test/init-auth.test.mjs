@@ -45,7 +45,7 @@ test('init rejects unknown agent', () => {
 });
 
 test('describeServices lists fields and connected state, never values', () => {
-  const out = describeServices(['wp', 'ahrefs'], { AHREFS_API_KEY: 'k', WP_USER: 'u' });
+  const out = describeServices(['wp', 'ahrefs'], { AHREFS_MCP_KEY: 'k', WP_USER: 'u' });
   assert.deepEqual(out.map((s) => [s.name, s.connected]), [['wp', false], ['ahrefs', true]]);
   const wp = out[0].fields.find((f) => f.key === 'WP_APP_PASSWORD');
   assert.equal(wp.secret, true);

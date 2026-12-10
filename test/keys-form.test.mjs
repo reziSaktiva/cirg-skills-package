@@ -27,7 +27,7 @@ test('widget template: one placeholder, no network, no sendPrompt, parses with r
 });
 
 test('renderWidget: bulk and single, never a value; page mode is standalone', () => {
-  const env = { AHREFS_API_KEY: 'super-secret-value' };
+  const env = { AHREFS_MCP_KEY: 'super-secret-value' };
   const one = renderWidget(['ahrefs'], env);
   assert.ok(!one.includes('NOTION_TOKEN') && !one.includes('super-secret-value'));
   assert.ok(renderWidget(['notion', 'ahrefs', 'wp'], env).includes('WP_APP_PASSWORD'));
@@ -57,9 +57,9 @@ function runWidget(services, typed, { clipboardOk = true } = {}) {
 
 test('widget Save builds the marker text and wipes the fields, and writes nothing to the chat', async () => {
   const services = Object.entries(SERVICES).map(([name, s]) => ({ name, label: s.label, connected: false, fields: s.fields.map((f) => ({ key: f.key, label: f.label, secret: !!f.secret, help: f.help })) }));
-  const r = runWidget(services, { AHREFS_API_KEY: ' key-1\n', WP_USER: 'me', NOTION_TOKEN: '' });
+  const r = runWidget(services, { AHREFS_MCP_KEY: ' key-1\n', WP_USER: 'me', NOTION_TOKEN: '' });
   await new Promise((x) => setImmediate(x));
-  assert.equal(r.clip(), `${PASTE_MARKER}\nAHREFS_API_KEY=key-1\nWP_USER=me\n`);
+  assert.equal(r.clip(), `${PASTE_MARKER}\nAHREFS_MCP_KEY=key-1\nWP_USER=me\n`);
   assert.ok(r.inputs.every((i) => i.value === ''));
   assert.deepEqual(r.prompts, []);
   assert.match(r.els.msg.textContent, /Saving on this computer/);
