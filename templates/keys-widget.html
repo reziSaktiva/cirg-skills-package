@@ -1,0 +1,95 @@
+<h2 class="sr-only">Connect accounts. Type the keys here and press Save. Nothing is sent from this form except to this computer.</h2>
+<style>
+.k-card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:1.25rem;max-width:520px;margin:0 auto}
+.k-title{font-weight:500;font-size:16px;margin:0 0 4px}
+.k-sub{font-size:13px;color:var(--text-secondary);margin:0 0 12px}
+.k-svc{border-top:0.5px solid var(--border);padding:12px 0}
+.k-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.k-name{font-weight:500;margin:0}
+.k-tag{font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.k-ok{background:var(--bg-success);color:var(--text-success)}
+.k-todo{background:var(--bg-warning);color:var(--text-warning)}
+.k-field{display:block;margin:10px 0 0;font-size:13px}
+.k-field input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px;font:inherit;font-size:14px}
+.k-help{display:block;color:var(--text-muted);margin-top:3px}
+.k-msg{font-size:13px;margin:12px 0 0;min-height:1em}
+.k-box{width:100%;box-sizing:border-box;margin-top:8px;font:12px monospace;height:96px}
+</style>
+<div style="background:var(--bg-neutral);border-radius:12px;padding:1.25rem">
+<div class="k-card">
+<p class="k-title">Connect your accounts</p>
+<p class="k-sub">Fill in what you have and press <b>Save</b>. Your keys go to this computer only, never to the chat. They are saved to the .env file, and your agent then checks that they work.</p>
+<div id="svcs"></div>
+<div style="margin-top:14px"><button type="button" id="copy">Save</button></div>
+<p class="k-msg" id="msg" role="status"></p>
+<div id="manual" hidden>
+<textarea id="box" class="k-box" readonly spellcheck="false"></textarea>
+<div style="margin-top:8px"><button type="button" id="copied">I copied it</button></div>
+</div>
+</div>
+</div>
+<script>
+var DATA = __SERVICES__;
+var svcs = document.getElementById('svcs');
+var msg = document.getElementById('msg');
+var inputs = [];
+DATA.forEach(function (s) {
+  var sec = document.createElement('div'); sec.className = 'k-svc';
+  var head = document.createElement('div'); head.className = 'k-head';
+  var n = document.createElement('p'); n.className = 'k-name'; n.textContent = s.label;
+  var t = document.createElement('span');
+  t.className = 'k-tag ' + (s.connected ? 'k-ok' : 'k-todo');
+  t.textContent = s.connected ? 'Connected' : 'Not connected';
+  head.appendChild(n); head.appendChild(t); sec.appendChild(head);
+  s.fields.forEach(function (f) {
+    var lab = document.createElement('label'); lab.className = 'k-field'; lab.textContent = f.label;
+    var inp = document.createElement('input');
+    inp.type = f.secret ? 'password' : 'text'; inp.autocomplete = 'off'; inp.spellcheck = false;
+    inp.setAttribute('data-key', f.key);
+    lab.appendChild(inp);
+    var h = document.createElement('span'); h.className = 'k-help'; h.textContent = f.help; lab.appendChild(h);
+    sec.appendChild(lab); inputs.push(inp);
+  });
+  svcs.appendChild(sec);
+});
+function build() {
+  var lines = ['# cirg-env v1'];
+  inputs.forEach(function (i) {
+    var v = i.value.replace(/[\r\n]+/g, ' ').trim();
+    if (v) lines.push(i.getAttribute('data-key') + '=' + v);
+  });
+  return lines.length > 1 ? lines.join('\n') + '\n' : '';
+}
+function wipe() { inputs.forEach(function (i) { i.value = ''; }); }
+function done() {
+  wipe();
+  document.getElementById('box').value = '';
+  document.getElementById('manual').hidden = true;
+  msg.textContent = 'Saving on this computer. Your agent will tell you when it is done.';
+}
+function legacyCopy(text) {
+  var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+function manual(text) {
+  var box = document.getElementById('box');
+  box.value = text; document.getElementById('manual').hidden = false; box.focus(); box.select();
+  msg.textContent = 'Saving did not work from here. The text is selected: press Ctrl+C (Cmd+C on a Mac), then press "I copied it".';
+}
+document.getElementById('copy').addEventListener('click', function () {
+  var text = build();
+  if (!text) { msg.textContent = 'Type at least one key first.'; return; }
+  var finish = function () { text = ''; done(); };
+  var fail = function () { if (legacyCopy(text)) finish(); else manual(text); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(finish, fail);
+  else fail();
+});
+document.getElementById('copied').addEventListener('click', function () {
+  done();
+  msg.textContent = 'Fields cleared. If your agent says nothing was saved, type the keys again and press Save.';
+});
+</script>

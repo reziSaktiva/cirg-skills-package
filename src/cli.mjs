@@ -2,12 +2,10 @@ const HELP = `cirg: Cook It Real Good admin CLI
 
 Usage:
   cirg init [--agent auto|all|claude,cursor,...]   Install skills into this folder
-  cirg auth --serve [names] [--no-open]   Start a one-off form on 127.0.0.1 where the editor types the keys; they are verified
-                                          and saved to .env, never sent to the chat. Prints a one-time link.
-  cirg auth --describe [names]            JSON of the services and fields (labels, help, connected or not; never a value)
-  cirg auth <notion|ahrefs|wp ...> --from-env
-                                          Read the fields from environment variables, verify, save to .env (scripts and tests)
-                                          Run via npm: flags go after --, e.g. npm run cirg:auth -- --serve wp
+  cirg auth --widget [names] [--file]     The keys form (HTML) for the agent to show; --file saves it as a page and opens it in a browser
+  cirg auth --watch [names] [--verify]    Wait for the form's Save, then save like --paste (run in the background while the form is shown)
+  cirg auth --paste [names] [--verify]    Read the keys the editor copied from the form, save to .env, clear the clipboard (doctor checks them next)
+                                          Run via npm: flags go after --, e.g. npm run cirg:auth -- --paste
   cirg doctor [--offline] [--json] [--strict]
                                           Is the project ready to use? One verdict per skill, with the fix
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)

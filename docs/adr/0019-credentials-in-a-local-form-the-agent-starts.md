@@ -1,6 +1,6 @@
 # 0019. Credentials are typed in a local form the agent starts, never in the chat
 
-Status: accepted. Supersedes the secrets path of ADR 0017 (credentials widget, paste into terminal) and ADR 0018 (values sent through the chat, `--from-file`). The `cirg auth --describe` and `--from-env` commands stay.
+Status: superseded by ADR 0020 (the keys form is a widget that copies to the clipboard; the local server, the guard hook and the sealed variant were dropped). Was: accepted. Supersedes the secrets path of ADR 0017 (credentials widget, paste into terminal) and ADR 0018 (values sent through the chat, `--from-file`). The `cirg auth --describe` and `--from-env` commands stay.
 
 ADR 0018 put the editor's keys in the chat transcript, so the platform and the model could see them. That is not acceptable for the shared Ahrefs key. Research (December 2026) found no agent platform with a documented way for a chat widget to hand a secret to a local process without the model or the transcript being able to see it: a widget's only channel back is the message box (`sendPrompt`, `ui/message`), its network access is blocked by default, and calls an MCP App makes to its own server are proxied and logged by the host. Embedded browser panes are driven by the same agent's browser tools, and no vendor guarantees the agent cannot read a typed value. MCP's own rule for credentials is the same: use a link to a page outside the model's view, not a form in the conversation.
 
