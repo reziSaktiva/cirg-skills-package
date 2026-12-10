@@ -19,10 +19,10 @@ Find what you see, do the fix. For anything else, tell your agent **"set me up"*
 
 | You see | Do this |
 | --- | --- |
-| A skill says a service is missing or invalid | Say "connect <service>" to your agent. A form opens in your agent app's browser panel (or your normal browser); fill it in and press Save |
+| A skill says a service is missing or invalid | Say "connect <service>" to your agent. A form appears in the chat; type your keys and press Save |
 | A skill says Notion can't see the table | Ask the team lead to share the table with the integration |
 | `.env.example` is missing | Run the install command again. It adds the file. You can also say "set me up" to fill in all accounts in one form |
-| The form did not open | Tell your agent. It tries the app's browser panel, then your normal browser, with a fresh form each time (the link works once, so an old link says "not found") |
+| The form did not appear, or Save did nothing | Tell your agent. If Save does not work in the chat form, the text is shown selected: press Ctrl+C (Cmd+C on a Mac), then press "I copied it". Your agent can also open the same form as a page in a browser |
 
 ## Working
 

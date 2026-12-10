@@ -9,8 +9,8 @@ Run `npm run cirg:doctor`. It says in plain words whether the project is ready t
 ## Secrets
 
 - Never read, print, open, search or copy `.env`, and never ask the person to paste a password, token or key into the chat.
-- Credentials are typed only into the local form of the `cirg-setup` skill: run `npm run cirg:auth -- --serve --no-open <services>` in the background, then show the form in the person's own app (the app's built-in browser, or their normal browser). It checks each value against its service and saves it to `.env`. You see only a link, a `Form opened.` line and a ✓ or ✗ per service. Open the link once, then use no other browser tool on it (no reading, screenshots, typing or console), never read `.env`, never ask the person to open a terminal, and never collect secrets as plain chat text.
-- If a skill reports a missing or invalid credential, give the one-line reason and run the form again for that service.
+- Credentials are typed only into the keys form of the `cirg-setup` skill (a widget in the chat, or the same page in a browser if your app has no widget). The form sends nothing to the chat: start `npm run cirg:auth -- --watch <services>` in the background, show the form, and when the person presses Save it saves the values to `.env` without calling any service and clears the clipboard, and then you run `npm run cirg:doctor` to check them (without a background shell, run `--paste` after they say they pressed Save). You see only a ✓ or ✗ per service. Never read the widget's contents, never read `.env`, never ask the person to open a terminal, and never collect secrets as plain chat text.
+- If a skill reports a missing or invalid credential, give the one-line reason and show the form again for that service.
 - Run `npm run cirg:doctor` again to confirm. It prints variable names and verdicts, never values.
 
 ## The WordPress site
