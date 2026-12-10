@@ -1,10 +1,8 @@
 // Added only when the form is served by `cirg auth --serve`: Save posts to the local helper instead of copying to the clipboard.
-// It relies on the form's own build(), wipe() and msg. If the helper cannot be reached, the normal clipboard Save runs.
+// It relies on the form's own build(), wipe() and msg. It never falls back to the clipboard: no watcher is running to clear it.
 (function () {
   var btn = document.getElementById('copy');
-  var fallback = false;
   btn.addEventListener('click', function (e) {
-    if (fallback) return;
     e.stopImmediatePropagation();
     var text = build();
     if (!text) { msg.textContent = 'Type at least one key first.'; return; }
@@ -21,8 +19,8 @@
         msg.textContent = parts.join(' ') + (res.done ? ' You can close this tab. Your agent will check the keys next.' : ' Fix it and press Save again.');
       })
       .catch(function () {
-        fallback = true; msg.textContent = '';
-        btn.click();
+        text = '';
+        msg.textContent = 'Could not confirm the save. Your agent will say whether the keys were saved; if it says nothing was saved, press Save again.';
       });
   }, true);
 })();

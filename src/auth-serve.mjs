@@ -26,7 +26,7 @@ export function serveForm(names, cwd, { verify = false, timeoutMs = 10 * 60 * 10
   let posts = 0;
   return new Promise((resolve, reject) => {
     let server;
-    const finish = (fn, v) => { clearTimeout(timer); server.close(); server.closeAllConnections?.(); fn(v); };
+    const finish = (fn, v) => { clearTimeout(timer); server.close(); server.closeIdleConnections?.(); setTimeout(() => server.closeAllConnections?.(), 1000).unref(); fn(v); }; // in-flight replies get a second to arrive
     const timer = setTimeout(() => finish(reject, new Error('Timed out waiting for the form (10 minutes). Run the command again.')), timeoutMs);
     server = http.createServer(async (req, res) => {
       const port = server.address().port;
@@ -64,6 +64,8 @@ export function serveForm(names, cwd, { verify = false, timeoutMs = 10 * 60 * 10
         if (!parsed) return json(400, { error: 'That did not look like the form. Reload the page and try again.' });
         let r;
         try { r = await authFromEnv(names, cwd, parsed.values, { verify, services }); } catch (e) { return json(500, { error: `Could not write .env: ${e.code ?? e.message}.` }); }
+        for (const n of r.failed) log(`✗ ${services[n].label}: ${r.reasons[n]} Nothing saved. Waiting for another try in the form.`);
+        if (!r.saved.length && !r.failed.length) return json(200, { saved: [], failed: [], done: false, error: 'No keys for these accounts were found in what was sent. Reload the page and try again.' });
         const done = r.saved.length > 0 && !r.failed.length;
         return json(200, {
           saved: r.saved.map((n) => services[n].label),
