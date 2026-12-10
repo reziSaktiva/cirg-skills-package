@@ -29,6 +29,7 @@ Find what you see, do the fix. For anything else, tell your agent **"set me up"*
 | You see | Do this |
 | --- | --- |
 | Ahrefs tools are missing, or Ahrefs rejects the key | Check the key is an MCP key (not an API key) on a Lite plan or higher, say "connect ahrefs", then restart the agent so it loads the Ahrefs MCP. Ask the team lead |
+| Ahrefs tools are missing in Cursor | Cursor cannot read `.env`. Set `AHREFS_MCP_KEY` as an environment variable (`START-HERE.md`, Cursor only), then quit and reopen Cursor |
 | The agent says the references are missing or stale | Let it refresh them, or say "refresh the references" |
 | "The website is not ready for automatic drafts" | Ask whoever manages the website to install the draft plugin |
 | A slug already exists | Pick the variant title and slug the agent offers |

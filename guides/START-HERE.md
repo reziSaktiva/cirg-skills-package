@@ -35,6 +35,8 @@ cp .env.example .env
 
 The Ahrefs MCP key comes from the team lead through the password manager. Notion needs a connection with access to the keywords table: follow `NOTION-SETUP.md`. Your WordPress username and application password are your own; the site address is fixed, so there is nothing to type for it. `.env` stays on your computer and is never committed.
 
+**Cursor only:** Cursor cannot read `.env`, so set the Ahrefs key as an environment variable too (`AHREFS_MCP_KEY`), then reopen Cursor. Mac: run `launchctl setenv AHREFS_MCP_KEY your-key` in Terminal. Windows: run `setx AHREFS_MCP_KEY your-key` in a terminal. Claude Code needs nothing extra.
+
 ## Good to know
 
 - Answer the agent's questions one at a time. It asks only what it cannot work out.
