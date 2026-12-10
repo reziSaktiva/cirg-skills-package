@@ -221,6 +221,8 @@ export default async function init({ flags, cwd }) {
   for (const n of names) console.log(`  - ${n}`);
   if (agentFiles.length) console.log(`Agent instructions: ${agentFiles.map(([f, how]) => `${f} (${how})`).join(', ')}.`);
   if (denied === 'created' || denied === 'updated') console.log('Added a Claude rule (.claude/settings.json) that stops the agent reading .env.');
+  const mcpSkipped = own ? installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'skipped') : [];
+  if (mcpSkipped.length) console.log(`Could not add the Ahrefs MCP to ${mcpSkipped.map((m) => m.file).join(', ')} (the file is not plain JSON or has its own MCP layout). Add it by hand: guides/START-HERE.md.`);
   if (mcpDone.length) console.log(`Added the Ahrefs MCP to ${mcpDone.map((m) => m.file).join(', ')}.`);
   if (mcpDone.some((m) => m.env)) console.log('Some of these agents cannot read .env: set AHREFS_MCP_KEY as an environment variable too (guides/START-HERE.md).');
   if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');

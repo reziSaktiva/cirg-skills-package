@@ -1,6 +1,8 @@
 // Reads the Ahrefs results the agent fetched through the Ahrefs MCP tools (keywords-explorer) and saved to a file.
 // No call to Ahrefs is made here: Ahrefs does not permit scripts to call its MCP endpoint, so only the agent may.
 // File shape: { "overview": { "US": <tool result>, "CA": ... }, "related": { "<seed keyword>": <tool result> } }
+import { normalizeKeyword } from './keywords/rules.mjs';
+
 // A tool result is the JSON the tool returned: { keywords: [{ keyword, volume, difficulty, volume_monthly_history }] } (a bare array also works).
 const rows = (r) => (Array.isArray(r) ? r : r?.keywords ?? null);
 
@@ -22,7 +24,7 @@ export function fromAhrefsData(data) {
       return { ok: true, byKeyword };
     },
     async relatedTerms(seed) {
-      const key = Object.keys(data?.related ?? {}).find((s) => s.trim().toLowerCase() === seed);
+      const key = Object.keys(data?.related ?? {}).find((s) => normalizeKeyword(s) === normalizeKeyword(seed));
       const list = key == null ? null : rows(data.related[key]);
       if (!list) return { ok: false, reason: `no related terms for "${seed}" in the Ahrefs data file` };
       return { ok: true, ideas: list.filter((k) => k?.keyword).map((k) => ({ keyword: String(k.keyword).toLowerCase(), sv: k.volume ?? null, kd: k.difficulty ?? null })) };

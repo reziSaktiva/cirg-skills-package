@@ -73,3 +73,12 @@ test('installAhrefsMcpFor: a file that is not valid JSON is left alone', () => {
   assert.equal(installAhrefsMcpFor(dir, ['opencode'])[0].result, 'skipped');
   assert.equal(fs.readFileSync(path.join(dir, 'opencode.json'), 'utf8'), '{ not json');
 });
+
+test('installAhrefsMcpFor: a Codex config with its own mcp_servers layout is left alone and reported skipped', () => {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, '.codex'));
+  const f = path.join(dir, '.codex', 'config.toml');
+  fs.writeFileSync(f, 'mcp_servers = { ahrefs = { url = "x" } }\n');
+  assert.equal(installAhrefsMcpFor(dir, ['codex'])[0].result, 'skipped');
+  assert.equal(fs.readFileSync(f, 'utf8'), 'mcp_servers = { ahrefs = { url = "x" } }\n');
+});

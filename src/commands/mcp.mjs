@@ -42,6 +42,8 @@ function installCodex(file) {
   const existed = fs.existsSync(file);
   const text = existed ? fs.readFileSync(file, 'utf8') : '';
   if (/^\s*\[mcp_servers\.ahrefs\]/m.test(text)) return 'unchanged';
+  // Another way of defining servers (inline table, sub-tables): appending would make a duplicate key, so leave it for the editor.
+  if (/^\s*mcp_servers\s*=/m.test(text) || /^\s*\[mcp_servers\.ahrefs[.\]]/m.test(text)) return 'skipped';
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text + (text && !text.endsWith('\n') ? '\n' : '') + (text ? '\n' : '') + block);
   return existed ? 'updated' : 'created';
@@ -85,7 +87,7 @@ export default async function mcp({ args, cwd }) {
   const [sub] = args;
   if (sub === 'ahrefs-header') {
     const key = loadEnv(cwd).AHREFS_MCP_KEY;
-    if (!key) { console.error('AHREFS_MCP_KEY is not in .env. Say "connect ahrefs" and your agent will open a form to connect it.'); return 1; }
+    if (!key) { console.error('AHREFS_MCP_KEY is not in .env, so the Ahrefs MCP has no key. Say "connect ahrefs" (or run: npm run cirg:auth -- --serve ahrefs) and restart your agent.'); return 1; }
     process.stdout.write(JSON.stringify({ Authorization: `Bearer ${key}` }));
     return 0;
   }

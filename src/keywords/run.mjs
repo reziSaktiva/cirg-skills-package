@@ -21,6 +21,8 @@ export async function buildRun({ ahrefs, keywords, now = new Date() }) {
     if (!batch.length) break;
     const r = await ahrefs.overview(batch, iso, range);
     if (!r.ok) throw new Error(`Ahrefs data is missing for ${iso} (${r.reason}). Nothing was saved; fetch it through the Ahrefs MCP and run it again.`);
+    const absent = batch.filter((k) => !r.byKeyword.has(k));
+    if (absent.length) throw new Error(`Ahrefs returned no row for ${iso}: ${absent.slice(0, 5).join(', ')}${absent.length > 5 ? ` and ${absent.length - 5} more` : ''}. Nothing was saved; fetch ${iso} again through the Ahrefs MCP and run it again.`);
     data[iso] = r.byKeyword;
   }
 

@@ -17,7 +17,7 @@ const fakeAhrefs = () => ({
   calls: [],
   async overview(keywords, iso) {
     this.calls.push(iso);
-    return { ok: true, byKeyword: new Map(keywords.filter((k) => DATA[iso]?.[k]).map((k) => [k, DATA[iso][k]])) };
+    return { ok: true, byKeyword: new Map(keywords.map((k) => [k, DATA[iso]?.[k] ?? { sv: null, kd: null, history: [] }])) };
   },
 });
 
@@ -190,4 +190,9 @@ test('keywords related-estimate and related: exit codes and no-seed case', async
   assert.equal(await quiet(['related-estimate', 'bad.txt']), 3);
   assert.equal(await quiet(['related', 'bad.txt']), 3); // no Ahrefs call, no files
   assert.equal(fs.existsSync(path.join(dir, 'results')), false);
+});
+
+test('buildRun: a keyword missing from a country result stops the run', async () => {
+  const ahrefs = { async overview(_k, iso) { return { ok: true, byKeyword: new Map(iso === 'US' ? [] : [['beef stew', { sv: 1, kd: 1, history: [] }]]) }; } };
+  await assert.rejects(buildRun({ ahrefs, keywords: ['beef stew'] }), /returned no row for US: beef stew/);
 });
