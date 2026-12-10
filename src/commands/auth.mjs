@@ -11,7 +11,7 @@ import { IGNORED } from './init.mjs';
 
 // The editor types keys in a widget (a form that sends nothing but to the clipboard), presses Save, and the keys sit on the clipboard.
 // The agent already runs `cirg auth --watch` in the background (or `--paste` afterwards): this process reads the clipboard, verifies each service, writes .env,
-// clears the clipboard and prints only ✓ or ✗. The keys are not sent to any service here: `cirg doctor` checks them next. The agent never sees a value (ADR 0020).
+// clears the clipboard and prints only ✓ or ✗. The keys are not sent to any service here: `cirg doctor` checks them next. The agent never sees a value (ADR 0020; `--serve`, ADR 0021).
 //
 // cirg auth --widget [names] --out=path             write the widget HTML to a file (creates folders), for apps that show saved HTML in the chat
 // cirg auth --widget [names] [--file] [--open]     print the widget HTML for the services; with --file save it as a page and print

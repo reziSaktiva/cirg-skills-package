@@ -1,6 +1,6 @@
 # 0020. Keys are typed in a form that only copies them; a local listener saves them
 
-Status: accepted. Supersedes ADR 0019 (local form server, `cirg guard` hook) and the sealed-message variant tried on the branch before this one.
+Status: accepted; a local form server returns as a fallback in ADR 0021. Supersedes ADR 0019 (local form server, `cirg guard` hook) and the sealed-message variant tried on the branch before this one.
 
 ## Why
 
