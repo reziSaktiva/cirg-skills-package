@@ -117,6 +117,7 @@ Use the `cirg-setup` skill. It walks through Notion, Ahrefs and WordPress one at
 
 - For Notion, point the user to `guides/NOTION-SETUP.md` (create a connection and share the keywords table with it).
 - Secrets go only through the credentials widget the skill shows in the chat. Tell the user to fill it in, copy the command and paste it in the Terminal panel of this app. You never see the values.
+- If your platform has no widget tool (Codex, for example), do not stop: the skill's fallback gives the user one terminal command that asks for each value with hidden typing. Use it, then run `npm run cirg:doctor` again.
 
 ## Step 6. Confirm and hand over
 

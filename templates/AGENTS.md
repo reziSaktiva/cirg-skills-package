@@ -11,6 +11,7 @@ Run `npm run cirg:doctor`. It says in plain words whether the project is ready t
 - Never read, print, open, search or copy `.env`, and never ask the person to paste a password, token or key into the chat.
 - Credentials are typed only into the credentials widget of the `cirg-setup` skill (draw it from `references/credentials-widget.html`, filled with `npm run cirg:auth -- --describe`). The person copies its command into the Terminal panel of this app, which checks each value and saves it to `.env`. You never see the values: never read the widget, never read the Terminal panel after they paste, never run that command.
 - If a skill reports a missing or invalid credential, give the one-line reason and show the widget again for that service. Do not collect secrets in the chat.
+- `npm run cirg:auth -- <services> --terminal` is only a fallback, after the widget could not be shown. Never offer it first, but when there is no widget tool (Codex, for example) always use it instead of telling the person accounts cannot be connected.
 - Run `npm run cirg:doctor` again to confirm. It prints variable names and verdicts, never values.
 
 ## The WordPress site
