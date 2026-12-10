@@ -3,8 +3,8 @@ const HELP = `cirg: Cook It Real Good admin CLI
 Usage:
   cirg init [--agent auto|all|claude,cursor,...]   Install skills into this folder
   cirg auth --widget [names] [--file]     The keys form (HTML) for the agent to show; --file saves it as a page and opens it in a browser
-  cirg auth --watch [names] [--no-verify] Wait for the form's Save, then save like --paste (run in the background while the form is shown)
-  cirg auth --paste [names] [--no-verify] Read the keys the editor copied from the form, verify each service, save to .env, clear the clipboard
+  cirg auth --watch [names] [--verify]    Wait for the form's Save, then save like --paste (run in the background while the form is shown)
+  cirg auth --paste [names] [--verify]    Read the keys the editor copied from the form, save to .env, clear the clipboard (doctor checks them next)
   cirg auth --describe [names]            JSON of the services and fields (labels, help, connected or not; never a value)
   cirg auth <notion|ahrefs|wp ...> --from-env
                                           Read the fields from environment variables, verify, save to .env (scripts and tests)
