@@ -105,6 +105,7 @@ export function formServer(names, cwd, { verify = true, timeoutMs = 10 * 60 * 10
       if (url === `/${token}`) {
         if (req.method !== 'GET' || tokenUsed) return notFound();
         tokenUsed = true;
+        log('Form opened.'); // lets the agent tell a page that loaded from one that never did; carries no value
         return reply(302, { location: '/form', 'set-cookie': `cirg_session=${session}; HttpOnly; SameSite=Strict; Path=/` });
       }
       if (url !== '/form' || parseCookies(req.headers.cookie).cirg_session !== session) return notFound();
