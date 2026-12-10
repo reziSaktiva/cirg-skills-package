@@ -2,7 +2,7 @@ const HELP = `cirg: Cook It Real Good admin CLI
 
 Usage:
   cirg init [--agent auto|all|claude,cursor,...]   Install skills into this folder
-  cirg auth --widget [names] [--file]     The keys form (HTML) for the agent to show; --file saves it as a page and opens it in a browser
+  cirg auth --widget [names] [--file]     The keys form (HTML) for the agent to show; --file saves it as a page and prints its address (--open also opens the default browser)
   cirg auth --watch [names] [--verify]    Wait for the form's Save, then save like --paste (run in the background while the form is shown)
   cirg auth --paste [names] [--verify]    Read the keys the editor copied from the form, save to .env, clear the clipboard (doctor checks them next)
                                           Run via npm: flags go after --, e.g. npm run cirg:auth -- --paste

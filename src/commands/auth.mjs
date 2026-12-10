@@ -13,8 +13,9 @@ import { IGNORED } from './init.mjs';
 // The agent already runs `cirg auth --watch` in the background (or `--paste` afterwards): this process reads the clipboard, verifies each service, writes .env,
 // clears the clipboard and prints only ✓ or ✗. The keys are not sent to any service here: `cirg doctor` checks them next. The agent never sees a value (ADR 0020).
 //
-// cirg auth --widget [names] [--file] [--no-open]  print the widget HTML for the services; with --file save it as a page
-//                                                  and open it in the default browser (for apps with no widget tool)
+// cirg auth --widget [names] --out=path             write the widget HTML to a file (creates folders), for apps that show saved HTML in the chat
+// cirg auth --widget [names] [--file] [--open]     print the widget HTML for the services; with --file save it as a page and print
+//                                                  its address (for apps with no widget tool). Never opens a browser unless --open.
 // cirg auth --watch [names] [--verify]             wait up to 10 minutes for the form's Save, then do what --paste does
 // cirg auth --paste [names] [--verify]             read the clipboard, write .env, clear the clipboard (--verify checks each service first)
 
@@ -145,11 +146,18 @@ export default async function auth({ args, flags, cwd }) {
 
   if (flags.widget) {
     const env = loadEnv(cwd);
+    if (typeof flags.out === 'string') {
+      const out = path.resolve(cwd, flags.out);
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, renderWidget(names, env), { mode: 0o600 });
+      console.log(`Form saved to ${path.relative(cwd, out) || out}`);
+      return 0;
+    }
     if (!flags.file) { console.log(renderWidget(names, env)); return 0; }
     const file = path.join(os.tmpdir(), `cirg-keys-${crypto.randomBytes(6).toString('hex')}.html`);
     fs.writeFileSync(file, renderWidget(names, env, { page: true }), { mode: 0o600 });
     console.log(`Form page: ${pathToFileURL(file).href}`);
-    if (!flags['no-open']) { openFile(file); console.log('Opened in the default browser.'); }
+    if (flags.open) { openFile(file); console.log('Opened in the default browser.'); }
     return 0;
   }
 
