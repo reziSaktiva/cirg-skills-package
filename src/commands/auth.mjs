@@ -11,10 +11,12 @@ import { IGNORED } from './init.mjs';
 
 // The editor types keys in a widget (a form that sends nothing but to the clipboard), presses Save, and the keys sit on the clipboard.
 // The agent already runs `cirg auth --watch` in the background (or `--paste` afterwards): this process reads the clipboard, verifies each service, writes .env,
-// clears the clipboard and prints only ✓ or ✗. The keys are not sent to any service here: `cirg doctor` checks them next. The agent never sees a value (ADR 0020).
+// clears the clipboard and prints only ✓ or ✗. The keys are not sent to any service here: `cirg doctor` checks them next. The agent never sees a value (ADR 0020; `--serve`, ADR 0021).
 //
-// cirg auth --widget [names] [--file] [--no-open]  print the widget HTML for the services; with --file save it as a page
-//                                                  and open it in the default browser (for apps with no widget tool)
+// cirg auth --widget [names] --out=path             write the widget HTML to a file (creates folders), for apps that show saved HTML in the chat
+// cirg auth --widget [names] [--file] [--open]     print the widget HTML for the services; with --file save it as a page and print
+//                                                  its address (for apps with no widget tool). Never opens a browser unless --open.
+// cirg auth --serve [names] [--open]              serve the form on 127.0.0.1 and print a one-time link; Save posts to this process (ADR 0021). --open opens the default browser
 // cirg auth --watch [names] [--verify]             wait up to 10 minutes for the form's Save, then do what --paste does
 // cirg auth --paste [names] [--verify]             read the clipboard, write .env, clear the clipboard (--verify checks each service first)
 
@@ -135,7 +137,7 @@ function openFile(file) {
 
 export default async function auth({ args, flags, cwd }) {
   const known = Object.keys(SERVICES);
-  const usage = `Usage: cirg auth --widget [${known.join(' | ')} ...] [--file] | cirg auth --watch|--paste [${known.join(' | ')} ...] [--verify]  (with npm, flags go after --, e.g. npm run cirg:auth -- --watch)`;
+  const usage = `Usage: cirg auth --widget [${known.join(' | ')} ...] [--file] | cirg auth --serve [${known.join(' | ')} ...] [--open] | cirg auth --watch|--paste [${known.join(' | ')} ...] [--verify]  (with npm, flags go after --, e.g. npm run cirg:auth -- --watch)`;
   const wantAll = args.length === 0 || args.includes('all');
   const unknown = args.filter((a) => a !== 'all' && !SERVICES[a]);
   if (unknown.length) throw new Error(`Unknown service: ${unknown.join(', ')}. ${usage}`);
@@ -145,23 +147,39 @@ export default async function auth({ args, flags, cwd }) {
 
   if (flags.widget) {
     const env = loadEnv(cwd);
+    if (typeof flags.out === 'string') {
+      const out = path.resolve(cwd, flags.out);
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, renderWidget(names, env), { mode: 0o600 });
+      console.log(`Form saved to ${path.relative(cwd, out) || out}`);
+      return 0;
+    }
     if (!flags.file) { console.log(renderWidget(names, env)); return 0; }
     const file = path.join(os.tmpdir(), `cirg-keys-${crypto.randomBytes(6).toString('hex')}.html`);
     fs.writeFileSync(file, renderWidget(names, env, { page: true }), { mode: 0o600 });
     console.log(`Form page: ${pathToFileURL(file).href}`);
-    if (!flags['no-open']) { openFile(file); console.log('Opened in the default browser.'); }
+    if (flags.open) { openFile(file); console.log('Opened in the default browser.'); }
     return 0;
   }
 
-  if (flags.paste || flags.watch) {
-    const r = flags.watch ? await watchClipboard(names, cwd, { verify }) : await pasteFromClipboard(names, cwd, { verify });
+  if (flags.serve || flags.paste || flags.watch) {
+    let r;
+    if (flags.serve) {
+      const { serveForm } = await import('../auth-serve.mjs');
+      try {
+        r = await serveForm(names, cwd, { verify, onLink: (link) => { if (flags.open) openFile(link); } });
+      } catch (e) { console.log(`✗ ${e.message}`); return 1; }
+      r.cleared = true; // nothing went through the clipboard
+    } else {
+      r = flags.watch ? await watchClipboard(names, cwd, { verify }) : await pasteFromClipboard(names, cwd, { verify });
+    }
     if (r.error) { console.log(`✗ ${r.error}`); return 1; }
     for (const n of r.saved) console.log(`✓ ${SERVICES[n].label} saved to .env${verify ? ' and verified' : ''}.`);
     for (const n of r.failed) console.log(`✗ ${SERVICES[n].label}: ${r.reasons[n]} Nothing saved.`);
     for (const n of r.skipped) console.log(`- ${SERVICES[n].label}: no keys given, skipped.`);
     if (r.saved.length && !verify) console.log('- Saved without a live check. Run npm run cirg:doctor to check them.');
     if (r.ignored) console.log(`- ${r.ignored} line(s) did not belong to these services and were ignored.`);
-    console.log(r.cleared ? '✓ Clipboard cleared.' : '- Could not clear the clipboard; ask the editor to copy something else.');
+    if (!flags.serve) console.log(r.cleared ? '✓ Clipboard cleared.' : '- Could not clear the clipboard; ask the editor to copy something else.');
     return r.failed.length || !r.saved.length ? 1 : 0;
   }
 

@@ -23,7 +23,7 @@ First time here, or something is missing? Say **"set me up"**.
 
 You need Notion, Ahrefs and WordPress details once. Choose one way.
 
-**Way 1: the form (easiest).** Say **"set me up"** (or **"connect wp"**, **"connect notion"**, **"connect ahrefs"**). A form opens inside your agent app (in its browser panel) or, if the app has none, in your normal browser. Type your keys there and press **Save**. The keys go straight to a file on your computer and are checked with each service first; you never type them in the chat, and your agent is told not to look at the form.
+**Way 1: the form (easiest).** Say **"set me up"** (or **"connect wp"**, **"connect notion"**, **"connect ahrefs"**). A form opens in your agent's chat or in its browser panel. If it can't, your agent gives you a link to open in your browser. Type your keys there and press **Save**. The keys go straight to a file on your computer and are checked with each service first; you never type them in the chat, and your agent is told not to look at the form.
 
 To see what is ready at any time, ask your agent "is everything ready?".
 
