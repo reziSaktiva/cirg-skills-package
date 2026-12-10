@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { formServer, renderForm, neededServices } from '../src/auth-form.mjs';
 import { writeEnvVars } from '../src/env.mjs';
+import auth from '../src/commands/auth.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
 const fake = (verify = async (env) => (env.FAKE_KEY === 'good' ? { ok: true } : { ok: false, reason: 'Bad key.' })) => ({
@@ -188,4 +189,48 @@ test('writeEnvVars replaces .env in one step, keeps other lines, and leaves no t
   writeEnvVars(d, { B: 'two words', C: '3' });
   assert.equal(fs.readFileSync(path.join(d, '.env'), 'utf8'), '# keep me\nA=1\nB="two words"\nC=3\n');
   assert.deepEqual(fs.readdirSync(d).filter((f) => f.endsWith('.tmp')), []);
+});
+
+test('a saved service the form was asked to connect is checked again: saving it blank does not mark it connected', async () => {
+  const d = tmp();
+  fs.writeFileSync(path.join(d, '.env'), 'FAKE_KEY=old\n');
+  const { openSession, post, done } = await startForm(['fake'], d, { verify: true, services: fake(), explicit: true });
+  await openSession();
+  const blank = await post('submit=fake&FAKE_KEY=');
+  assert.equal(blank.status, 400, 'old key is rejected, the form stays open');
+  assert.match(await blank.text(), /Bad key\./);
+  await post('submit=all&FAKE_KEY=');
+  assert.equal((await post('submit=fake&FAKE_KEY=good')).status, 200);
+  assert.deepEqual((await done).saved, ['fake']);
+});
+
+test('auth --serve prints the link and the result lines, exits 0 when connected, 1 with pending, and never prints a value', async () => {
+  for (const finishLater of [false, true]) {
+    const d = tmp();
+    const lines = [];
+    const orig = console.log;
+    console.log = (...a) => lines.push(a.join(' '));
+    let code;
+    try {
+      const run = auth({ args: ['ahrefs'], flags: { serve: true, 'no-open': true, 'no-verify': true }, cwd: d }).then((c) => { code = c; });
+      let link;
+      for (let i = 0; i < 50 && !link; i++) { await new Promise((r) => setTimeout(r, 40)); link = lines.join('\n').match(/http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]+/)?.[0]; }
+      const origin = new URL(link).origin;
+      const first = await fetch(link, { redirect: 'manual' });
+      const cookie = first.headers.get('set-cookie').split(';')[0];
+      await fetch(origin + '/form', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin, cookie }, body: finishLater ? 'submit=finish' : 'submit=ahrefs&AHREFS_API_KEY=value-never-printed' });
+      await run;
+    } finally { console.log = orig; }
+    const out = lines.join('\n');
+    assert.ok(!out.includes('value-never-printed'));
+    if (finishLater) { assert.equal(code, 1); assert.match(out, /Ahrefs is still not connected/); } else { assert.equal(code, 0); assert.match(out, /\u2713 Ahrefs saved to \.env\./); }
+  }
+  const d = tmp();
+  // Every service is set, so `--serve` with no names has nothing to ask and must exit at once.
+  fs.writeFileSync(path.join(d, '.env'), 'AHREFS_API_KEY=a\nNOTION_TOKEN=n\nNOTION_KEYWORDS_DB=d\nWP_USER=u\nWP_APP_PASSWORD=p\n');
+  const lines = [];
+  const orig = console.log; console.log = (...a) => lines.push(a.join(' '));
+  let code;
+  try { code = await auth({ args: [], flags: { serve: true, 'no-open': true }, cwd: d }); } finally { console.log = orig; }
+  assert.equal(code, 0);
 });

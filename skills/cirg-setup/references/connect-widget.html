@@ -32,8 +32,8 @@ DATA.forEach(function (s) {
   var n = document.createElement('p'); n.className = 'name'; n.textContent = s.label; left.appendChild(n);
   if (s.reason) { var w = document.createElement('p'); w.className = 'why'; w.textContent = s.reason; left.appendChild(w); }
   var t = document.createElement('span');
-  t.className = 'tag ' + (s.connected ? 'ok' : s.reason ? 'bad' : 'todo');
-  t.textContent = s.connected ? 'Connected' : s.reason ? 'Rejected' : 'Not connected';
+  t.className = 'tag ' + (s.reason ? 'bad' : s.connected ? 'ok' : 'todo');
+  t.textContent = s.reason ? 'Rejected' : s.connected ? 'Connected' : 'Not connected';
   r.appendChild(left); r.appendChild(t); rows.appendChild(r);
 });
 var open = document.getElementById('open');

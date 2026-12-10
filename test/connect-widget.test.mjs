@@ -34,3 +34,8 @@ test('widget only links to the local form: http://127.0.0.1:<port>/<token> and n
 test('the old credentials widget is gone', () => {
   assert.ok(!fs.existsSync(fileURLToPath(new URL('../skills/cirg-setup/references/credentials-widget.html', import.meta.url))));
 });
+
+test('a service with a reason shows as Rejected even when its fields are set (connected: true)', () => {
+  assert.match(script, /s\.reason \? 'bad' : s\.connected \? 'ok' : 'todo'/);
+  assert.match(script, /s\.reason \? 'Rejected' : s\.connected \? 'Connected' : 'Not connected'/);
+});
