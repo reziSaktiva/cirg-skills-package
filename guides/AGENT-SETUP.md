@@ -116,7 +116,12 @@ Run `npm run cirg:doctor`. Tell the user in plain words which skills are ready a
 Use the `cirg-setup` skill. It walks through Notion, Ahrefs and WordPress one at a time.
 
 - For Notion, point the user to `guides/NOTION-SETUP.md` (create a connection and share the keywords table with it).
-- Secrets go only through the keys form the skill shows (a chat widget, or the same page in a browser if your app has no widget). Start `npm run cirg:auth -- --watch <services>` in the background first, then tell the user to fill the form in and press Save; read only the watcher's ✓ and ✗ lines (without a background shell, run `--paste` once they say they pressed Save). You never see the values.
+- Secrets go only through the keys form (one platform, or all at once). The form sends nothing to the chat: the person types the keys, presses **Save**, and a local command writes `.env`. How, in order:
+  1. Start `npm run cirg:auth -- --watch <services>` in the background (for example `wp notion`; no name means all three). It waits up to 10 minutes for the Save, writes `.env`, clears the clipboard, prints only ✓ or ✗, and ends. It handles one Save.
+  2. Run `npm run cirg:auth -- --widget <services>`. It prints the form as HTML. Show it unchanged with your widget tool (in Claude apps `show_widget`; call its `read_me` first). With no widget tool, run it again with `--file --no-open`, open the printed address in your app's own browser pane, and only if the app has no pane run it without `--no-open` to open their normal browser.
+  3. Tell the user: "Type your keys in the form and press Save. I'll tell you when they are saved."
+  4. When the command ends, read only its ✓ and ✗ lines, then run `npm run cirg:doctor`: it is the live check. If a service is rejected, say why in one sentence and run steps 1 to 3 again for that service. If you cannot run a command in the background, run `npm run cirg:auth -- --paste <services>` once after they say they pressed Save.
+  5. Never read the widget or the page you opened, never read `.env`, never ask for a key in chat, and never ask the user to run a command.
 
 ## Step 6. Confirm and hand over
 

@@ -35,7 +35,7 @@ Then connect them with the keys form. The editor types the keys and presses Save
 4. If you could not run the listener in the background: when they say they pressed Save, run `npm run cirg:auth -- --paste <services>` once and read only its ✓ and ✗ lines. If Save does not work in the widget, the form shows the text selected: they press Ctrl+C (Cmd+C on a Mac), then "I copied it", and you run `--paste`.
 5. Never ask the editor to type or paste a secret into this chat, never read `.env`, and never repeat or look at what they typed. If the chat form does not appear, use the page of step 3; do not fall back to asking for a key in chat. The listener only reacts to the form's own marker text and clears the clipboard, so other copied text is never touched.
 
-When the command ends, run `npm run cirg:doctor` yourself: it is the live check of the keys that were just saved. A service that is still `invalid` or `missing`: give the reason in one sentence (for example "Notion can't see the table: share it with the integration, … menu, Connections") and offer a clickable "Try again", then show the form again for just that service.
+When the command ends, run `npm run cirg:doctor` yourself: it is the live check of the keys that were just saved. A service that is still `invalid` or `missing`: give the reason in one sentence (for example "Notion can't see the table: share it with the integration, … menu, Connections") and offer a clickable "Try again", then start a new listener (it handles one Save) and show the form again for just that service.
 
 If you have no way to run commands at all, setup cannot be done on this platform yet: say so and point them to `guides/START-HERE.md`. Never fall back to asking for a secret in chat.
 
