@@ -32,7 +32,7 @@ export function resolveAgents(cwd, agent = 'auto') {
   if (bad.length || !list.length) throw new Error(`Unknown --agent "${bad.join(',') || agent}". Use auto, all or any of: ${Object.keys(TARGETS).join(', ')}.`);
   return list;
 }
-export const IGNORED = ['.env', '.cirg-auth.json', 'reference/', 'results/', 'drafts/', 'node_modules/'];
+export const IGNORED = ['.env', 'reference/', 'results/', 'drafts/', 'node_modules/'];
 const PKG_DIR = fileURLToPath(new URL('../..', import.meta.url));
 // npm puts the local `cirg` binary on the PATH inside scripts, so no npx is needed.
 // npm swallows flags unless they come after `--`: `npm run cirg:images -- apply <plan> --only=cover`.

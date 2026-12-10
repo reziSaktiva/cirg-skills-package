@@ -6,7 +6,7 @@ You are an AI agent opened on an empty work folder. The person talking to you is
 
 - Plain English, one step at a time. No jargon, no long lists.
 - Never ask the user to paste a password, token or key as plain chat text.
-- Never read, open, print or edit the `.env` file. Secrets are typed only into the credentials widget of the `cirg-setup` skill. The person presses Send; you save the values they send with `--from-file` (see that skill), never repeat them, and never ask the person to run a command.
+- Never read, open, print or edit the `.env` file. Secrets are typed only into the local form that `cirg auth --serve` opens in the person's browser (see the `cirg-setup` skill). You never see the values, never open that page with browser tools, and never ask the person to run a command.
 - Do not install system software (Node, Git) without asking first. Step 1 says exactly how to ask.
 - When you ask a question with a few possible answers, offer clickable options if your platform supports it.
 - The WordPress site is fixed (`https://wp.cookitrealgood.com`). Never ask for a URL.
@@ -116,7 +116,7 @@ Run `npm run cirg:doctor`. Tell the user in plain words which skills are ready a
 Use the `cirg-setup` skill. It walks through Notion, Ahrefs and WordPress one at a time.
 
 - For Notion, point the user to `guides/NOTION-SETUP.md` (create a connection and share the keywords table with it).
-- Secrets go only through the credentials widget the skill shows in the chat. Tell the user to fill it in, copy the command and paste it in the Terminal panel of this app. You never see the values.
+- Secrets go only through the local form the skill opens in the user's browser (`npm run cirg:auth -- --serve <services>`, run in the background by you). Tell the user to fill it in and say when they are done. You never see the values. If your platform has a widget tool you may show a status panel, but it never holds a secret.
 
 ## Step 6. Confirm and hand over
 

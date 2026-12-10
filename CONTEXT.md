@@ -6,7 +6,7 @@ Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 - **Skill**: a folder `skills/<name>/SKILL.md` (prefix `cirg-`) installed into the admin's folder by `npx <pkg> init`. Plain procedure; contains no secrets and no house content.
 - **`cirg` CLI**: the Node CLI published to npm. Skills call it as `npx -y cirg@<pinned>`. Owns all calls to Notion, Ahrefs and WordPress, plus `cirg auth`.
 - **Working folder**: the admin's (initially empty) folder where skills are installed and the agent is opened. Holds `.env`.
-- **`.env`**: per-admin credentials and IDs, in the working folder, gitignored. Written by `cirg auth --from-file` (or `--from-env`); the agent never reads it.
+- **`.env`**: per-admin credentials and IDs, in the working folder, gitignored. Written by `cirg auth --serve` (or `--from-env`); the agent never reads it.
 - **Link index**: internal-link list generated at runtime from the WordPress API (replaces `build-link-index.py`).
 - **`results/`**: gitignored folder in the working folder for reviewable output (keyword runs as `.json` + `.md` table, plus the cumulative `results/keywords/keyword-results.csv`). Notion is written only when the editor says yes.
 - **`results/drafts/`**: gitignored folder in the working folder for recipe drafts (`<slug>.json`) before they are sent to WordPress.
@@ -28,5 +28,5 @@ Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 - **`results/videos/<recipe>/`**: where `reel.mp4` and `story.mp4` are written (H.264, 1080x1920, 30fps).
 - **Doctor**: `cirg doctor`, the one readiness check. Gives READY or NOT READY per skill, each problem with one fix. Never prints secret values.
 - **`AGENTS.md`**: the instructions file every agent reads in the working folder (secrets rules, run the doctor first). Platforms that do not read it get a pointer file (`CLAUDE.md`, `GEMINI.md`, and so on) holding a marked `cirg` block.
-- **Credentials widget**: the form the setup skill draws in the chat from `skills/cirg-setup/references/credentials-widget.html`. The only place secrets are typed. It puts the entries in the message box; once the person presses Send, the agent saves them with `cirg auth --from-file` and no terminal is involved.
+- **Credentials form**: the one-off page `cirg auth --serve` opens in the editor's browser, on 127.0.0.1 with a one-time link. The only place secrets are typed; values go from the page to `.env` after a check and never reach the chat or the agent. The setup skill may also draw a status widget (`skills/cirg-setup/references/connect-widget.html`) that holds no secret.
 - **Connection (Notion)**: the internal integration an editor creates in Notion and adds to the keywords table so the tool can read it.

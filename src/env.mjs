@@ -40,8 +40,11 @@ export function writeEnvVars(cwd, vars) {
   });
   while (next.length && next[next.length - 1] === '') next.pop();
   for (const [k, v] of pending) next.push(`${k}=${format(v)}`);
-  fs.writeFileSync(file, next.join('\n') + '\n', { mode: 0o600 });
-  fs.chmodSync(file, 0o600);
+  // Write a temp file next to .env, then rename it over .env, so a crash or a read in between never sees half a file.
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, next.join('\n') + '\n', { mode: 0o600 });
+  fs.chmodSync(tmp, 0o600);
+  fs.renameSync(tmp, file);
 }
 
 // Make sure the given entries are ignored by git in the working folder.

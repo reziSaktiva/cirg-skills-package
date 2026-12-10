@@ -23,7 +23,7 @@ First time here, or something is missing? Say **"set me up"**.
 
 You need Notion, Ahrefs and WordPress details once. Choose one way.
 
-**Way 1: the form in your agent (easiest).** Say **"set me up"** (or **"connect wp"**, **"connect notion"**, **"connect ahrefs"**). Your agent shows a form right in the chat. Fill in the accounts you have, press **Connect**, then press **Send**. Your agent saves and checks each account for you. Your entries appear in the chat, so use only accounts you are fine sharing there (keys can be revoked and re-made).
+**Way 1: the form (easiest).** Say **"set me up"** (or **"connect wp"**, **"connect notion"**, **"connect ahrefs"**). A form opens in your browser. Type your keys there, press **Save**, then tell your agent you are done. The keys go straight to a file on your computer and are checked with each service first; you never type them in the chat, and your agent does not read them.
 
 To see what is ready at any time, ask your agent "is everything ready?".
 

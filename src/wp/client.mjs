@@ -22,7 +22,7 @@ export function createWp({ url, user, password, fetchImpl = fetch }) {
     } catch (e) {
       throw new WpError(`Could not reach the website (${e.cause?.code ?? e.message}).`);
     }
-    if (res.status === 401 || res.status === 403) throw new WpError('WordPress rejected the username or application password. Say "connect wp" to open the credentials widget (cirg-setup skill).');
+    if (res.status === 401 || res.status === 403) throw new WpError('WordPress rejected the username or application password. Say "connect wp" and your agent will open a form to connect it (cirg-setup skill).');
     if (res.status === 404) throw new WpError('The site has no MCP endpoint. Ask the site admin to install and activate the CIRG draft plugin and the MCP Adapter.');
     const sid = res.headers.get('mcp-session-id');
     if (sid) sessionId = sid;
