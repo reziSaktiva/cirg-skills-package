@@ -19,9 +19,10 @@ Find what you see, do the fix. For anything else, tell your agent **"set me up"*
 
 | You see | Do this |
 | --- | --- |
-| A skill says a service is missing or invalid | Say "connect <service>" to your agent. It shows a form in the chat; fill it in, press Connect, then Send |
+| A skill says a service is missing or invalid | Say "connect <service>" to your agent. A form opens in your browser; fill it in and press Save, then tell your agent you are done |
 | A skill says Notion can't see the table | Ask the team lead to share the table with the integration |
 | `.env.example` is missing | Run the install command again. It adds the file. You can also say "set me up" to fill in all accounts in one form |
+| The form did not open in your browser | Ask your agent for the link and open it yourself. It works once, so if it says "not found" ask your agent to open the form again |
 
 ## Working
 

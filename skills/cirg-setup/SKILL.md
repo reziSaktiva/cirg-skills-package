@@ -5,7 +5,7 @@ description: Walk a Cook It Real Good teammate through first-time setup until th
 
 # CIRG Setup
 
-The user is a content editor, not a developer: plain English, one step at a time, no raw JSON. Start with: "I'll check what's ready and guide you through the rest. It takes a few minutes." Whenever you ask them to choose, use your question tool (for example `AskUserQuestion`) with clickable options, so they click instead of typing an answer; ask in plain text only if you have no such tool. You run every command yourself with your shell tool. Never ask them to run a command, open a terminal, paste into a terminal, or use `npm`. If you have no shell tool, stop and tell them setup is not available on this platform yet. Say what they should see when it works. Secrets are typed only into the credentials widget described in Step 2, which you draw from the template in this skill, never into your own form and never in free text. Do not read `.env`. Do not leave their agent platform for any step: no browser page, no other app.
+The user is a content editor, not a developer: plain English, one step at a time, no raw JSON. Start with: "I'll check what's ready and guide you through the rest. It takes a few minutes." Whenever you ask them to choose, use your question tool (for example `AskUserQuestion`) with clickable options, so they click instead of typing an answer; ask in plain text only if you have no such tool. You run every command yourself with your shell tool. Never ask them to run a command, open a terminal, paste into a terminal, or use `npm`. If you have no shell tool, stop and tell them setup is not available on this platform yet. Say what they should see when it works. Secrets are typed only into the local form of Step 2 (`cirg auth --serve`), never in free text and never into a form you draw yourself. Do not read `.env`. The only thing that opens outside this chat is that local form, in their browser.
 
 ## Step 1. Check everything
 
@@ -19,7 +19,7 @@ If it says `READY: every skill can be used.`: skip to Step 4.
 
 ## Step 2. Credentials
 
-Collect the accounts that are not connected or are rejected from the doctor output. They all go in one widget; they fill the ones they have and leave the others for later.
+Collect the accounts that are not connected or are rejected from the doctor output. They all go in one form; the editor fills the ones they have and leaves the others for later.
 
 First tell them what they need for the services in this run:
 
@@ -27,15 +27,16 @@ First tell them what they need for the services in this run:
 - **notion**: they need a Notion connection (integration) with access to the keywords table. Point them to `guides/NOTION-SETUP.md` (about 5 minutes: create the connection, tick the capabilities, add it to the table with the table's "…" menu, Connections, copy the database ID). If the team lead gave them a secret, they still must add the connection to the table. Ask with clickable options whether they have the secret and database ID now ("I have them" / "Show me how" / "Later"). On "Show me how", walk them through the guide one step at a time.
 - **ahrefs** (shared team account): the API key comes from the team lead through the password manager. They must not ask for it in chat or email. Ask with clickable options whether they have it now ("I have it" / "Later"). On "Later", skip that service, finish the other steps, and at the end say it is still not connected and tell them to say "connect ahrefs" when they have the key; do not claim everything works.
 
-Then show the credentials widget:
+Then open the form:
 
-1. Run `npm run cirg:auth -- --describe <services>` (for example `wp notion`; no name means every service). It prints JSON with each service's label, fields, help text and whether it is already connected. It never prints a value.
-2. Read `references/credentials-widget.html` (next to this file). Replace the one `__SERVICES__` with the `services` array from step 1, keeping only the services that are not connected or were rejected. Show the result with your widget tool: in Claude apps it is `show_widget` (the `visualize` tool, often `mcp__visualize__show_widget`); call its `read_me` once first. If the tool is listed as deferred, load it with your tool-search tool before you decide it is missing. Do not change the script.
-3. Tell them: "Fill in what you have and press **Connect**, then press **Send**. Your entries will show in this chat." Say it before they submit, because the values do pass through the chat. The widget puts them in the message box; they press Send.
-4. When their message arrives (it holds a JSON block of `KEY: value` pairs), save it without a terminal: write that JSON to `.cirg-auth.json` in the work folder with your file-write tool, then run `npm run cirg:auth -- --from-file .cirg-auth.json`. The command checks each value against its service, saves the good ones to `.env`, and deletes the file (if the command did not run or failed to start, delete `.cirg-auth.json` yourself before going on). Never repeat a value in your reply, never put one in a command line, and never read `.env`.
-5. Re-run `npm run cirg:doctor` yourself. A service that is still `invalid` or `missing`: give the `reason` in one sentence (for example "Notion can't see the table: share it with the integration, … menu, Connections"), offer a clickable "Try again", and show the widget again for just that service.
+1. Start it in the background with your shell tool: `npm run cirg:auth -- --serve <services>` (for example `wp notion`; no name means every service that is not set yet; name a service to redo one that was rejected). Leave it running: it stops by itself when everything asked for is connected, when the editor presses Finish later, or after 10 minutes. It opens the editor's browser and prints one line with a link like `http://127.0.0.1:PORT/token`. The link works once. Its output holds a link and a ✓ or ✗ per service, never a value.
+2. Tell them: "A form opened in your browser. Type your keys there and press Save. Then come back here and tell me you are done." Also give them the link as text in case the browser did not open.
+3. If your platform has a widget tool (in Claude apps `show_widget`, the `visualize` tool; call its `read_me` once first), you may also show `references/connect-widget.html` (next to this file). Replace the one `__SERVICES__` with a JSON array of `{label, connected, reason}` built from `npm run cirg:auth -- --describe <services>` and `npm run cirg:doctor` (a `reason` only for a rejected service), and the one `__LINK__` with the link as a JSON string (or `""`). The widget has no input fields and holds no secret; do not change its script. Without a widget tool, give the same status in plain words.
+4. While the form is open: never open the link yourself, never use browser, screenshot or page-reading tools on it, never ask the editor to type or paste a secret into this chat, and never read `.env`. The form is the only place keys are typed.
 
-The widget is the only way to connect accounts, so always try it first. Never ask them to run `npm run cirg:auth` (or any command) themselves, and never ask them to type or paste a secret as plain chat text. If you looked for a widget tool (and tried to load it) and found none, or the widget would not show, say so in one sentence and stop: setup is not available on this platform yet.
+When they say they are done (or the command ends), read its ✓ and ✗ lines and re-run `npm run cirg:doctor` yourself. A service that is still `invalid` or `missing`: give the `reason` in one sentence (for example "Notion can't see the table: share it with the integration, … menu, Connections") and offer a clickable "Try again", then run step 1 again for just that service.
+
+If the command cannot start, or the link will not open: say what happened in one sentence and give them the link as text. If you have no way to run commands at all, setup cannot be done on this platform yet: say so and point them to `guides/START-HERE.md`. Never fall back to asking for a secret in chat.
 
 ## Step 3. Fonts and references
 

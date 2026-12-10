@@ -1,0 +1,49 @@
+<h2 class="sr-only">Accounts to connect. The keys are typed in a separate form, never in this chat.</h2>
+<style>
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:0.5px solid var(--border)}
+.row:first-of-type{border-top:none}
+.name{font-weight:500;margin:0}
+.why{font-size:13px;color:var(--text-secondary);margin:2px 0 0}
+.tag{font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.ok{background:var(--bg-success);color:var(--text-success)}
+.todo{background:var(--bg-warning);color:var(--text-warning)}
+.bad{background:var(--bg-danger);color:var(--text-danger)}
+a.btn{display:inline-block;padding:8px 14px;border-radius:8px;text-decoration:none;border:0.5px solid var(--border)}
+.url{font-size:12px;color:var(--text-muted);word-break:break-all;margin:8px 0 0}
+</style>
+<div style="background:var(--bg-neutral);border-radius:12px;padding:1.25rem">
+<div style="background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:1.25rem;max-width:520px;margin:0 auto">
+<p style="font-weight:500;font-size:16px;margin:0 0 4px">Connect your accounts</p>
+<p style="font-size:13px;color:var(--text-secondary);margin:0 0 12px">Your keys are typed in a separate form on this computer, not in this chat. Open it, fill in what you have, then come back here.</p>
+<div id="rows"></div>
+<div id="open" style="margin-top:14px"></div>
+<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+<button type="button" id="done">I filled in the form</button>
+</div>
+</div>
+</div>
+<script>
+var DATA = __SERVICES__;
+var LINK = __LINK__;
+var rows = document.getElementById('rows');
+DATA.forEach(function (s) {
+  var r = document.createElement('div'); r.className = 'row';
+  var left = document.createElement('div');
+  var n = document.createElement('p'); n.className = 'name'; n.textContent = s.label; left.appendChild(n);
+  if (s.reason) { var w = document.createElement('p'); w.className = 'why'; w.textContent = s.reason; left.appendChild(w); }
+  var t = document.createElement('span');
+  t.className = 'tag ' + (s.connected ? 'ok' : s.reason ? 'bad' : 'todo');
+  t.textContent = s.connected ? 'Connected' : s.reason ? 'Rejected' : 'Not connected';
+  r.appendChild(left); r.appendChild(t); rows.appendChild(r);
+});
+var open = document.getElementById('open');
+if (typeof LINK === 'string' && /^http:\/\/127\.0\.0\.1:[0-9]+\/[0-9a-f]+$/.test(LINK)) {
+  var a = document.createElement('a'); a.className = 'btn'; a.href = LINK; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Open the form';
+  open.appendChild(a);
+  var u = document.createElement('p'); u.className = 'url'; u.textContent = 'If it does not open, copy this link into your browser (it works once): ' + LINK;
+  open.appendChild(u);
+}
+document.getElementById('done').addEventListener('click', function () {
+  if (typeof sendPrompt === 'function') sendPrompt('I filled in the form. Please check my accounts.');
+});
+</script>

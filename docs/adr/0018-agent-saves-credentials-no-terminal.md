@@ -1,6 +1,6 @@
 # 0018. The agent saves credentials from the widget; the editor never opens a terminal
 
-Status: accepted. Supersedes the paste-into-terminal flow, the `--terminal` fallback and the "model never sees the values" promise of ADR 0017.
+Status: superseded by ADR 0019 (values no longer pass through the chat). Supersedes the paste-into-terminal flow, the `--terminal` fallback and the "model never sees the values" promise of ADR 0017.
 
 In use, editors were still told to run `npm` commands in a terminal. The goal is that an editor never runs a command: the agent does everything, and credentials are entered in a widget inside the chat.
 

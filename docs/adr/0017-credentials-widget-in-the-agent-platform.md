@@ -1,6 +1,6 @@
 # 0017. Credentials are entered in a widget inside the agent platform
 
-Status: accepted, but the paste-into-terminal flow and the `--terminal` fallback are superseded by ADR 0018. Supersedes ADR 0002 and the browser-form part of ADR 0007 (the `cirg check` preflight stays). Replaces the "secrets stay in the local browser form" bullet of ADR 0015.
+Status: superseded by ADR 0019 (credentials are typed in a local form the agent starts). Earlier: the paste-into-terminal flow and the `--terminal` fallback were superseded by ADR 0018. Supersedes ADR 0002 and the browser-form part of ADR 0007 (the `cirg check` preflight stays). Replaces the "secrets stay in the local browser form" bullet of ADR 0015.
 
 An editor must never have to leave their agent platform to connect an account. The local browser page that `cirg auth` used to open sent them to another application, so it is removed (`formServer`, `renderForm`, `openBrowser` and their tests).
 

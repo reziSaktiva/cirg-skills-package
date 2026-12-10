@@ -87,7 +87,7 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | Command | Status |
 | --- | --- |
 | `cirg init [--agent claude\|agents\|all]` | done |
-| `npm run cirg:auth -- --from-file <json>` (or `<notion, ahrefs or wp> --from-env`) and `npm run cirg:auth -- --describe [names]`; flags go after `--` (also `--no-verify`) | done (`--from-file` reads `{KEY: value}`, verifies, writes `.env` and deletes the file; the agent runs it with what the setup widget sent. `--describe` prints field names and connected state, never values) |
+| `npm run cirg:auth -- --serve [names]` (or `<notion, ahrefs or wp> --from-env`) and `npm run cirg:auth -- --describe [names]`; flags go after `--` (also `--no-verify`) | done (`--serve` starts a one-off form on 127.0.0.1 where the editor types the keys; they are verified, written to `.env` and never reach the chat. `--describe` prints field names and connected state, never values) |
 | `cirg doctor [--offline] [--json]` | done (READY / NOT READY per skill, one fix per problem; never prints values) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |
