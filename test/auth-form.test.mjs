@@ -27,8 +27,21 @@ async function startForm(names, d, opts = {}) {
     return r;
   };
   const post = (body, headers = {}) => fetch(origin + '/form', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin, cookie, ...headers }, body });
-  return { link, origin, done, openSession, post, get: () => fetch(origin + '/form', { headers: { cookie } }) };
+  return { logs, link, origin, done, openSession, post, get: () => fetch(origin + '/form', { headers: { cookie } }) };
 }
+
+test('the helper prints "Form opened." once, when the link first loads, and never a value', async () => {
+  const d = tmp();
+  const { logs, link, openSession, post, done } = await startForm(['ahrefs'], d);
+  assert.ok(!logs.join('\n').includes('Form opened.'), 'not before anything loaded the link');
+  await openSession();
+  assert.equal(logs.filter((m) => m === 'Form opened.').length, 1);
+  assert.equal((await fetch(link, { redirect: 'manual' })).status, 404);
+  assert.equal(logs.filter((m) => m === 'Form opened.').length, 1, 'a second use of the link does not repeat it');
+  await post('submit=ahrefs&AHREFS_API_KEY=secret-never-logged');
+  await done;
+  assert.ok(!logs.join('\n').includes('secret-never-logged'));
+});
 
 test('form renders secret fields as password, never refills them, and escapes html', () => {
   const html = renderForm(['wp'], { prefill: { WP_USER: '"><script>', WP_APP_PASSWORD: 'topsecret' }, env: { WP_APP_PASSWORD: 'topsecret' }, errors: { wp: '<b>' } });
