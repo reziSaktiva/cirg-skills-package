@@ -1,15 +1,42 @@
-import { loadEnv } from '../env.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { spawn } from 'node:child_process';
+import { loadEnv, writeEnvVars, ensureGitignore } from '../env.mjs';
 import { SERVICES } from '../services.mjs';
-import { formServer, neededServices, save, isSet } from '../auth-form.mjs';
+import { readClipboard, clearClipboard } from '../clipboard.mjs';
+import { IGNORED } from './init.mjs';
 
-// cirg auth --serve [names] [--no-open]  start a one-off form on 127.0.0.1 where the editor types the keys. The values
-//                                        go from the browser to this process, are verified and written to .env.
-//                                        Prints a one-time link; opens the default browser unless --no-open.
-// cirg auth --describe [names]     JSON: which services exist, which are connected, their fields. Never values.
-// cirg auth <names> --from-env           read the fields from environment variables, verify, write .env (scripts and tests)
+// The editor types keys in a widget (a form that sends nothing but to the clipboard), presses Save, and the keys sit on the clipboard.
+// The agent already runs `cirg auth --watch` in the background (or `--paste` afterwards): this process reads the clipboard, verifies each service, writes .env,
+// clears the clipboard and prints only ✓ or ✗. The keys are not sent to any service here: `cirg doctor` checks them next. The agent never sees a value (ADR 0020).
+//
+// cirg auth --widget [names] [--file] [--no-open]  print the widget HTML for the services; with --file save it as a page
+//                                                  and open it in the default browser (for apps with no widget tool)
+// cirg auth --watch [names] [--verify]             wait up to 10 minutes for the form's Save, then do what --paste does
+// cirg auth --paste [names] [--verify]             read the clipboard, write .env, clear the clipboard (--verify checks each service first)
+// cirg auth --describe [names]                     JSON: which services exist, which are connected, their fields. Never values.
+// cirg auth <names> --from-env                     read the fields from environment variables, verify, write .env (scripts, tests)
 
+export const PASTE_MARKER = '# cirg-env v1';
+const WIDGET_FILE = fileURLToPath(new URL('../../templates/keys-widget.html', import.meta.url));
 
-// What the credentials widget needs to draw its fields. Field names and help text only, never a value.
+export const isSet = (svc, env) => svc.fields.every((f) => env[f.key]);
+
+// Verify then write one service. Returns { ok } or { ok: false, reason }.
+export async function save(cwd, svc, values, verify) {
+  if (verify) {
+    const r = await svc.verify({ ...loadEnv(cwd), ...values });
+    if (!r.ok) return { ok: false, reason: r.reason ?? 'The check failed.' };
+  }
+  writeEnvVars(cwd, values);
+  ensureGitignore(cwd, IGNORED);
+  return { ok: true };
+}
+
+// What the widget needs to draw its fields. Field names and help text only, never a value.
 export function describeServices(names, env, services = SERVICES) {
   return names.map((name) => {
     const svc = services[name];
@@ -22,9 +49,22 @@ export function describeServices(names, env, services = SERVICES) {
   });
 }
 
-// Read each named service's fields from `processEnv`, verify, then write .env.
+const jsonForScript = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+
+// The widget HTML for these services. `reasons` ({service: text}) marks a rejected service. A fragment for a chat widget;
+// with `page: true` a full page that works on its own in a browser (it defines the colours a chat widget would supply).
+export function renderWidget(names, env, { reasons = {}, page = false, services = SERVICES } = {}) {
+  const data = describeServices(names, env, services).map((s) => (reasons[s.name] ? { ...s, reason: reasons[s.name] } : s));
+  const html = fs.readFileSync(WIDGET_FILE, 'utf8').replace('__SERVICES__', () => jsonForScript(data));
+  if (!page) return html;
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CIRG: connect accounts</title>
+<style>:root{--surface-2:#fff;--border:#d8d8d8;--bg-neutral:#f4f4f4;--text-secondary:#555;--text-muted:#777;--bg-success:#e3f4e8;--text-success:#0a6a2a;--bg-warning:#fff0d6;--text-warning:#8a4b00;--bg-danger:#fde8e8;--text-danger:#a01818}body{font:16px system-ui;margin:2rem 1rem}.sr-only{position:absolute;left:-9999px}</style>
+${html}`;
+}
+
+// Read the fields of each named service from `processEnv`, verify, then write .env.
 // A field that is not in `processEnv` falls back to what .env already holds, so a partial change still verifies.
-// Returns { saved, failed, skipped }; reasons are printed by the caller, values never are.
+// Returns { saved, failed, skipped, reasons }; reasons are printed by the caller, values never are.
 export async function authFromEnv(names, cwd, processEnv, { verify = true, services = SERVICES } = {}) {
   const out = { saved: [], failed: [], skipped: [], reasons: {} };
   for (const name of names) {
@@ -46,30 +86,89 @@ export async function authFromEnv(names, cwd, processEnv, { verify = true, servi
   return out;
 }
 
+// Parse what the widget copied: a marker line, then KEY=VALUE lines. Only keys of the named services are kept.
+// Returns null when the text is not ours (so a clipboard that holds something else is never touched).
+export function parsePaste(text, names, services = SERVICES) {
+  const lines = String(text).split(/\r?\n/);
+  if (lines[0]?.trim() !== PASTE_MARKER) return null;
+  const allowed = new Set(names.flatMap((n) => services[n].fields.map((f) => f.key)));
+  const values = {};
+  let ignored = 0;
+  for (const line of lines.slice(1)) {
+    if (!line.trim()) continue;
+    const i = line.indexOf('=');
+    const key = i === -1 ? '' : line.slice(0, i).trim();
+    if (allowed.has(key)) values[key] = line.slice(i + 1).trim(); else ignored++;
+  }
+  return { values, ignored };
+}
+
+// Read the clipboard, clear it as soon as it is recognised, then save (and verify first only when asked). Never returns a value.
+export async function pasteFromClipboard(names, cwd, { verify = false, read = readClipboard, clear = clearClipboard, services = SERVICES } = {}) {
+  const got = read();
+  if (got.error) return { error: got.error };
+  const parsed = parsePaste(got.text, names, services);
+  if (!parsed) return { error: 'The clipboard has no keys from the form. Open the form, type the keys, press Save, then try again.', notOurs: true };
+  const cleared = clear();
+  const r = await authFromEnv(names, cwd, parsed.values, { verify, services });
+  return { ...r, ignored: parsed.ignored, cleared };
+}
+
+// Wait for the form's Save: poll the clipboard until the marker text appears, then save it (once) and return.
+// Anything else on the clipboard is left alone. Stops after `timeoutMs` or when the clipboard cannot be read.
+export async function watchClipboard(names, cwd, { verify = false, intervalMs = 500, timeoutMs = 10 * 60 * 1000, read, clear, services = SERVICES } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const r = await pasteFromClipboard(names, cwd, { verify, read, clear, services });
+    if (!r.error) return r;
+    if (!r.notOurs) return r;
+    if (Date.now() >= deadline) return { error: 'Timed out: nothing was saved from the form.' };
+    await new Promise((x) => setTimeout(x, intervalMs));
+  }
+}
+
+function openFile(file) {
+  const [cmd, args] = process.platform === 'darwin' ? ['open', [file]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', file]] : ['xdg-open', [file]];
+  try {
+    spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+  } catch { /* the path is printed too */ }
+}
+
 export default async function auth({ args, flags, cwd }) {
   const known = Object.keys(SERVICES);
-  const usage = `Usage: cirg auth --serve [${known.join(' | ')} ...] [--no-open] | cirg auth --describe [${known.join(' | ')} ...] | cirg auth <${known.join(' | ')} ...> --from-env [--no-verify]  (with npm, flags go after --, e.g. npm run cirg:auth -- --serve wp)`;
+  const usage = `Usage: cirg auth --widget [${known.join(' | ')} ...] [--file] | cirg auth --watch|--paste [${known.join(' | ')} ...] [--verify] | cirg auth --describe [names] | cirg auth <${known.join(' | ')} ...> --from-env [--no-verify]  (with npm, flags go after --, e.g. npm run cirg:auth -- --watch)`;
   const wantAll = args.length === 0 || args.includes('all');
   const unknown = args.filter((a) => a !== 'all' && !SERVICES[a]);
   if (unknown.length) throw new Error(`Unknown service: ${unknown.join(', ')}. ${usage}`);
   const names = wantAll ? known : [...new Set(args)];
-  const verify = !flags['no-verify'];
+  // Save and paste only write the keys; `cirg doctor` checks them afterwards. --verify checks each service first.
+  const verify = flags.paste || flags.watch ? !!flags.verify : !flags['no-verify'];
 
   if (flags.describe) {
     console.log(JSON.stringify({ services: describeServices(names, loadEnv(cwd)) }, null, 2));
     return 0;
   }
 
-  if (flags.serve) {
-    const explicit = !wantAll;
-    if (!neededServices(names, loadEnv(cwd), explicit).length) {
-      console.log('Every credential is already set. To change one, run: npm run cirg:auth -- --serve <service>');
-      return 0;
-    }
-    const r = await formServer(names, cwd, { verify, explicit, open: !flags['no-open'] });
+  if (flags.widget) {
+    const env = loadEnv(cwd);
+    if (!flags.file) { console.log(renderWidget(names, env)); return 0; }
+    const file = path.join(os.tmpdir(), `cirg-keys-${crypto.randomBytes(6).toString('hex')}.html`);
+    fs.writeFileSync(file, renderWidget(names, env, { page: true }), { mode: 0o600 });
+    console.log(`Form page: ${pathToFileURL(file).href}`);
+    if (!flags['no-open']) { openFile(file); console.log('Opened in the default browser.'); }
+    return 0;
+  }
+
+  if (flags.paste || flags.watch) {
+    const r = flags.watch ? await watchClipboard(names, cwd, { verify }) : await pasteFromClipboard(names, cwd, { verify });
+    if (r.error) { console.log(`✗ ${r.error}`); return 1; }
     for (const n of r.saved) console.log(`✓ ${SERVICES[n].label} saved to .env${verify ? ' and verified' : ''}.`);
-    for (const n of r.pending) console.log(`- ${SERVICES[n].label} is still not connected.`);
-    return r.failed.length || r.pending.length ? 1 : 0;
+    for (const n of r.failed) console.log(`✗ ${SERVICES[n].label}: ${r.reasons[n]} Nothing saved.`);
+    for (const n of r.skipped) console.log(`- ${SERVICES[n].label}: no keys given, skipped.`);
+    if (r.saved.length && !verify) console.log('- Saved without a live check. Run npm run cirg:doctor to check them.');
+    if (r.ignored) console.log(`- ${r.ignored} line(s) did not belong to these services and were ignored.`);
+    console.log(r.cleared ? '✓ Clipboard cleared.' : '- Could not clear the clipboard; ask the editor to copy something else.');
+    return r.failed.length || !r.saved.length ? 1 : 0;
   }
 
   if (flags['from-env']) {

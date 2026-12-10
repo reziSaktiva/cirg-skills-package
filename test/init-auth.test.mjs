@@ -133,7 +133,7 @@ test('auth --describe prints field names and connected state, never a value', as
 test('auth without flags prints the usage and exits 1', async () => {
   const r = await runAuth([], {}, {}, tmp());
   assert.equal(r.code, 1);
-  assert.match(r.out, /--serve/);
+  assert.match(r.out, /--paste/);
 });
 
 test('installCli skips the package folder itself', () => {

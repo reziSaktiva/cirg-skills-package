@@ -32,6 +32,22 @@ export function resolveAgents(cwd, agent = 'auto') {
   if (bad.length || !list.length) throw new Error(`Unknown --agent "${bad.join(',') || agent}". Use auto, all or any of: ${Object.keys(TARGETS).join(', ')}.`);
   return list;
 }
+// Keep Claude's Read tool away from the secrets file. A person can still open it; this only stops the agent reading it by habit.
+export function installEnvDeny(cwd) {
+  const file = path.join(cwd, '.claude', 'settings.json');
+  let settings = {};
+  const existed = fs.existsSync(file);
+  if (existed) {
+    try { settings = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return 'skipped'; }
+  }
+  const deny = (settings.permissions ??= {}).deny ??= [];
+  if (deny.includes('Read(./.env)')) return 'unchanged';
+  deny.push('Read(./.env)');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2) + '\n');
+  return existed ? 'updated' : 'created';
+}
+
 export const IGNORED = ['.env', 'reference/', 'results/', 'drafts/', 'node_modules/'];
 const PKG_DIR = fileURLToPath(new URL('../..', import.meta.url));
 // npm puts the local `cirg` binary on the PATH inside scripts, so no npx is needed.
@@ -180,6 +196,7 @@ export default async function init({ flags, cwd }) {
     ? Object.keys(TARGETS).filter((a) => fs.existsSync(path.join(cwd, TARGETS[a], 'cirg-setup', 'SKILL.md')))
     : resolveAgents(cwd, flags.agent || 'auto');
   const agentFiles = installAgentFiles(cwd, chosen);
+  const denied = chosen.includes('claude') && path.resolve(cwd) !== PKG_DIR ? installEnvDeny(cwd) : null;
   const envCopied = copyEnvExample(cwd);
   const guidesCopied = copyGuides(cwd);
   const resultFolders = createResultFolders(cwd);
@@ -195,6 +212,7 @@ export default async function init({ flags, cwd }) {
   console.log(`Installed ${names.length} skills into ${targets.join(' and ')}:`);
   for (const n of names) console.log(`  - ${n}`);
   if (agentFiles.length) console.log(`Agent instructions: ${agentFiles.map(([f, how]) => `${f} (${how})`).join(', ')}.`);
+  if (denied === 'created' || denied === 'updated') console.log('Added a Claude rule (.claude/settings.json) that stops the agent reading .env.');
   if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');
   if (resultFolders.length) console.log(`Added result folders with a README each: ${resultFolders.join(', ')}`);
   if (envCopied) console.log('Added .env.example (the credentials template; the cirg-setup skill fills .env for you).');

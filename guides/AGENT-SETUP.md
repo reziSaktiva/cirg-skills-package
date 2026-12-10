@@ -6,7 +6,7 @@ You are an AI agent opened on an empty work folder. The person talking to you is
 
 - Plain English, one step at a time. No jargon, no long lists.
 - Never ask the user to paste a password, token or key as plain chat text.
-- Never read, open, print or edit the `.env` file. Secrets are typed only into the local form that `cirg auth --serve` serves (see the `cirg-setup` skill), shown in your app's own browser or the person's normal browser. You never see the values. Open the link once, use no other browser tool on that page, and never ask the person to run a command.
+- Never read, open, print or edit the `.env` file. Secrets are typed only into the keys form of the `cirg-setup` skill (a chat widget that sends nothing; the person presses Save and a background `npm run cirg:auth -- --watch` saves it). You never see the values. Never read the widget's contents, and never ask the person to run a command.
 - Do not install system software (Node, Git) without asking first. Step 1 says exactly how to ask.
 - When you ask a question with a few possible answers, offer clickable options if your platform supports it.
 - The WordPress site is fixed (`https://wp.cookitrealgood.com`). Never ask for a URL.
@@ -116,7 +116,7 @@ Run `npm run cirg:doctor`. Tell the user in plain words which skills are ready a
 Use the `cirg-setup` skill. It walks through Notion, Ahrefs and WordPress one at a time.
 
 - For Notion, point the user to `guides/NOTION-SETUP.md` (create a connection and share the keywords table with it).
-- Secrets go only through the local form the skill opens in the user's browser (`npm run cirg:auth -- --serve <services>`, run in the background by you). Tell the user to fill it in and say when they are done. You never see the values. If your platform has a widget tool you may show a status panel, but it never holds a secret.
+- Secrets go only through the keys form the skill shows (a chat widget, or the same page in a browser if your app has no widget). Start `npm run cirg:auth -- --watch <services>` in the background first, then tell the user to fill the form in and press Save; read only the watcher's ✓ and ✗ lines (without a background shell, run `--paste` once they say they pressed Save). You never see the values.
 
 ## Step 6. Confirm and hand over
 

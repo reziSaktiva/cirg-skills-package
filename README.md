@@ -17,7 +17,7 @@ Read https://raw.githubusercontent.com/reziSaktiva/cirg-skills-package/main/guid
 Never ask me for a password or key in this chat and never read the .env file.
 ```
 
-3. Answer the agent's questions. Click the options it shows. When the agent shows the credentials form, type your passwords there, never in a chat message.
+3. Answer the agent's questions. Click the options it shows. When the agent shows the keys form, type your passwords there and press Save, never in a chat message.
 
 You end with a **READY / NOT READY** summary per skill. You can run `npm run cirg:doctor` in the folder at any time to see it again.
 
@@ -87,7 +87,7 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | Command | Status |
 | --- | --- |
 | `cirg init [--agent claude\|agents\|all]` | done |
-| `npm run cirg:auth -- --serve [names]` (or `<notion, ahrefs or wp> --from-env`) and `npm run cirg:auth -- --describe [names]`; flags go after `--` (also `--no-verify`) | done (`--serve` starts a one-off form on 127.0.0.1 where the editor types the keys; they are verified, written to `.env` and never reach the chat. `--describe` prints field names and connected state, never values) |
+| `npm run cirg:auth -- --widget [names]`, `--watch [names]`, `--paste [names]`, `--describe [names]` (or `<notion, ahrefs or wp> --from-env`); flags go after `--` (`--from-env` also takes `--no-verify`) | done (`--widget` prints the keys form; the editor types the keys and presses Save, nothing goes to the chat; `--watch` (or `--paste`) reads the clipboard, writes `.env`, clears the clipboard and prints only ✓/✗; the doctor then checks the keys (`--verify` checks each service first). `--describe` prints field names and connected state, never values) |
 | `cirg doctor [--offline] [--json]` | done (READY / NOT READY per skill, one fix per problem; never prints values) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |
