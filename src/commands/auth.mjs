@@ -1,9 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadEnv, writeEnvVars, ensureGitignore } from '../env.mjs';
+import { loadEnv } from '../env.mjs';
 import { SERVICES } from '../services.mjs';
-import { IGNORED } from './init.mjs';
+import { formServer, neededServices, save, isSet } from '../auth-form.mjs';
 
+// cirg auth --serve [names] [--no-open]  start a one-off form on 127.0.0.1 where the editor types the keys. The values
+//                                        go from the browser to this process, are verified and written to .env.
+//                                        Prints a one-time link; opens the default browser unless --no-open.
 // cirg auth --describe [names]     JSON: which services exist, which are connected, their fields. Never values.
 // cirg auth <names> --from-file <json>   read the fields from a JSON file ({"KEY": "value"}), verify, write .env,
 //                                        then delete the file. The agent runs this with the values the credentials
@@ -11,18 +14,6 @@ import { IGNORED } from './init.mjs';
 // cirg auth <names> --from-env           same, reading the fields from environment variables
 
 const VALUES_FILE = '.cirg-auth.json';
-const isSet = (svc, env) => svc.fields.every((f) => env[f.key]);
-
-// Verify then write one service. Returns { ok } or { ok: false, reason }.
-async function save(cwd, svc, values, verify) {
-  if (verify) {
-    const r = await svc.verify({ ...loadEnv(cwd), ...values });
-    if (!r.ok) return { ok: false, reason: r.reason ?? 'The check failed.' };
-  }
-  writeEnvVars(cwd, values);
-  ensureGitignore(cwd, IGNORED);
-  return { ok: true };
-}
 
 // What the credentials widget needs to draw its fields. Field names and help text only, never a value.
 export function describeServices(names, env, services = SERVICES) {
@@ -63,7 +54,7 @@ export async function authFromEnv(names, cwd, processEnv, { verify = true, servi
 
 export default async function auth({ args, flags, cwd }) {
   const known = Object.keys(SERVICES);
-  const usage = `Usage: cirg auth --describe [${known.join(' | ')} ...] | cirg auth [names] --from-file <json> [--no-verify] | cirg auth <${known.join(' | ')} ...> --from-env [--no-verify]  (with npm, flags go after --, e.g. npm run cirg:auth -- --from-file .cirg-auth.json)`;
+  const usage = `Usage: cirg auth --serve [${known.join(' | ')} ...] [--no-open] | cirg auth --describe [${known.join(' | ')} ...] | cirg auth [names] --from-file <json> [--no-verify] | cirg auth <${known.join(' | ')} ...> --from-env [--no-verify]  (with npm, flags go after --, e.g. npm run cirg:auth -- --from-file .cirg-auth.json)`;
   const wantAll = args.length === 0 || args.includes('all');
   const unknown = args.filter((a) => a !== 'all' && !SERVICES[a]);
   if (unknown.length) throw new Error(`Unknown service: ${unknown.join(', ')}. ${usage}`);
@@ -73,6 +64,18 @@ export default async function auth({ args, flags, cwd }) {
   if (flags.describe) {
     console.log(JSON.stringify({ services: describeServices(names, loadEnv(cwd)) }, null, 2));
     return 0;
+  }
+
+  if (flags.serve) {
+    const explicit = !wantAll;
+    if (!neededServices(names, loadEnv(cwd), explicit).length) {
+      console.log('Every credential is already set. To change one, run: npm run cirg:auth -- --serve <service>');
+      return 0;
+    }
+    const r = await formServer(names, cwd, { verify, explicit, open: !flags['no-open'] });
+    for (const n of r.saved) console.log(`✓ ${SERVICES[n].label} saved to .env${verify ? ' and verified' : ''}.`);
+    for (const n of r.pending) console.log(`- ${SERVICES[n].label} is still not connected.`);
+    return r.failed.length || r.pending.length ? 1 : 0;
   }
 
   if (flags['from-env'] || flags['from-file']) {
