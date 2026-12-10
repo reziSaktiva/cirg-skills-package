@@ -49,10 +49,10 @@ export function describeServices(names, env, services = SERVICES) {
 
 const jsonForScript = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
-// The widget HTML for these services. `reasons` ({service: text}) marks a rejected service. A fragment for a chat widget;
+// The widget HTML for these services. A fragment for a chat widget;
 // with `page: true` a full page that works on its own in a browser (it defines the colours a chat widget would supply).
-export function renderWidget(names, env, { reasons = {}, page = false, services = SERVICES } = {}) {
-  const data = describeServices(names, env, services).map((s) => (reasons[s.name] ? { ...s, reason: reasons[s.name] } : s));
+export function renderWidget(names, env, { page = false, services = SERVICES } = {}) {
+  const data = describeServices(names, env, services);
   const html = fs.readFileSync(WIDGET_FILE, 'utf8').replace('__SERVICES__', () => jsonForScript(data));
   if (!page) return html;
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CIRG: connect accounts</title>
@@ -107,9 +107,10 @@ export async function pasteFromClipboard(names, cwd, { verify = false, read = re
   if (got.error) return { error: got.error };
   const parsed = parsePaste(got.text, names, services);
   if (!parsed) return { error: 'The clipboard has no keys from the form. Open the form, type the keys, press Save, then try again.', notOurs: true };
-  const cleared = clear();
-  const r = await authFromEnv(names, cwd, parsed.values, { verify, services });
-  return { ...r, ignored: parsed.ignored, cleared };
+  // Clear only after the save ran, so a write error leaves the keys on the clipboard to try again.
+  let r;
+  try { r = await authFromEnv(names, cwd, parsed.values, { verify, services }); } catch (e) { return { error: `Could not write .env: ${e.code ?? e.message}. The keys are still on the clipboard.` }; }
+  return { ...r, ignored: parsed.ignored, cleared: clear() };
 }
 
 // Wait for the form's Save: poll the clipboard until the marker text appears, then save it (once) and return.
@@ -140,7 +141,7 @@ export default async function auth({ args, flags, cwd }) {
   if (unknown.length) throw new Error(`Unknown service: ${unknown.join(', ')}. ${usage}`);
   const names = wantAll ? known : [...new Set(args)];
   // Save and paste only write the keys; `cirg doctor` checks them afterwards. --verify checks each service first.
-  const verify = flags.paste || flags.watch ? !!flags.verify : !flags['no-verify'];
+  const verify = !!flags.verify;
 
   if (flags.widget) {
     const env = loadEnv(cwd);

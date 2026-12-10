@@ -40,9 +40,13 @@ export function installEnvDeny(cwd) {
   if (existed) {
     try { settings = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return 'skipped'; }
   }
+  if (settings.permissions != null && typeof settings.permissions !== 'object') return 'skipped';
   const deny = (settings.permissions ??= {}).deny ??= [];
-  if (deny.includes('Read(./.env)')) return 'unchanged';
-  deny.push('Read(./.env)');
+  if (!Array.isArray(deny)) return 'skipped';
+  // Claude only: these rules block its Read tool and plain `cat`/`grep` on .env through Bash; other agents have no such rule.
+  const missing = ['Read(./.env)', 'Bash(cat .env*)', 'Bash(grep * .env*)'].filter((r) => !deny.includes(r));
+  if (!missing.length) return 'unchanged';
+  deny.push(...missing);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(settings, null, 2) + '\n');
   return existed ? 'updated' : 'created';

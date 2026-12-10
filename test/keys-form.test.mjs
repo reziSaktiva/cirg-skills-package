@@ -138,7 +138,27 @@ test('installEnvDeny adds Read(./.env) once, keeps other settings, skips invalid
   const s = JSON.parse(fs.readFileSync(f, 'utf8')); s.model = 'x'; fs.writeFileSync(f, JSON.stringify(s));
   fs.rmSync(f); fs.writeFileSync(f, JSON.stringify({ model: 'x', permissions: { deny: ['Bash(rm)'] } }));
   assert.equal(installEnvDeny(d), 'updated');
-  assert.deepEqual(JSON.parse(fs.readFileSync(f, 'utf8')), { model: 'x', permissions: { deny: ['Bash(rm)', 'Read(./.env)'] } });
+  assert.deepEqual(JSON.parse(fs.readFileSync(f, 'utf8')), { model: 'x', permissions: { deny: ['Bash(rm)', 'Read(./.env)', 'Bash(cat .env*)', 'Bash(grep * .env*)'] } });
   fs.writeFileSync(f, '{nope');
   assert.equal(installEnvDeny(d), 'skipped');
+  fs.writeFileSync(f, JSON.stringify({ permissions: { deny: 'x' } }));
+  assert.equal(installEnvDeny(d), 'skipped');
+});
+
+test('clipboard: an empty clipboard reads as empty text, a missing tool is an error, clear is confirmed by reading back', async () => {
+  const { readClipboard, clearClipboard } = await import('../src/clipboard.mjs');
+  assert.deepEqual(readClipboard('linux', () => ({ status: 1, stdout: '' })), { text: '' });
+  assert.match(readClipboard('linux', () => ({ error: new Error('ENOENT') })).error, /Could not read/);
+  let held = 'secret';
+  const run = (cmd, args, o) => { if (o.input === '') held = ''; return { status: 0, stdout: held }; };
+  assert.equal(clearClipboard('darwin', run), true);
+  assert.equal(clearClipboard('darwin', () => ({ status: 0, stdout: 'secret' })), false);
+});
+
+test('paste: a write error keeps the keys on the clipboard', async () => {
+  let cleared = 0;
+  const d = tmp(); fs.mkdirSync(path.join(d, '.env'));
+  const r = await pasteFromClipboard(['fake'], d, { services: fake(), read: () => ({ text: text('FAKE_USER=me', 'FAKE_KEY=good') }), clear: () => (cleared++, true) });
+  assert.match(r.error, /Could not write .env/);
+  assert.equal(cleared, 0);
 });

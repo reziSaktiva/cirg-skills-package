@@ -15,22 +15,30 @@ const TOOLS = {
   },
 };
 
-function tryEach(list, input) {
+// Returns { text } when a tool succeeds, { ran: true } when a tool exists but failed (an empty or locked clipboard), null when no tool exists.
+function tryEach(list, input, run = spawnSync) {
+  let ran = false;
   for (const [cmd, args] of list) {
-    const r = spawnSync(cmd, args, { input, encoding: 'utf8', windowsHide: true, timeout: 10000 });
-    if (!r.error && r.status === 0) return { text: r.stdout ?? '' };
+    const r = run(cmd, args, { input, encoding: 'utf8', windowsHide: true, timeout: 10000 });
+    if (r.error) continue;
+    if (r.status === 0) return { text: r.stdout ?? '' };
+    ran = true;
   }
-  return null;
+  return ran ? { ran: true } : null;
 }
 
-export function readClipboard(platform = process.platform) {
+export function readClipboard(platform = process.platform, run) {
   const tools = TOOLS[platform] ?? TOOLS.linux;
-  const r = tryEach(tools.read);
-  if (r) return r;
+  const r = tryEach(tools.read, undefined, run);
+  if (r?.text !== undefined) return r;
+  // A tool that ran but failed means an empty or briefly locked clipboard: report no text so the watcher keeps waiting.
+  if (r) return { text: '' };
   return { error: platform === 'linux' ? 'Could not read the clipboard. Install wl-clipboard or xclip, then try again.' : 'Could not read the clipboard.' };
 }
 
-export function clearClipboard(platform = process.platform) {
+// True only when the clipboard reads back empty afterwards.
+export function clearClipboard(platform = process.platform, run) {
   const tools = TOOLS[platform] ?? TOOLS.linux;
-  return !!tryEach(tools.clear, '');
+  if (tryEach(tools.clear, '', run)?.text === undefined) return false;
+  return !readClipboard(platform, run).text?.trim();
 }
