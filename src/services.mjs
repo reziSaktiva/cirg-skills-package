@@ -77,5 +77,5 @@ export const SKILL_OPTIONAL_SERVICES = {
   'cirg-create-recipe-draft': ['notion', 'wp'],
 };
 
-// What to tell an editor when a credential is missing or rejected. The agent opens the credentials widget (cirg-setup skill).
-export const connectHint = (name) => `Say "connect ${name}" to open the credentials widget (cirg-setup skill).`;
+// What to tell an editor when a credential is missing or rejected. The agent opens a local form (cirg-setup skill).
+export const connectHint = (name) => `Say "connect ${name}" and your agent will open a form to connect it (cirg-setup skill).`;

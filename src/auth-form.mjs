@@ -137,12 +137,18 @@ export function formServer(names, cwd, { verify = true, timeoutMs = 10 * 60 * 10
         const saved = loadEnv(cwd);
         const blank = Object.keys(values).length === 0
           || (alreadySet && svc.fields.every((f) => (f.secret ? !values[f.key] : (values[f.key] ?? '') === (saved[f.key] ?? ''))));
+        // A saved service the form was asked to connect only counts as connected once its saved values pass the check.
+        const recheck = async () => {
+          delete errors[name];
+          const r = verify ? await svc.verify(loadEnv(cwd)) : { ok: true };
+          if (r.ok) done.add(name); else { done.delete(name); errors[name] = r.reason ?? 'The check failed.'; }
+        };
         if (blank && action === 'all') { // bulk: skip services the user left untouched
-          if (alreadySet && needs.includes(name)) done.add(name);
+          if (alreadySet && needs.includes(name)) await recheck();
           continue;
         }
         delete errors[name];
-        if (blank && alreadySet) { done.add(name); continue; } // "Save X only" with nothing typed: keep what is saved
+        if (blank && alreadySet) { await recheck(); continue; } // "Save X only" with nothing typed: keep what is saved, if it still passes
         if (Object.keys(values).length < svc.fields.length) {
           // Fill gaps from what is already saved so a partial edit still verifies.
           for (const f of svc.fields) if (!values[f.key] && saved[f.key]) values[f.key] = saved[f.key];

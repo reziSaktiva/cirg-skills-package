@@ -12,7 +12,7 @@ test('reports missing variables by name and the fix command', async () => {
   assert.equal(r.ok, false);
   assert.deepEqual(r.missing.map((m) => m.service), ['notion', 'ahrefs']);
   assert.deepEqual(r.missing[0].vars, ['NOTION_KEYWORDS_DB']);
-  assert.equal(r.missing[1].fix, 'Say "connect ahrefs" to open the credentials widget (cirg-setup skill).');
+  assert.equal(r.missing[1].fix, 'Say "connect ahrefs" and your agent will open a form to connect it (cirg-setup skill).');
   assert.ok(!JSON.stringify(r).includes('"x"'), 'must not echo values');
 });
 
@@ -33,7 +33,7 @@ test('recipe draft: needs no account to start; WordPress and Notion are optional
   assert.equal(r.ok, true);
   assert.deepEqual(r.missing, []);
   assert.deepEqual(r.optional.map((o) => [o.service, o.status]), [['notion', 'missing'], ['wp', 'missing']]);
-  assert.equal(r.optional[1].fix, 'Say "connect wp" to open the credentials widget (cirg-setup skill).');
+  assert.equal(r.optional[1].fix, 'Say "connect wp" and your agent will open a form to connect it (cirg-setup skill).');
   const ready = await check('cirg-create-recipe-draft', { cwd: d, offline: true, env: { WP_USER: 'u', WP_APP_PASSWORD: 'p', NOTION_TOKEN: 't', NOTION_KEYWORDS_DB: 'd' } });
   assert.deepEqual(ready.optional.map((o) => o.status), ['ready', 'ready']);
 });
