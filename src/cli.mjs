@@ -2,6 +2,8 @@ const HELP = `cirg: Cook It Real Good admin CLI
 
 Usage:
   cirg init [--agent auto|all|claude,cursor,...]   Install skills into this folder
+  cirg auth --serve [names] [--no-open]   Start a one-off form on 127.0.0.1 where the editor types the keys; they are verified
+                                          and saved to .env, never sent to the chat. Prints a one-time link.
   cirg auth --describe [names]            JSON of the services and fields the credentials widget draws (no values)
   cirg auth --from-file <json> [names]    Read {"KEY": "value"} from a file, verify, save to .env, delete the file
                                           (the agent runs this with what the credentials widget in the cirg-setup skill sent)
