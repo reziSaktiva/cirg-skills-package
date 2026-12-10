@@ -104,32 +104,6 @@ async function runAuth(args, flags, env, cwd) {
   }
 }
 
-test('auth --from-env --no-verify saves, exits 0 and prints no value', async () => {
-  const d = tmp();
-  const r = await runAuth(['wp'], { 'from-env': true, 'no-verify': true }, { WP_USER: 'user-value-xyz', WP_APP_PASSWORD: 's3cret-value' }, d);
-  assert.equal(r.code, 0);
-  assert.match(r.out, /WordPress saved/);
-  assert.ok(!r.out.includes('s3cret-value') && !r.out.includes('user-value-xyz'));
-  assert.match(fs.readFileSync(path.join(d, '.env'), 'utf8'), /WP_APP_PASSWORD=s3cret-value/);
-});
-
-test('auth --from-env exits 1 and saves nothing when a field is missing or nothing is given', async () => {
-  const d = tmp();
-  const partial = await runAuth(['wp'], { 'from-env': true, 'no-verify': true }, { WP_USER: 'me' }, d);
-  assert.equal(partial.code, 1);
-  assert.match(partial.out, /Missing: WP_APP_PASSWORD/);
-  const none = await runAuth(['wp'], { 'from-env': true, 'no-verify': true }, {}, d);
-  assert.equal(none.code, 1);
-  assert.ok(!fs.existsSync(path.join(d, '.env')));
-});
-
-test('auth --describe prints field names and connected state, never a value', async () => {
-  const r = await runAuth(['wp'], { describe: true }, { WP_USER: 'user-value-xyz', WP_APP_PASSWORD: 'hidden-value' }, tmp());
-  assert.equal(r.code, 0);
-  assert.equal(JSON.parse(r.out).services[0].connected, true);
-  assert.ok(!r.out.includes('hidden-value') && !r.out.includes('user-value-xyz'));
-});
-
 test('auth without flags prints the usage and exits 1', async () => {
   const r = await runAuth([], {}, {}, tmp());
   assert.equal(r.code, 1);

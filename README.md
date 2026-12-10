@@ -87,7 +87,7 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | Command | Status |
 | --- | --- |
 | `cirg init [--agent claude\|agents\|all]` | done |
-| `npm run cirg:auth -- --widget [names]`, `--watch [names]`, `--paste [names]`, `--describe [names]` (or `<notion, ahrefs or wp> --from-env`); flags go after `--` (`--from-env` also takes `--no-verify`) | done (`--widget` prints the keys form; the editor types the keys and presses Save, nothing goes to the chat; `--watch` (or `--paste`) reads the clipboard, writes `.env`, clears the clipboard and prints only ✓/✗; the doctor then checks the keys (`--verify` checks each service first). `--describe` prints field names and connected state, never values) |
+| `npm run cirg:auth -- --widget [names]`, `--watch [names]`, `--paste [names]`; flags go after `--` | done (`--widget` prints the keys form; the editor types the keys and presses Save, nothing goes to the chat; `--watch` (or `--paste`) reads the clipboard, writes `.env`, clears the clipboard and prints only ✓/✗; the doctor then checks the keys (`--verify` checks each service first)) |
 | `cirg doctor [--offline] [--json]` | done (READY / NOT READY per skill, one fix per problem; never prints values) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |

@@ -6,7 +6,7 @@ Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 - **Skill**: a folder `skills/<name>/SKILL.md` (prefix `cirg-`) installed into the admin's folder by `npx <pkg> init`. Plain procedure; contains no secrets and no house content.
 - **`cirg` CLI**: the Node CLI published to npm. Skills call it as `npx -y cirg@<pinned>`. Owns all calls to Notion, Ahrefs and WordPress, plus `cirg auth`.
 - **Working folder**: the admin's (initially empty) folder where skills are installed and the agent is opened. Holds `.env`.
-- **`.env`**: per-admin credentials and IDs, in the working folder, gitignored. Written by `cirg auth --watch` (or `--from-env`); the agent never reads it.
+- **`.env`**: per-admin credentials and IDs, in the working folder, gitignored. Written by `cirg auth --watch` (or `--paste`); the agent never reads it.
 - **Link index**: internal-link list generated at runtime from the WordPress API (replaces `build-link-index.py`).
 - **`results/`**: gitignored folder in the working folder for reviewable output (keyword runs as `.json` + `.md` table, plus the cumulative `results/keywords/keyword-results.csv`). Notion is written only when the editor says yes.
 - **`results/drafts/`**: gitignored folder in the working folder for recipe drafts (`<slug>.json`) before they are sent to WordPress.

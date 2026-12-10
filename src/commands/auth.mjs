@@ -17,8 +17,6 @@ import { IGNORED } from './init.mjs';
 //                                                  and open it in the default browser (for apps with no widget tool)
 // cirg auth --watch [names] [--verify]             wait up to 10 minutes for the form's Save, then do what --paste does
 // cirg auth --paste [names] [--verify]             read the clipboard, write .env, clear the clipboard (--verify checks each service first)
-// cirg auth --describe [names]                     JSON: which services exist, which are connected, their fields. Never values.
-// cirg auth <names> --from-env                     read the fields from environment variables, verify, write .env (scripts, tests)
 
 export const PASTE_MARKER = '# cirg-env v1';
 const WIDGET_FILE = fileURLToPath(new URL('../../templates/keys-widget.html', import.meta.url));
@@ -136,18 +134,13 @@ function openFile(file) {
 
 export default async function auth({ args, flags, cwd }) {
   const known = Object.keys(SERVICES);
-  const usage = `Usage: cirg auth --widget [${known.join(' | ')} ...] [--file] | cirg auth --watch|--paste [${known.join(' | ')} ...] [--verify] | cirg auth --describe [names] | cirg auth <${known.join(' | ')} ...> --from-env [--no-verify]  (with npm, flags go after --, e.g. npm run cirg:auth -- --watch)`;
+  const usage = `Usage: cirg auth --widget [${known.join(' | ')} ...] [--file] | cirg auth --watch|--paste [${known.join(' | ')} ...] [--verify]  (with npm, flags go after --, e.g. npm run cirg:auth -- --watch)`;
   const wantAll = args.length === 0 || args.includes('all');
   const unknown = args.filter((a) => a !== 'all' && !SERVICES[a]);
   if (unknown.length) throw new Error(`Unknown service: ${unknown.join(', ')}. ${usage}`);
   const names = wantAll ? known : [...new Set(args)];
   // Save and paste only write the keys; `cirg doctor` checks them afterwards. --verify checks each service first.
   const verify = flags.paste || flags.watch ? !!flags.verify : !flags['no-verify'];
-
-  if (flags.describe) {
-    console.log(JSON.stringify({ services: describeServices(names, loadEnv(cwd)) }, null, 2));
-    return 0;
-  }
 
   if (flags.widget) {
     const env = loadEnv(cwd);
@@ -168,15 +161,6 @@ export default async function auth({ args, flags, cwd }) {
     if (r.saved.length && !verify) console.log('- Saved without a live check. Run npm run cirg:doctor to check them.');
     if (r.ignored) console.log(`- ${r.ignored} line(s) did not belong to these services and were ignored.`);
     console.log(r.cleared ? '✓ Clipboard cleared.' : '- Could not clear the clipboard; ask the editor to copy something else.');
-    return r.failed.length || !r.saved.length ? 1 : 0;
-  }
-
-  if (flags['from-env']) {
-    const r = await authFromEnv(names, cwd, process.env, { verify });
-    for (const n of r.saved) console.log(`✓ ${SERVICES[n].label} saved to .env${verify ? ' and verified' : ''}.`);
-    for (const n of r.failed) console.log(`✗ ${SERVICES[n].label}: ${r.reasons[n]} Nothing saved.`);
-    for (const n of r.skipped) console.log(`- ${SERVICES[n].label}: no values given, skipped.`);
-    if (!r.saved.length && !r.failed.length) console.log(usage);
     return r.failed.length || !r.saved.length ? 1 : 0;
   }
 
