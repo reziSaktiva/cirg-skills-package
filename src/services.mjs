@@ -36,16 +36,12 @@ export const SERVICES = {
   ahrefs: {
     label: 'Ahrefs',
     fields: [
-      { key: 'AHREFS_API_KEY', label: 'Ahrefs API key', secret: true, help: 'app.ahrefs.com, Account settings, API keys, create an API v3 key. The plan must include API access (Lite or higher). Get it from your team lead.' },
+      { key: 'AHREFS_MCP_KEY', label: 'Ahrefs MCP key', secret: true, help: 'app.ahrefs.com, Account settings, API keys, create an MCP key. The plan must be Lite or higher. Get it from your team lead.' },
     ],
-    async verify(env) {
-      const r = await ping('https://api.ahrefs.com/v3/subscription-info/limits-and-usage', { Authorization: `Bearer ${env.AHREFS_API_KEY}`, Accept: 'application/json' });
-      if (r.ok) return r;
-      if (r.status === 401) return { ok: false, reason: 'Ahrefs rejected the API key.' };
-      if (r.status === 403) return { ok: false, reason: 'Ahrefs accepted the key but says it cannot use the API. Check that the plan includes API access.' };
-      // This ping path is not confirmed against a live key: a missing page or an Ahrefs outage must not block a valid key.
-      if (r.status === 404 || r.status >= 500) return { ok: true, status: r.status, warning: `Ahrefs answered ${r.status} to the key check; the key could not be confirmed.` };
-      return { ok: false, reason: r.reason ?? `Ahrefs answered ${r.status}.` };
+    // No ping: Ahrefs does not permit scripts to call its MCP endpoint, so only the agent may use the key (the cirg-setup skill has it
+    // call the Ahrefs subscription-info tool to confirm the key works).
+    async verify() {
+      return { ok: true, warning: 'The Ahrefs MCP key is not checked by the CLI; your agent confirms it through the Ahrefs MCP.' };
     },
   },
   wp: {

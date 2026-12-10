@@ -20,6 +20,7 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
   if (!services) throw new Error(`Unknown skill "${skill}". Known: ${Object.keys(SKILL_SERVICES).join(', ')}`);
   const missing = [];
   const invalid = [];
+  const notes = []; // services that passed but could not be fully confirmed
   for (const name of services) {
     const svc = SERVICES[name];
     const absent = svc.fields.filter((f) => !env[f.key]).map((f) => f.key);
@@ -30,9 +31,11 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
     if (!offline) {
       const r = await svc.verify(env);
       if (!r.ok) invalid.push({ service: name, reason: r.reason ?? 'Check failed.', fix: connectHint(name) });
+      else if (r.warning) notes.push({ service: name, warning: r.warning });
     }
   }
   const out = { skill, ok: !missing.length && !invalid.length, missing, invalid };
+  if (notes.length) out.notVerified = notes;
   // Optional services never change `ok`; the skill reads this to know which steps it can offer.
   if (SKILL_OPTIONAL_SERVICES[skill]) {
     out.optional = [];
