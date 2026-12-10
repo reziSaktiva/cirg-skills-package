@@ -54,7 +54,8 @@ test('form renders secret fields as password, never refills them, and escapes ht
 test('form has only two buttons, Save and Finish later, for one service or several', () => {
   for (const names of [['wp'], ['notion', 'ahrefs', 'wp']]) {
     const html = renderForm(names);
-    assert.equal((html.match(/<button[^>]*>[^<]+<\/button>/g) ?? []).filter((b) => !b.includes('aria-hidden')).length, 2);
+    assert.equal((html.match(/<button/g) ?? []).length, 3, 'two visible buttons plus the hidden Enter-key default');
+    assert.equal((html.match(/<button[^>]*>[^<]+<\/button>/g) ?? []).length, 2);
     assert.match(html, />Save<\/button>/);
     assert.match(html, />Finish later<\/button>/);
     assert.ok(!/only<\/button>|Save all/.test(html));
@@ -158,6 +159,23 @@ test('bulk form: Save saves the filled services, skips blank ones, and stays ope
   const r = await done;
   assert.deepEqual(r.saved.sort(), ['ahrefs', 'notion', 'wp']);
   assert.deepEqual(r.pending, []);
+});
+
+test('bulk Save with nothing typed says so, and a half-filled service errors while another still saves', async () => {
+  const d = tmp();
+  const { openSession, post, done } = await startForm(['notion', 'ahrefs'], d, { explicit: false });
+  await openSession();
+  assert.match(await (await post('submit=all&NOTION_TOKEN=&NOTION_KEYWORDS_DB=&AHREFS_API_KEY=')).text(), /Nothing to save yet/);
+  const res = await post('submit=all&NOTION_TOKEN=t&NOTION_KEYWORDS_DB=&AHREFS_API_KEY=k');
+  const html = await res.text();
+  assert.equal(res.status, 400);
+  assert.match(html, /Please fill in every field/);
+  assert.ok(!html.includes('Nothing to save yet'));
+  const env = fs.readFileSync(path.join(d, '.env'), 'utf8');
+  assert.match(env, /AHREFS_API_KEY=k/);
+  assert.ok(!env.includes('NOTION_TOKEN'));
+  await post('submit=finish');
+  await done;
 });
 
 test('an untouched saved service is not re-verified', async () => {
