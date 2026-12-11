@@ -13,16 +13,16 @@ From your photos the agent makes eight images. Each image needs a certain kind o
 
 ## The eight images
 
-| Image | Size (pixels) | Text on it |
-| --- | --- | --- |
-| Pinterest pin | 1000x1500 | Title, category line, website |
-| Pinterest hidden | 1080x1080 | Website only |
-| Instagram story | 1080x1920 | Title, category line |
-| Instagram post | 1080x1080 | None |
-| TikTok cover | 1080x1920 | Recipe name and "N seconds recipe with" box and logo |
-| Blog featured | 1024x683 | None |
-| Ingredient | 1922x1281 | A label on each ingredient |
-| Facebook cover | 720x960 | Title, category line, website |
+| Image name (internal) | Size (pixels) | Used as | Text on it |
+| --- | --- | --- | --- |
+| pinterest | 1000x1500 | Pinterest pin | Title, category line, website |
+| pinterest-hidden | 1080x1080 | Pinterest hidden | Website only |
+| story | 1080x1920 | Instagram story | Title, category line |
+| instagram-post | 1080x1080 | Instagram post | None |
+| tiktok-cover | 1080x1920 | TikTok cover | Recipe name and "N seconds recipe with" box and logo |
+| featured | 1024x683 | Blog featured | None |
+| ingredient | 1922x1281 | Ingredient | A label on each ingredient |
+| cover | 720x960 | Facebook cover | Title, category line, website |
 
 Sizes come from `skills/cirg-image-edit/references/formats.md`.
 
