@@ -4,7 +4,7 @@ One npm package with the skills and the CLI for the CIRG editorial team. Decisio
 
 ## Install and start using the skills
 
-For editors. About 15 minutes the first time. You need a Mac or Windows computer and an AI agent: Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf or OpenCode. Five skills are installed: keyword research, recipe draft, image edit, video edit and setup.
+For editors. About 15 minutes the first time. You need a Mac or Windows computer and an AI agent: Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf or OpenCode. Five skills are installed: keyword research, recipe draft, image edit, video edit (unfinished, not ready for editors yet) and setup.
 
 ### Easiest: let your AI agent install everything
 
@@ -104,7 +104,7 @@ node bin/cirg.mjs --help
 ```
 
 Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Runtime dependencies: `sharp` and `opentype.js` (ADR 0011) and `ffmpeg-static` (ADR 0014); Node 20+. The package bundles the brand fonts (ADR 0013).
-Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-image-edit, cirg-video-edit, cirg-setup (onboarding).
+Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-image-edit, cirg-video-edit (unfinished), cirg-setup (onboarding).
 `cirg-create-recipe-draft` rules are ported (template, block markup, output format); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.
 
 ## Release

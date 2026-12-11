@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { probe, runFfmpeg } from './ffmpeg.mjs';
-import { OUT, OUTPUTS } from './plan.mjs';
+import { DEFAULT_MUSIC_LUFS, MUSIC_DIR, OUT, OUTPUTS, keepsSound } from './plan.mjs';
+import { renderCaption } from './captions.mjs';
 
 const even = (n) => Math.max(2, Math.floor(n / 2) * 2);
 
@@ -15,6 +16,9 @@ export function resolveCrop(crop, width, height) {
   return { left: Math.floor((width - w) / 2), top: Math.floor((height - h) / 2), width: w, height: h };
 }
 
+/** Whole frames only, rounded down, so a part is never longer than planned and the joined video stays under its cap. */
+export const segmentFrames = (seg) => Math.max(1, Math.floor(((seg.end - seg.start) / (seg.speed ?? 1)) * OUT.fps + 1e-6));
+
 export function segmentArgs(seg, clip, srcFile, outFile) {
   const c = resolveCrop(seg.crop, clip.width, clip.height);
   const speed = seg.speed ?? 1;
@@ -26,15 +30,62 @@ export function segmentArgs(seg, clip, srcFile, outFile) {
     `setpts=(PTS-STARTPTS)/${speed}`,
     'format=yuv420p',
   ].join(',');
-  // Whole frames only, rounded down, so a part is never longer than planned and the joined video stays under its cap.
-  const frames = Math.max(1, Math.floor(((seg.end - seg.start) / speed) * OUT.fps + 1e-6));
+  const frames = segmentFrames(seg);
   return ['-y', '-ss', String(seg.start), '-t', String(seg.end - seg.start), '-i', srcFile, '-an', '-vf', vf, '-frames:v', String(frames),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', String(OUT.fps), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outFile];
 }
 
+const SR = 44100;
+const tail = (r) => r.stderr.trim().split('\n').slice(-2).join(' ');
+
+/** atempo takes 0.5 to 100 only; speeds below that are chained. */
+const tempo = (speed) => (speed === 1 ? '' : `atempo=${speed},`);
+
+/**
+ * The sound track for one output as an AAC file: each segment's own sound (silence where it is muted),
+ * joined, with the chosen music mixed under it. Returns null when the output has neither.
+ */
+export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
+  const o = plan.outputs[name];
+  const segs = o.segments;
+  const wantClips = OUTPUTS[name].clipSound;
+  const inputs = [];
+  const chains = [];
+  const labels = [];
+  let heard = 0;
+  segs.forEach((s, i) => {
+    const clip = plan.clips.find((c) => c.angle === s.angle && c.file === s.file);
+    const dur = segmentFrames(s) / OUT.fps;
+    if (wantClips && clip.hasAudio && keepsSound(s)) {
+      inputs.push('-ss', String(s.start), '-t', String(s.end - s.start), '-i', path.join(sourceRoot, s.angle, s.file));
+      chains.push(`[${inputs.filter((a) => a === '-i').length - 1}:a]aresample=${SR},aformat=channel_layouts=stereo,${tempo(s.speed ?? 1)}asetpts=PTS-STARTPTS,apad=whole_dur=${dur},atrim=0:${dur},asetpts=PTS-STARTPTS[s${i}]`);
+      heard++;
+    } else {
+      chains.push(`anullsrc=r=${SR}:cl=stereo,atrim=0:${dur},asetpts=PTS-STARTPTS[s${i}]`);
+    }
+    labels.push(`[s${i}]`);
+  });
+  if (!heard && !o.music) return null;
+  const parts = heard ? [...chains] : []; // silent segments are only needed to space out clip sound
+  let last = null;
+  if (heard) { parts.push(`${labels.join('')}concat=n=${segs.length}:v=0:a=1[clips]`); last = '[clips]'; }
+  if (o.music) {
+    const mIdx = inputs.filter((a) => a === '-i').length;
+    inputs.push('-stream_loop', '-1', '-i', path.join(MUSIC_DIR, o.music));
+    const fade = Math.min(2, seconds / 4);
+    parts.push(`[${mIdx}:a]aresample=${SR},aformat=channel_layouts=stereo,atrim=0:${seconds},asetpts=PTS-STARTPTS,loudnorm=I=${o.musicLoudness ?? DEFAULT_MUSIC_LUFS}:TP=-3:LRA=11,afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)}[music]`);
+    if (heard) { parts.push('[clips][music]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9[mix]'); last = '[mix]'; } else last = '[music]';
+  }
+  const file = path.join(tmp, 'audio.m4a');
+  const r = await runFfmpeg(['-y', ...inputs, '-filter_complex', parts.join(';'), '-map', last, '-t', String(seconds), '-c:a', 'aac', '-b:a', '192k', file]);
+  if (r.code !== 0) throw new Error(`ffmpeg failed building the ${name} sound: ${tail(r)}`);
+  return file;
+}
+
 /** Renders one output (reel or story) from its segments. Returns the written file. */
 export async function renderOutput(plan, name, sourceRoot, outFile) {
-  const segs = plan.outputs[name].segments;
+  const o = plan.outputs[name];
+  const segs = o.segments;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-video-'));
   try {
     const parts = [];
@@ -42,14 +93,40 @@ export async function renderOutput(plan, name, sourceRoot, outFile) {
       const clip = plan.clips.find((c) => c.angle === s.angle && c.file === s.file);
       const part = path.join(tmp, `part-${String(i).padStart(3, '0')}.mp4`);
       const r = await runFfmpeg(segmentArgs(s, clip, path.join(sourceRoot, s.angle, s.file), part));
-      if (r.code !== 0) throw new Error(`ffmpeg failed on ${name} segment ${i + 1} (${s.angle}/${s.file}): ${r.stderr.trim().split('\n').slice(-2).join(' ')}`);
+      if (r.code !== 0) throw new Error(`ffmpeg failed on ${name} segment ${i + 1} (${s.angle}/${s.file}): ${tail(r)}`);
       parts.push(part);
     }
     const list = path.join(tmp, 'list.txt');
     fs.writeFileSync(list, parts.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'));
     fs.mkdirSync(path.dirname(outFile), { recursive: true });
-    const r = await runFfmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', outFile]);
-    if (r.code !== 0) throw new Error(`ffmpeg failed joining ${name}: ${r.stderr.trim().split('\n').slice(-2).join(' ')}`);
+    const joined = path.join(tmp, 'joined.mp4');
+    const r = await runFfmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', joined]);
+    if (r.code !== 0) throw new Error(`ffmpeg failed joining ${name}: ${tail(r)}`);
+    const seconds = Math.round((segs.reduce((t, s) => t + segmentFrames(s), 0) / OUT.fps) * 1000) / 1000;
+
+    const audio = await buildAudio(plan, name, sourceRoot, tmp, seconds);
+    const captions = o.captions ?? [];
+    if (!audio && !captions.length) fs.copyFileSync(joined, outFile);
+    else {
+      const args = ['-y', '-i', joined];
+      const graph = [];
+      let v = '0:v';
+      for (const [i, c] of captions.entries()) {
+        const img = await renderCaption(c);
+        const file = path.join(tmp, `caption-${i}.png`);
+        fs.writeFileSync(file, img.png);
+        args.push('-i', file);
+        graph.push(`[${v}][${i + 1}:v]overlay=${img.left}:${img.top}:enable='between(t,${c.start},${c.end})'[v${i}]`);
+        v = `v${i}`;
+      }
+      if (audio) args.push('-i', audio);
+      if (graph.length) args.push('-filter_complex', graph.join(';'), '-map', `[${v}]`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', String(OUT.fps));
+      else args.push('-map', '0:v', '-c:v', 'copy');
+      if (audio) args.push('-map', `${captions.length + 1}:a`, '-c:a', 'copy', '-shortest');
+      args.push('-movflags', '+faststart', outFile);
+      const f = await runFfmpeg(args);
+      if (f.code !== 0) throw new Error(`ffmpeg failed adding captions or sound to ${name}: ${tail(f)}`);
+    }
     const made = await probe(outFile);
     if (made.duration > OUTPUTS[name].maxSeconds + 0.02) {
       fs.rmSync(outFile, { force: true });

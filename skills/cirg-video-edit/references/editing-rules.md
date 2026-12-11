@@ -33,9 +33,33 @@ Follow the section lengths above: 8 + 6 + 6 + 3 + 10 + 6 + 11 + 9 is about 59, s
 
 A separate, tighter cut with the same sections: about 4.5 + 5 + 5 + 5 + 4 + 4 + 2.5 is about 30. Roughly one second per micro-step. Aim for 29.5s; never over 30s.
 
-## Not in version 1
+## Reel captions
 
-The team's videos also have yellow step captions (reel), voice-over with word-by-word subtitles (story), sound effects and a whoosh transition, and an end card ("For more recipes, visit our website", then COOKITREALGOOD.COM). Version 1 is silent: leave the plate for the last seconds so the end card can go on top later.
+Taken from the team's finished reel. Sentence case, short, one idea per caption, each on screen 1.5 to 6s while its action happens. Temperatures in °C. Put them in `outputs.reel.captions`.
+
+| Where | Caption (style) | Example |
+| --- | --- | --- |
+| Hero, first 3s | The recipe name (step) | "Air Fryer Garlic Bread" |
+| Hero, rest | A one-line promise (step) | "Crispy, buttery, perfectly golden" |
+| Preheat | What is set (step) | "Preheating your air fryer to 180°C" |
+| Each ingredient | The ingredient (label, prefix "Add"), and for the whole ingredient section one step caption | "Softened butter", "Chopped parsley", "Black pepper", "Grated Parmesan cheese"; below: "In a mixing bowl" |
+| Stir | The goal (step) | "Stir until they're well blended" |
+| Prepare | The food (label, prefix "Spread"), then the action (step) | "Slices of French bread", "Garlic butter mixture"; "Covering the entire surface" |
+| Place | Where and how (step) | "Place them in the basket", "Single layer" |
+| Cook | Setting and result (step) | "Air fry, 180°C for 4 mins", "Until golden brown and crispy" |
+| Ending | Serving line (step), about 3s | "Serve the slices warm" |
+| End card, last 8 to 9s | Two captions in turn (step): about 4s of "For more recipes,\nvisit our website", then the rest "COOKITREALGOOD.COM" | text only, no logo |
+
+Write them from the recipe, never invent amounts or temperatures: use what the editor or the recipe gives, or what the machine's display shows in the footage. Keep a line under about 35 characters (longer text wraps to two lines, never more than two). Do not put a caption on the very first or last frame only; give each at least 1.5s. A label sits near the top, so use it only where the top of the picture is free (the top camera over a bowl is; the machine's display is not: use a step caption there).
+
+## Sound
+
+- **Reel**: each segment keeps its own sound from the raw clip (cooking noises, hands, buttons); a segment sped up more than 2x is muted. Music from `assets/music/` goes under it (see the skill's Step 6). There is no whoosh or separate effects layer.
+- **Story**: no clip sound. Voice-over and word-by-word subtitles are not built yet; the story gets only an optional music track.
+
+## Not built yet
+
+The story's voice-over and word-by-word subtitles (they are written from the same script as the story's cuts; the voice source is undecided). The story ends on the plate for its last seconds so its end card can go on top later.
 
 ## Framing
 

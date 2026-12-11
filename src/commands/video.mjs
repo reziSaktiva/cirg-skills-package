@@ -94,12 +94,13 @@ async function applyOne(planFile, cwd, only) {
     if (!p.outputs?.[name]?.segments?.length) { skipped.push(name); continue; }
     try {
       const file = await renderOutput(p, name, path.resolve(cwd, p.sourceDir), path.join(outDir, `${name}.mp4`));
-      written.push({ output: name, file: path.relative(cwd, file), seconds: Math.round(planDuration(p.outputs[name].segments) * 10) / 10 });
+      written.push({ output: name, file: path.relative(cwd, file), seconds: Math.round(planDuration(p.outputs[name].segments) * 10) / 10, captions: p.outputs[name].captions?.length ?? 0, music: p.outputs[name].music ?? null });
     } catch (e) {
       failed.push({ output: name, error: e.message });
     }
   }
-  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed };
+  const noMusic = written.filter((w) => !w.music).map((w) => w.output);
+  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...(noMusic.length ? { askUser: `No music yet on: ${noMusic.join(', ')}. Ask the editor which track each video should use (reel and story can differ; see skills/cirg-video-edit/assets/music/README.md), set "music" on that output in the plan, then apply again.` } : {}) };
 }
 
 async function apply({ args, flags, cwd }) {

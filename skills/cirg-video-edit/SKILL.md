@@ -1,20 +1,23 @@
 ---
 name: cirg-video-edit
-description: Turn an editor's raw side and top cooking videos into one reel/TikTok video (up to 59s) and one story video (up to 30s), cutting out the parts that are not needed, for one recipe or a whole folder of recipes, or changing a video already made. Use when an editor sends a folder of raw videos and asks for the reel, TikTok or story.
+description: UNFINISHED, still being built: do not offer it to editors yet. Turn an editor's raw side and top cooking videos into one reel/TikTok video (up to 59s, with step captions, the footage's own sound and music) and one story video (up to 30s), cutting out the parts that are not needed, for one recipe or a whole folder of recipes, or changing a video already made. Use when an editor sends a folder of raw videos and asks for the reel, TikTok or story.
 ---
 
 # CIRG Video Edit
 
+> **Unfinished skill.** The video skill is still being built and finished in a later PR. If an editor asks for a reel or story, tell them in one sentence that video editing is not ready yet and that the team is finishing it, and do not run `cirg video`. Only continue if the person asks you to test or work on this skill itself.
+
 The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. You watch the raw footage, choose what to keep and write the cut plan. The `cirg video` command cuts, joins and exports exactly what the plan says. You never change the original videos and never upload anything.
 
-Version 1 makes silent videos with hard cuts: no captions, voice-over, sound effects or end card yet. Say so if the editor asks for them, and offer to make the silent videos now.
+The reel gets step captions, ingredient labels, an end card ("For more recipes, visit our website", then COOKITREALGOOD.COM: text only, no logo), the raw clips' own sound and one music track. The story is cuts plus an optional music track for now: its voice-over and word-by-word subtitles are not built yet. Say so if the editor asks for them, and offer the story without them. There is no whoosh or separate sound-effect layer: the "effects" in the team's reel are the raw clips' own sound.
 
 ## Files
 
 | File | Use |
 | --- | --- |
 | `references/cut-plan.md` | The `cut-plan.json` format and every field. |
-| `references/editing-rules.md` | What to keep, cut and speed up, for the reel and for the story. |
+| `references/editing-rules.md` | What to keep, cut and speed up, for the reel and for the story, and how to write the captions. |
+| `assets/music/README.md` | The licensed music tracks (file names, lengths, seasonal ones). The command reads them; you never edit them. |
 
 ## Asking questions
 
@@ -39,7 +42,7 @@ If it is unclear, ask "What would you like to do?" with clickable options: "Make
 
 If the editor has not named a footage folder, ask for it as the only question (offer folders that contain `side/` or `top/` as options, never `guides`, `results`, `node_modules` or hidden folders).
 
-Run `npm run cirg:video -- plan <folder>` (the `--` is needed so npm passes flags on to cirg). It lists every clip with its length and size and writes `results/videos/<recipe>/cut-plan.json`. Read `notes` and `needsInput` in the result. If the order note says filename order and recording time differ, ask which order is the cooking order, then reorder by writing the segments in that order. If it says a clip is landscape or has sound, no question is needed: landscape is cropped to vertical and sound is removed.
+Run `npm run cirg:video -- plan <folder>` (the `--` is needed so npm passes flags on to cirg). It lists every clip with its length and size and writes `results/videos/<recipe>/cut-plan.json`. Read `notes` and `needsInput` in the result. If the order note says filename order and recording time differ, ask which order is the cooking order, then reorder by writing the segments in that order. If it says a clip is landscape or has sound, no question is needed: landscape is cropped to vertical, the reel keeps the clips' sound and the story drops it.
 
 If the command says a plan already exists, that recipe was done before: ask whether to change it (Edit mode) or start over (`--force`).
 
@@ -51,15 +54,19 @@ Run `npm run cirg:video -- frames <planFile>`. For each clip it writes a contact
 
 Follow `references/editing-rules.md`. Fill `outputs.reel.segments` and `outputs.story.segments` in `cut-plan.json` (format in `references/cut-plan.md`). The story is a separate, tighter cut of the same footage, not the reel shortened at the end. Keep each total under its `maxSeconds`.
 
-Show the editor one table per recipe: output, order, angle and clip, start to end, speed, and the total length. Ask "Happy with these cuts?" with clickable options ("Yes, make the videos" (Recommended) and "I want to change something"). On the second, ask what to change and edit the plan.
+Also write `outputs.reel.captions` (format in `references/cut-plan.md`, wording rules in `references/editing-rules.md`): the title, the step captions, the ingredient labels and the end card, timed to the finished reel. Take the wording from the recipe if the editor gave one (a recipe draft or text); otherwise from what the footage shows. Show the editor one table per recipe: output, order, angle and clip, start to end, speed, and the total length, then the caption list with its times. Ask "Happy with these cuts and captions?" with clickable options ("Yes, make the videos" (Recommended) and "I want to change something"). On the second, ask what to change and edit the plan.
 
 ## Step 4. Render
 
-Run `npm run cirg:video -- apply <planFile or results/videos>` (add `--only=reel` or `--only=story` for one). It writes `results/videos/<recipe>/reel.mp4` and `story.mp4` (H.264, 1080x1920, 30fps, silent). If it lists `problems`, fix the plan and run again. If an output fails, the result says why in `failed`.
+Run `npm run cirg:video -- apply <planFile or results/videos>` (add `--only=reel` or `--only=story` for one). It writes `results/videos/<recipe>/reel.mp4` and `story.mp4` (H.264, 1080x1920, 30fps; the reel has captions and sound). If it lists `problems`, fix the plan and run again. If an output fails, the result says why in `failed`.
 
 ## Step 5. Check and report
 
-Run `npm run cirg:video -- frames <planFile> --rendered`: it makes a contact sheet of each finished video (and nothing for the raw clips, which are quick to skip). Open them and check that the first and last pictures are the finished dish, that no cut starts or ends in the middle of an action, and that nothing important is cut off at the edges. Fix what is wrong in the plan and render that video again. Confirm the lengths in the result are under the limits. Tell the editor where the files are, the length of each, and anything you could not do (for example audio, captions). In a bulk run, a short list per recipe.
+Run `npm run cirg:video -- frames <planFile> --rendered`: it makes a contact sheet of each finished video (and nothing for the raw clips, which are quick to skip). Open them and check that the first and last pictures are the finished dish, that no cut starts or ends in the middle of an action, and that nothing important is cut off at the edges. Fix what is wrong in the plan and render that video again. Confirm the lengths in the result are under the limits. Tell the editor where the files are, the length of each, and anything you could not do. In a bulk run, a short list per recipe.
+
+## Step 6. Music
+
+The videos are made without music first. When `apply` returns `askUser`, ask the editor which music each video should have: reel and story can have different tracks. Ask one question per video (reel first), with clickable options: three tracks from `assets/music/README.md` that fit the recipe (skip the Christmas and winter ones outside the season), the recommended one first, plus "No music". Set `outputs.<name>.music` in the plan to the file name and run `apply <plan> --only=<name>` again. The music is trimmed to the video, faded in and out, and kept under the footage's sound. If the editor says it is too loud or too quiet, change `musicLoudness` (default -30, higher is louder) and render that video again. Rendering the reel again takes about two minutes.
 
 ## Editing an existing run
 
@@ -73,5 +80,7 @@ The plan file holds every choice, so change only what was asked, then render onl
 | drop or add a step | remove or add its segments | `apply <plan> --only=<output>` |
 | speed up a slow part | that segment's `speed` | `apply <plan> --only=<output>` |
 | the crop cuts something off | that segment's `crop` | `apply <plan> --only=<output>` |
+| change a caption's wording or timing | `captions` of that output | `apply <plan> --only=<output>` |
+| change the music, or make it louder or quieter | `music`, `musicLoudness` of that output | `apply <plan> --only=<output>` |
 
 Ask for the missing detail with one question. If the request is vague ("make it better"), ask what is wrong: 1. Too long or too slow 2. A step is missing or in the wrong place 3. The picture is cut off. After rendering, check the result and tell the editor which files changed.

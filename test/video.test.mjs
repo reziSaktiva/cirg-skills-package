@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
-import { buildPlan, findFootageFolders, listClips, planDuration, recipeSlug, strayClipFolders, validatePlan } from '../src/video/plan.mjs';
+import { buildPlan, findFootageFolders, listClips, listMusic, planDuration, recipeSlug, strayClipFolders, validatePlan } from '../src/video/plan.mjs';
 import { resolveCrop, segmentArgs } from '../src/video/render.mjs';
 import video from '../src/commands/video.mjs';
 import { check } from '../src/commands/check.mjs';
@@ -150,13 +150,68 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
   const info = await probe(reel);
   assert.equal(info.width, 1080);
   assert.equal(info.height, 1920);
-  assert.equal(info.hasAudio, false);
+  assert.equal(info.hasAudio, true); // the reel keeps the clips own sound
   assert.ok(Math.abs(info.duration - 6) < 0.4, `duration ${info.duration}`);
 
   const fin = await quiet(() => video({ args: ['frames', planFile], flags: { rendered: true }, cwd }));
   assert.match(fin.out, /finished-reel/);
   assert.doesNotMatch(fin.out, /top-a1/); // --rendered skips the raw clips
   assert.ok(info.duration <= 6.02, `reel must not pass the planned 6s: ${info.duration}`);
+});
+
+test('reel keeps clip sound, adds captions and music; story stays silent until it gets music', async () => {
+  const cwd = tmp();
+  await clip(path.join(cwd, 'f/r/side/a.mp4'), { w: 640, h: 360, secs: 4, audio: true });
+  await clip(path.join(cwd, 'f/r/top/b.mp4'), { w: 320, h: 568, secs: 4 });
+  await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
+  const planFile = path.join(cwd, 'results/videos/r/cut-plan.json');
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  const segs = [{ angle: 'side', file: 'a.mp4', start: 0, end: 2 }, { angle: 'top', file: 'b.mp4', start: 0, end: 2 }, { angle: 'side', file: 'a.mp4', start: 0, end: 4, speed: 4 }];
+  plan.outputs.reel.segments = segs;
+  plan.outputs.story.segments = segs;
+  plan.outputs.reel.captions = [
+    { start: 0, end: 2, text: 'Air Fryer Garlic Bread' },
+    { start: 2, end: 4, style: 'label', prefix: 'Add', text: 'Grated Parmesan cheese' },
+    { start: 3, end: 5, text: 'Preheating your air fryer to 180°C' },
+  ];
+  plan.outputs.reel.music = listMusic()[0];
+  fs.writeFileSync(planFile, JSON.stringify(plan));
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  const res = JSON.parse(ap.out)[0];
+  assert.match(res.askUser, /No music yet on: story./);
+  const reel = await probe(path.join(cwd, 'results/videos/r/reel.mp4'));
+  const story = await probe(path.join(cwd, 'results/videos/r/story.mp4'));
+  assert.equal(reel.hasAudio, true);
+  assert.equal(story.hasAudio, false);
+  assert.ok(Math.abs(reel.duration - 5) < 0.3, `reel ${reel.duration}`);
+  // plan with music on the story too: it gets a sound track from the music alone
+  plan.outputs.story.music = listMusic()[1];
+  fs.writeFileSync(planFile, JSON.stringify(plan));
+  const again = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'story' }, cwd }));
+  assert.equal(again.code, 0, again.out);
+  assert.equal((await probe(path.join(cwd, 'results/videos/r/story.mp4'))).hasAudio, true);
+});
+
+test('validatePlan checks captions and music names', () => {
+  const clips = [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1080, height: 1920 }];
+  const seg = [{ angle: 'top', file: 'a.mp4', start: 0, end: 4 }];
+  const base = (o) => ({ clips, outputs: { reel: { segments: seg, ...o } } });
+  assert.deepEqual(validatePlan(base({ captions: [{ start: 0, end: 2, text: 'Hi' }], music: listMusic()[0] })), []);
+  const bad = validatePlan(base({ captions: [{ start: 3, end: 6, text: 'x' }, { start: 2, end: 1, text: 'y' }, { start: 0, end: 1, text: ' ' }, { start: 0, end: 1, text: 'z', prefix: 'Add' }], music: 'nope.m4a' })).join(' | ');
+  assert.match(bad, /caption 1: ends at 6s/);
+  assert.match(bad, /caption 2: start and end/);
+  assert.match(bad, /caption 3: text is empty/);
+  assert.match(bad, /caption 4: prefix only works/);
+  assert.match(bad, /music "nope.m4a"/);
+});
+
+test('every bundled music track is a readable audio file', async () => {
+  const tracks = listMusic();
+  assert.ok(tracks.length >= 20);
+  const { MUSIC_DIR } = await import('../src/video/plan.mjs');
+  const r = await runFfmpeg(['-i', path.join(MUSIC_DIR, tracks[0]), '-f', 'null', '-']);
+  assert.equal(r.code, 0, r.stderr);
 });
 
 test('apply refuses a plan that is over the limit and renders nothing', async () => {
