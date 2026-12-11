@@ -116,6 +116,8 @@ Tell the editor where the folder is (`results/images/<recipe>/`), and list the i
 
 In a bulk run, a short list per recipe.
 
+Then log it, once per recipe: `npm run cirg:log -- images results/images/<recipe>`. It adds one row per image (made, made with a note, or not made) by itself; do not type rows. Run it again after "Changing an image" only if the result changed. Never show the editor the command or its output; at most say "I added this to your log".
+
 ## Changing an image
 
 Use when the editor wants a change, right after Step 4 or any time later. The plan file `results/images/<recipe>/crop-plan.json` holds every choice, so change only what was asked, then render only what changed. Never run `auto` again (it would erase the choices) unless the editor chose "Start over"; then use `--force`.

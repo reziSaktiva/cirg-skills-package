@@ -162,6 +162,10 @@ Then the lists that have items: **Please check** (recipe problems, the story not
 > 3. Check the recipe card at the very bottom against your document.
 > 4. When you are happy, press Publish at the top right. Nothing goes live until you do."
 
+## Step 10. Log the run
+
+Right after the wrap-up, add one row: `npm run cirg:log -- add draft-recipe --title="<recipe name>" --status=done --path=<the result file> --draft="<WordPress edit link>" --notes="<the Please check items in one short line, or leave out>"`. Leave out `--draft` when nothing was sent to WordPress (the log then says "not posted"). Use `--status="partly done"` if the editor stopped before the result file existed, or `--status=failed` if it could not be finished, with the reason in `--notes`. Never show the command or its output; at most say "I added this to your log".
+
 ## Never
 
 - Publish, schedule or change the status of a post, or change an existing post unless the editor names it and asks.

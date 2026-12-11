@@ -7,6 +7,7 @@ import { analyzePhoto, assignRoles } from '../images/auto.mjs';
 
 const OUT_ROOT = path.join('results', 'images');
 const PLAN_FILE = 'crop-plan.json';
+const REPORT_FILE = 'render-report.json';
 
 /** Reads the folder and writes one crop plan per recipe. Returns { dir, built, summaries }. */
 async function makePlans({ args, flags, cwd }, usage) {
@@ -123,6 +124,12 @@ async function applyOne(planFile, cwd, only) {
       failed.push({ role, error: e.message });
     }
   }
+  // The log reads this to say which images may need a look; later `--only` runs keep what earlier runs found.
+  const reportFile = path.join(outDir, REPORT_FILE);
+  let report = {};
+  try { report = JSON.parse(fs.readFileSync(reportFile, 'utf8')); } catch { /* first run */ }
+  for (const w of written) report[w.role] = (w.warnings ?? []).map((x) => x.message);
+  if (written.length) fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
   const existing = ROLE_NAMES.filter((r) => fs.existsSync(path.join(outDir, `${r}.jpg`))).map((r) => ({ role: r, file: path.join(outDir, `${r}.jpg`) }));
   let sheet = null;
   if (existing.length) {

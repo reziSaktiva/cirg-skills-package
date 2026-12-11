@@ -94,6 +94,7 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | `cirg keywords check` / `run` / `related` / `related-save` / `related-notion` / `save` / `notion` | built, not tried against a live Ahrefs MCP key (ADR 0016, 0022) |
 | `cirg images plan <folder>` / `apply [plan] [--only=roles]` | done, tuned against the chocolate fudge cake examples; not yet tried with real source photos |
 | `cirg video plan <folder>` / `frames [plan] [--rendered]` / `apply [plan] [--only=reel,story]` | v1 done and tested on generated clips and on two real runs of the Air Fryer Garlic Bread footage (1080p); 4K or HEVC encode speed and rotated phone clips are not checked yet. See `docs/video-handoff.md` |
+| `cirg log add <skill>` / `log images <folder>` | done. Each skill writes a row to `logs/<keywords\|images\|videos\|draft-recipe>/log.md` (local to the editor, gitignored; init makes the folders). Videos are not logging yet (the skill is unfinished) |
 | `cirg wp validate` / `create-draft <file>` | done, tried live with one draft (ADR 0010, 0004) |
 
 ## Develop

@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { ensureGitignore } from '../env.mjs';
 import { installAgentFiles } from '../agent-files.mjs';
 import { installAhrefsMcpFor } from './mcp.mjs';
+import { LOG_SKILLS, ensureLog } from './log.mjs';
 
 const SKILLS_DIR = fileURLToPath(new URL('../../skills', import.meta.url));
 // Every agent reads the same SKILL.md format; only the folder differs.
@@ -53,7 +54,7 @@ export function installEnvDeny(cwd) {
   return existed ? 'updated' : 'created';
 }
 
-export const IGNORED = ['.env', 'reference/', 'results/', 'drafts/', 'node_modules/'];
+export const IGNORED = ['.env', 'reference/', 'results/', 'drafts/', 'logs/', 'node_modules/'];
 const PKG_DIR = fileURLToPath(new URL('../..', import.meta.url));
 // npm puts the local `cirg` binary on the PATH inside scripts, so no npx is needed.
 // npm swallows flags unless they come after `--`: `npm run cirg:images -- apply <plan> --only=cover`.
@@ -67,6 +68,7 @@ export const CIRG_SCRIPTS = {
   'cirg:images': 'cirg images',
   'cirg:video': 'cirg video',
   'cirg:wp': 'cirg wp',
+  'cirg:log': 'cirg log',
 };
 
 const REPO = 'git+https://github.com/reziSaktiva/cirg-skills-package.git';
@@ -179,6 +181,14 @@ export function createResultFolders(cwd) {
   return made;
 }
 
+// Each skill keeps a run log in logs/<skill>/log.md. Only the folder and the empty table are made here; rows come from `cirg log`.
+export function createLogFolders(cwd) {
+  const made = [];
+  if (path.resolve(cwd) === path.resolve(PKG_DIR)) return made;
+  for (const skill of LOG_SKILLS) if (ensureLog(cwd, skill)) made.push(`logs/${skill}/`);
+  return made;
+}
+
 export default async function init({ flags, cwd }) {
   let names, targets;
   if (!flags.agent && process.stdin.isTTY && process.stdout.isTTY) {
@@ -208,6 +218,7 @@ export default async function init({ flags, cwd }) {
   const envCopied = copyEnvExample(cwd);
   const guidesCopied = copyGuides(cwd);
   const resultFolders = createResultFolders(cwd);
+  createLogFolders(cwd);
   const added = ensureGitignore(cwd, IGNORED);
   if (!flags['no-install']) {
     console.log('\nInstalling the cirg tool into this folder (one time, can take a minute)...');
