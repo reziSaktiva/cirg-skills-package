@@ -83,7 +83,8 @@ test('serve: Save writes .env, replies with names only, then the server stops', 
   assert.deepEqual(out.saved, ['fake']);
   assert.ok(!JSON.stringify(out).includes('sekret'));
   assert.match(fs.readFileSync(path.join(s.cwd, '.env'), 'utf8'), /FAKE_KEY=sekret/);
-  assert.equal(fs.statSync(path.join(s.cwd, '.env')).mode & 0o777, 0o600);
+  // Windows has no Unix file permissions, so it always reports 0o666.
+  if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(s.cwd, '.env')).mode & 0o777, 0o600);
   assert.ok(!s.logs.join('\n').includes('sekret'));
   await assert.rejects(req(s.origin, { url: '/form' }));
 });
