@@ -21,7 +21,7 @@ export function designSize(patternSvg, id) {
 export function sizeWarnings(roleName, role, crop, fitted, patternName) {
   const out = [];
   if (crop.width < role.width * SMALL_LIMIT || crop.height < role.height * SMALL_LIMIT) {
-    out.push({ code: 'small-photo', message: `${roleName}: the cropped area is smaller than the image (${crop.width}x${crop.height} for ${role.width}x${role.height}), so it will look soft. Use a larger photo or a wider crop.` });
+    out.push({ code: 'small-photo', message: `${roleName}: the cropped area is smaller than the image (${crop.width}x${crop.height} for ${role.width}x${role.height}), so it was enlarged and may look soft. A larger photo or a wider crop would help.` });
   }
   if (patternName) {
     const svg = readPattern(patternName);

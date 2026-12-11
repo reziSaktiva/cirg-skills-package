@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { fitCrop, resolveCrop, renderRole } from '../src/images/render.mjs';
+import { fitCrop, resolveCrop, renderRole, JPEG_QUALITY } from '../src/images/render.mjs';
 import { fillPattern, readPattern, splitTitle } from '../src/images/pattern.mjs';
 import { ROLES, ROLE_NAMES } from '../src/images/roles.mjs';
 import { check } from '../src/commands/check.mjs';
@@ -342,4 +342,23 @@ test('plan asks title and category for every recipe in a bulk folder', async () 
   const r = await quiet(() => images({ args: ['plan', 'bulk'], flags: {}, cwd }));
   const need = JSON.parse(r.out).needsInput.filter((n) => !n.optional).map((n) => `${n.need}:${n.recipe}`);
   assert.deepEqual(need, ['title:one', 'category:one', 'title:two', 'category:two']);
+});
+
+test('render saves near-lossless JPEG with full colour detail', async () => {
+  const cwd = tmp();
+  await solid(path.join(cwd, 'big.jpg'), 2000, 3000, '#2a2018');
+  const r = await renderRole('instagram-post', { source: 'big.jpg', crop: null }, recipe(), path.join(cwd, 'big.jpg'));
+  assert.equal(JPEG_QUALITY, 95);
+  const meta = await sharp(r.buffer).metadata();
+  assert.equal(meta.format, 'jpeg');
+  assert.equal(meta.chromaSubsampling, '4:4:4');
+});
+
+test('an enlarged crop is rendered anyway and the warning says it was enlarged', async () => {
+  const cwd = tmp();
+  await solid(path.join(cwd, 'small.jpg'), 400, 600, '#2a2018');
+  const r = await renderRole('pinterest', { source: 'small.jpg', crop: null }, recipe(), path.join(cwd, 'small.jpg'));
+  assert.ok(r.buffer.length > 0);
+  const w = r.warnings.find((x) => x.code === 'small-photo');
+  assert.match(w.message, /enlarged/);
 });
