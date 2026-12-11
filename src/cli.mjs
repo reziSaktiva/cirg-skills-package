@@ -17,6 +17,8 @@ Usage:
                                           Make the 8 branded images from recipe photos
   cirg video plan <folder> | frames [plan] [--rendered] | apply [plan] [--only=reel,story]
                                           Cut raw side and top clips into a reel and a story
+  cirg log add <skill> --title=... --status=... --path=...   Add a row to logs/<skill>/log.md
+  cirg log images <results/images/recipe>                    Log every image of a recipe, one row each
   cirg wp validate | create-draft <file>   Check a draft file, then save it to WordPress as a draft
 `;
 
@@ -31,6 +33,7 @@ const COMMANDS = {
   images: () => import('./commands/images.mjs'),
   video: () => import('./commands/video.mjs'),
   wp: () => import('./commands/wp.mjs'),
+  log: () => import('./commands/log.mjs'),
 };
 
 export function parseArgs(argv) {
@@ -39,7 +42,10 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('--')) {
-      const [k, v] = a.slice(2).split('=');
+      const body = a.slice(2);
+      const eq = body.indexOf('='); // split on the first '=' only: values like URLs contain more
+      const k = eq === -1 ? body : body.slice(0, eq);
+      const v = eq === -1 ? undefined : body.slice(eq + 1);
       if (v !== undefined) flags[k] = v;
       else if (argv[i + 1] && !argv[i + 1].startsWith('--') && ['agent', 'count'].includes(k)) flags[k] = argv[++i];
       else flags[k] = true;

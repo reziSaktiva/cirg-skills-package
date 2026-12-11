@@ -1,10 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { probe } from './ffmpeg.mjs';
 
 export const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|webm|avi)$/i;
 export const ANGLES = ['side', 'top'];
-export const OUTPUTS = { reel: { maxSeconds: 59 }, story: { maxSeconds: 30 } };
+// clipSound: keep the raw clips' own sound (the reel does; the story will get a voice-over instead).
+export const OUTPUTS = { reel: { maxSeconds: 59, clipSound: true }, story: { maxSeconds: 30, clipSound: false } };
+export const MUSIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-video-edit/assets/music');
+export const MUSIC_EXT = /\.(m4a|mp3|aac|wav|mp4)$/i;
+export const DEFAULT_MUSIC_LUFS = -30;
+export const CAPTION_STYLE_NAMES = ['step', 'label'];
+/** Sound can only be kept on a segment whose speed ffmpeg's atempo can follow cleanly. */
+export const keepsSound = (seg) => (seg.speed ?? 1) >= 0.5 && (seg.speed ?? 1) <= 2 && seg.sound !== false;
+
+export const listMusic = () => (fs.existsSync(MUSIC_DIR) ? fs.readdirSync(MUSIC_DIR).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
 export const OUT = { width: 1080, height: 1920, fps: 30 };
 
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
@@ -62,9 +72,9 @@ export async function buildPlan(folder, cwd, slug = recipeSlug(folder)) {
   }
   const missingAngle = ANGLES.filter((a) => !clips.some((c) => c.angle === a));
   if (missingAngle.length) notes.push(`No clips in ${missingAngle.join(' and ')}/. Cuts can only use the other angle.`);
-  if (clips.some((c) => c.hasAudio)) notes.push('Some clips have sound. Audio is removed in v1.');
+  if (clips.some((c) => c.hasAudio)) notes.push('Some clips have sound. The reel keeps it (segments sped up more than 2x are muted); the story drops it.');
   const outputs = {};
-  for (const [name, o] of Object.entries(OUTPUTS)) outputs[name] = { maxSeconds: o.maxSeconds, segments: [] };
+  for (const [name, o] of Object.entries(OUTPUTS)) outputs[name] = { maxSeconds: o.maxSeconds, segments: [], captions: [], music: null };
   return { recipe: slug, sourceDir: path.relative(cwd, folder) || '.', notes, clips, outputs };
 }
 
@@ -98,6 +108,18 @@ export function validatePlan(plan, only = null) {
     });
     const max = OUTPUTS[name].maxSeconds; // the limit comes from the code, never from the plan file
     if (total > max + 0.05) problems.push(`${name}: total ${total.toFixed(1)}s is over the ${max}s limit.`);
+    (o.captions ?? []).forEach((c, i) => {
+      const at = `${name} caption ${i + 1}`;
+      if (typeof c.text !== 'string' || !c.text.trim()) { problems.push(`${at}: text is empty.`); return; }
+      if (c.style !== undefined && !CAPTION_STYLE_NAMES.includes(c.style)) problems.push(`${at}: style must be ${CAPTION_STYLE_NAMES.join(' or ')}.`);
+      if (c.prefix !== undefined && (c.style ?? 'step') !== 'label') problems.push(`${at}: prefix only works with style "label".`);
+      if (!num(c.start) || !num(c.end) || c.start < 0 || c.end <= c.start) { problems.push(`${at}: start and end must be numbers with 0 <= start < end.`); return; }
+      if (c.end > total + 0.05) problems.push(`${at}: ends at ${c.end}s, after the video ends (${total.toFixed(1)}s).`);
+    });
+    if (o.music !== undefined && o.music !== null) {
+      if (typeof o.music !== 'string' || !listMusic().includes(o.music)) problems.push(`${name}: music "${o.music}" is not in skills/cirg-video-edit/assets/music/. See the README there for the list.`);
+      if (o.musicLoudness !== undefined && (!num(o.musicLoudness) || o.musicLoudness > -10 || o.musicLoudness < -60)) problems.push(`${name}: musicLoudness must be a number between -60 and -10 (default ${DEFAULT_MUSIC_LUFS}).`);
+    }
   }
   return problems;
 }

@@ -49,3 +49,15 @@ export const ROLES = {
 };
 
 export const ROLE_NAMES = Object.keys(ROLES);
+
+// What the editor calls each image. The role names stay inside the plan file and the code.
+export const PURPOSE_NAMES = {
+  pinterest: 'Pinterest pin',
+  'pinterest-hidden': 'Pinterest hidden',
+  story: 'Instagram story',
+  'instagram-post': 'Instagram post',
+  cover: 'Facebook cover',
+  'tiktok-cover': 'TikTok cover',
+  featured: 'Blog featured',
+  ingredient: 'Ingredient',
+};
