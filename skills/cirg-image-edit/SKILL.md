@@ -44,8 +44,9 @@ You may ask only these:
 4. **A mixed folder** (loose photos and recipe subfolders): which to use.
 5. **A plan that already exists:** "Change the images I already made" (Recommended) or "Start over". Never start over without this answer.
 6. **After rendering, one check:** "Happy with these?" (Step 4).
+7. **When changing an image:** the new value the editor did not give (for example "What should the new title be?"), the menu questions under "Changing an image", and "Happy with it now?".
 
-Nothing else. In particular do not ask which mode to use, which photo suits which image, or how many seconds the video takes. In a bulk run ask the missing titles and categories together, one clickable question per recipe (or the tool's multi-question form, up to four recipes at a time), and ask "Happy with these?" once for all recipes.
+Nothing else beyond these seven. In particular do not ask which mode to use, which photo suits which image, or how many seconds the video takes. In a bulk run ask the missing titles and categories together, one clickable question per recipe (or the tool's multi-question form, up to four recipes at a time), and ask "Happy with these?" once for all recipes.
 
 ## Step 0. Choose the mode yourself
 
@@ -89,11 +90,11 @@ Crop rules, when you set a `crop` yourself (source-photo pixels):
 
 **Ingredient image.** Only when it is being made. `auto` never renders it, because it needs labels; it only suggests a photo as `ingredientCandidate` (check it really is the flat lay of separate ingredients). Set `outputs.ingredient.source` to that photo in `crop-plan.json`, then write `labels`: one per ingredient visible, text the short common name (1 to 3 words, "Plain Flour", not "plain flour, sifted"), plus `x`,`y` the label's centre in the 1922x1281 output. Place each label just above or beside its item, never over it, never overlapping another label or leaving the image. Render only this image with `npm run cirg:images -- apply <plan> --only=ingredient`, open `ingredient.jpg`, fix any label that overlaps something or sits far from its item, and render again. After 3 tries, stop trying: render the rest and say in the report that the ingredient image needs a look.
 
-**Warnings.** The command checks every image and lists `warnings` with a plain-English `message`. Fix what you can, in this order, without asking:
+**Warnings.** The command checks every image and lists `warnings` with a plain-English `message`. Each message starts with a role name; always say it to the editor by the image's purpose name (for example "Facebook cover", not `cover`). Fix what you can, in this order, without asking:
 
 - `text-on-bright` (white text on a bright area): crop so the text sits on a darker or blurrier area.
 - `text-shrunk` (a long title or category was shrunk a lot): shrink is fine unless it is hard to read; then offer a shorter title in the final check.
-- `small-photo` (the crop was enlarged, so it may look soft): try a wider crop or a larger photo of the same kind. If none helps, keep the image and say in the report which image may look soft and why. Never skip an image for this.
+- `small-photo` (the crop was enlarged a lot, so it may look soft): try a wider crop or a larger photo of the same kind. If none helps, keep the image and say in the report which image may look soft and why. Never skip an image for this.
 - `damaged-photo`: use another photo of the same kind.
 
 Fix a single image by editing its `crop` and running `apply <plan> --only=<role>`. If a role fails, the result says why in `failed`; fix the plan and run again.
@@ -109,7 +110,7 @@ On the second, go to "Changing an image". When they are happy, go to Step 5.
 Tell the editor where the folder is (`results/images/<recipe>/`), and list the images made by their purpose names. Add, in plain words:
 
 - Any image left out and why (no photo of the right kind).
-- Any image that may look soft because the photo was small, or that needs a look (ingredient labels).
+- Any image that may look soft because the photo was small, or that needs a look (ingredient labels). Name each image by its purpose name.
 - "The TikTok cover says 30 seconds. Tell me if the video is a different length."
 - "To change anything, tell me which image and what to change."
 
@@ -119,7 +120,7 @@ In a bulk run, a short list per recipe.
 
 Use when the editor wants a change, right after Step 4 or any time later. The plan file `results/images/<recipe>/crop-plan.json` holds every choice, so change only what was asked, then render only what changed. Never run `auto` again (it would erase the choices) unless the editor chose "Start over"; then use `--force`.
 
-If the editor did not say which image or what, ask with clickable options, in two steps because the tool takes at most 4 options: first a group ("Pinterest images", "Instagram and Facebook", "Website images", "TikTok cover"), then the image in that group, then what is wrong ("The title is hard to read", "The dish is cut off or off-centre", "Use a different photo", "Other"). Use the purpose names, never the role names.
+If the editor named a change but not its new value ("change the title"), ask for it with one question, offering likely values as options. If the editor did not say which image or what, ask with clickable options, in two steps because the tool takes at most 4 options: first a group ("Pinterest images", "Instagram and Facebook", "Website images", "TikTok cover"), then the image in that group, then what is wrong ("The title is hard to read", "The dish is cut off or off-centre", "Use a different photo", "Other"). Use the purpose names, never the role names.
 
 | The editor says | Change in `crop-plan.json` | Then run |
 | --- | --- | --- |

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
+import { randomBytes } from 'node:crypto';
 import { fitCrop, resolveCrop, renderRole, JPEG_QUALITY } from '../src/images/render.mjs';
 import { fillPattern, readPattern, splitTitle } from '../src/images/pattern.mjs';
 import { ROLES, ROLE_NAMES } from '../src/images/roles.mjs';
@@ -352,6 +353,15 @@ test('render saves near-lossless JPEG with full colour detail', async () => {
   const meta = await sharp(r.buffer).metadata();
   assert.equal(meta.format, 'jpeg');
   assert.equal(meta.chromaSubsampling, '4:4:4');
+});
+
+test('render encodes at a higher quality than the old 92, not just the constant', async () => {
+  const cwd = tmp();
+  const file = path.join(cwd, 'noise.png');
+  await sharp(randomBytes(1080 * 1080 * 3), { raw: { width: 1080, height: 1080, channels: 3 } }).png().toFile(file);
+  const r = await renderRole('instagram-post', { source: 'noise.png', crop: null }, recipe(), file);
+  const old = await sharp(file).jpeg({ quality: 92, chromaSubsampling: '4:4:4', mozjpeg: true }).toBuffer();
+  assert.ok(r.buffer.length > old.length, `${r.buffer.length} should be larger than ${old.length}`);
 });
 
 test('an enlarged crop is rendered anyway and the warning says it was enlarged', async () => {
