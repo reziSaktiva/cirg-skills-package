@@ -27,7 +27,7 @@ test('ready when project files and credentials are in place (offline)', async ()
   fs.mkdirSync(path.join(d, 'reference/articles'), { recursive: true });
   fs.writeFileSync(path.join(d, 'reference/articles/a.md'), 'x');
   fs.writeFileSync(path.join(d, 'reference/tags.md'), 'x');
-  const env = { NOTION_TOKEN: 't', NOTION_KEYWORDS_DB: 'd', DATAFORSEO_LOGIN: 'l', DATAFORSEO_PASSWORD: 'p', WP_USER: 'u', WP_APP_PASSWORD: 'a' };
+  const env = { NOTION_TOKEN: 't', NOTION_KEYWORDS_DB: 'd', AHREFS_MCP_KEY: 'k', WP_USER: 'u', WP_APP_PASSWORD: 'a' };
   const r = await doctor({ cwd: d, offline: true, env });
   assert.deepEqual(r.project, []);
   const bad = r.skills.filter((s) => !s.ready).map((s) => s.skill);
@@ -92,6 +92,8 @@ test('init --agent writes AGENTS.md and only the chosen pointer files, and keeps
   } finally { console.log = log; }
   assert.ok(fs.existsSync(path.join(d, 'AGENTS.md')));
   assert.ok(fs.existsSync(path.join(d, '.cursor/rules/cirg.mdc')));
+  assert.ok(fs.existsSync(path.join(d, '.cursor/mcp.json')), 'cursor chosen: Ahrefs MCP added');
+  assert.ok(!fs.existsSync(path.join(d, '.mcp.json')), 'claude not chosen: no .mcp.json');
   assert.ok(!fs.existsSync(path.join(d, 'CLAUDE.md')), 'not chosen, so no CLAUDE.md even though .claude exists');
   const g = fs.readFileSync(path.join(d, 'GEMINI.md'), 'utf8');
   assert.match(g, /^# mine/);

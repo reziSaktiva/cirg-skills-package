@@ -4,7 +4,9 @@ import { fillPattern, readPattern } from './pattern.mjs';
 import { measureText, textPath } from './text.mjs';
 import { sizeWarnings, brightTextWarnings } from './checks.mjs';
 
-const QUALITY = 92;
+// Near-lossless: the output should look like the raw photo. Full colour detail (4:4:4)
+// keeps coloured edges, such as herbs on a plate, as sharp as the original.
+export const JPEG_QUALITY = 95;
 
 // Make the crop match the output's shape and fit inside the photo, so a rough
 // crop from the plan never stretches or leaves the image.
@@ -101,7 +103,7 @@ export async function renderRole(roleName, spec, recipe, sourceFile) {
     }
     img = sharp(photo).composite(layers);
   }
-  return { buffer: await img.jpeg({ quality: QUALITY, mozjpeg: true }).toBuffer(), crop, fitted, missing, warnings };
+  return { buffer: await img.jpeg({ quality: JPEG_QUALITY, chromaSubsampling: '4:4:4', mozjpeg: true }).toBuffer(), crop, fitted, missing, warnings };
 }
 
 /** Grid of every output with its role name, so the whole set can be checked at once. */

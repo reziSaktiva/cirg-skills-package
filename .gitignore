@@ -6,7 +6,14 @@ reference/
 results/
 drafts/
 
-# local agent tooling
-.agents/
-.claude/
-skills-lock.json
+# local agent tooling (dev-only skills in .agents/, .claude/skills and .cursor/skills (real copies, not symlinks, so a clone works anywhere) and skills-lock.json ARE tracked;
+# they are not in package.json "files", so users never get them)
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/domain-modeling
+!.claude/skills/grill-me
+!.claude/skills/grill-with-docs
+!.claude/skills/grilling
+!.claude/skills/setup-matt-pocock-skills
+!.claude/skills/writing-for-agents

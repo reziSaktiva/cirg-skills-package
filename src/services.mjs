@@ -33,17 +33,15 @@ export const SERVICES = {
       return { ok: false, reason: r.reason ?? `Notion answered ${r.status}.` };
     },
   },
-  dataforseo: {
-    label: 'DataForSEO',
+  ahrefs: {
+    label: 'Ahrefs',
     fields: [
-      { key: 'DATAFORSEO_LOGIN', label: 'DataForSEO API login', secret: false, help: 'app.dataforseo.com, then API Access. Get it from your team lead.' },
-      { key: 'DATAFORSEO_PASSWORD', label: 'DataForSEO API password', secret: true, help: 'The API password, not your website password.' },
+      { key: 'AHREFS_MCP_KEY', label: 'Ahrefs MCP key', secret: true, help: 'app.ahrefs.com, Account settings, API keys, create an MCP key. The plan must be Lite or higher. Get it from your team lead.' },
     ],
-    async verify(env) {
-      const r = await ping('https://api.dataforseo.com/v3/appendix/user_data', { Authorization: basic(env.DATAFORSEO_LOGIN, env.DATAFORSEO_PASSWORD) });
-      if (r.ok) return r;
-      if (r.status === 401) return { ok: false, reason: 'DataForSEO rejected the login or password.' };
-      return { ok: false, reason: r.reason ?? `DataForSEO answered ${r.status}.` };
+    // No ping: Ahrefs does not permit scripts to call its MCP endpoint, so only the agent may use the key (the cirg-setup skill has it
+    // call the Ahrefs subscription-info tool to confirm the key works).
+    async verify() {
+      return { ok: true, warning: 'The Ahrefs MCP key is not checked by the CLI; your agent confirms it through the Ahrefs MCP.' };
     },
   },
   wp: {
@@ -63,8 +61,17 @@ export const SERVICES = {
 
 // Which services each skill needs.
 export const SKILL_SERVICES = {
-  'cirg-keyword-research': ['notion', 'dataforseo'],
-  'cirg-recipe-draft': ['wp'],
+  'cirg-keyword-research': ['notion', 'ahrefs'],
+  'cirg-create-recipe-draft': [],
   'cirg-image-edit': [],
   'cirg-video-edit': [],
 };
+
+// Services a skill can use but does not need to start. A missing one never blocks the skill; it only limits one step.
+// Recipe draft: WordPress is only needed to send the draft to the site, Notion only to look up keywords.
+export const SKILL_OPTIONAL_SERVICES = {
+  'cirg-create-recipe-draft': ['notion', 'wp'],
+};
+
+// What to tell an editor when a credential is missing or rejected. The agent opens a local form (cirg-setup skill).
+export const connectHint = (name) => `Say "connect ${name}" and your agent will open a form to connect it (cirg-setup skill).`;

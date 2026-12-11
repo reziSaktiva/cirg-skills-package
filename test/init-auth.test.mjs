@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample, copyGuides, createResultFolders } from '../src/commands/init.mjs';
-import { formServer, renderForm, neededServices } from '../src/commands/auth.mjs';
+import { fileURLToPath } from 'node:url';
+import { removeRetiredSkills, installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample, copyGuides, createResultFolders } from '../src/commands/init.mjs';
+import auth, { describeServices, authFromEnv } from '../src/commands/auth.mjs';
 import { SERVICES } from '../src/services.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
@@ -14,7 +14,7 @@ test('init copies skills to .claude/skills', () => {
   const d = tmp();
   const { names } = installSkills(d, 'claude');
   assert.ok(names.includes('cirg-keyword-research'));
-  assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-recipe-draft/SKILL.md')));
+  assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-create-recipe-draft/SKILL.md')));
   assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-image-edit/assets/fonts/Lovelo-Black.otf')));
 });
 
@@ -44,120 +44,70 @@ test('init rejects unknown agent', () => {
   assert.throws(() => installSkills(tmp(), 'nope'), /Unknown --agent/);
 });
 
-test('form renders secret fields as password and escapes html', () => {
-  const html = renderForm(['wp'], { prefill: { WP_USER: '"><script>' }, errors: { wp: '<b>' } });
-  assert.match(html, /name="WP_APP_PASSWORD" type="password"/);
-  assert.ok(!html.includes('<script>'));
-  assert.match(html, /&lt;b&gt;/);
+test('describeServices lists fields and connected state, never values', () => {
+  const out = describeServices(['wp', 'ahrefs'], { AHREFS_MCP_KEY: 'k', WP_USER: 'u' });
+  assert.deepEqual(out.map((s) => [s.name, s.connected]), [['wp', false], ['ahrefs', true]]);
+  const wp = out[0].fields.find((f) => f.key === 'WP_APP_PASSWORD');
+  assert.equal(wp.secret, true);
+  assert.ok(!JSON.stringify(out).includes('"k"'));
 });
 
-test('form shows a Save all button only when several services are listed', () => {
-  assert.ok(!renderForm(['wp']).includes('value="all"'));
-  const html = renderForm(['notion', 'dataforseo', 'wp']);
-  assert.match(html, /value="all"/);
-  for (const n of ['notion', 'dataforseo', 'wp']) assert.match(html, new RegExp(`value="${n}"`));
-});
+const fakeServices = (verify) => ({ fake: { label: 'Fake', fields: [{ key: 'FAKE_USER', label: 'u', secret: false, help: 'h' }, { key: 'FAKE_KEY', label: 'k', secret: true, help: 'h' }], verify } });
 
-test('neededServices: explicit names always, bulk only the ones not set yet', () => {
-  const env = { DATAFORSEO_LOGIN: 'a', DATAFORSEO_PASSWORD: 'b' };
-  assert.deepEqual(neededServices(['notion', 'dataforseo', 'wp'], env, false), ['notion', 'wp']);
-  assert.deepEqual(neededServices(['dataforseo'], env, true), ['dataforseo']);
-  assert.deepEqual(neededServices(['dataforseo'], env, false), []);
-});
-
-// Start the form server and return its URL, origin and completion promise.
-async function startForm(names, d, opts = {}) {
-  const logs = [];
-  const orig = console.log; console.log = (m) => logs.push(m);
-  const done = formServer(names, d, { verify: false, timeoutMs: 5000, open: false, ...opts });
-  await new Promise((r) => setTimeout(r, 100));
-  console.log = orig;
-  const url = logs.join('\n').match(/http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]+/)[0];
-  return { url, origin: new URL(url).origin, done };
-}
-const post = (url, origin, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin }, body });
-
-test('form server saves to .env, rejects wrong token and host, and closes', async () => {
+test('authFromEnv verifies and writes the values it is given, and skips a service with none', async () => {
   const d = tmp();
-  const { url, origin, done } = await startForm(['dataforseo'], d);
-  assert.equal((await fetch(origin + '/wrong')).status, 404);
-  const evilStatus = await new Promise((resolve) => {
-    const u = new URL(url);
-    http.get({ host: '127.0.0.1', port: u.port, path: u.pathname, headers: { host: 'evil.test' } }, (r) => { r.resume(); resolve(r.statusCode); });
-  });
-  assert.equal(evilStatus, 404, 'wrong Host header (DNS rebinding) must be refused');
-  const res = await post(url, origin, 'submit=dataforseo&DATAFORSEO_LOGIN=a%40b.c&DATAFORSEO_PASSWORD=s3cret');
-  assert.equal(res.status, 200);
-  assert.match(await res.text(), /window\.close/);
-  const r = await done;
-  assert.deepEqual(r.saved, ['dataforseo']);
-  const text = fs.readFileSync(path.join(d, '.env'), 'utf8');
-  assert.match(text, /DATAFORSEO_LOGIN=a@b\.c/);
-  assert.match(text, /DATAFORSEO_PASSWORD=s3cret/);
+  const services = fakeServices(async (env) => (env.FAKE_KEY === 'good' ? { ok: true } : { ok: false, reason: 'Bad key.' }));
+  const r = await authFromEnv(['fake'], d, { FAKE_USER: 'me', FAKE_KEY: 'good' }, { services });
+  assert.deepEqual(r.saved, ['fake']);
+  assert.match(fs.readFileSync(path.join(d, '.env'), 'utf8'), /FAKE_KEY=good/);
   assert.match(fs.readFileSync(path.join(d, '.gitignore'), 'utf8'), /\.env/);
-  await assert.rejects(fetch(url), 'server must be closed after success');
+  assert.deepEqual((await authFromEnv(['fake'], tmp(), {}, { services })).skipped, ['fake']);
 });
 
-test('bulk form: Save all saves the filled services, skips blank ones, and stays open until all needed are done', async () => {
+test('authFromEnv: a rejected value saves nothing and keeps the old one', async () => {
   const d = tmp();
-  const { url, origin, done } = await startForm(['notion', 'dataforseo', 'wp'], d, { explicit: false });
-  const first = await post(url, origin, 'submit=all&NOTION_TOKEN=t&NOTION_KEYWORDS_DB=db&DATAFORSEO_LOGIN=&DATAFORSEO_PASSWORD=&WP_USER=&WP_APP_PASSWORD=');
-  assert.equal(first.status, 200);
-  assert.ok(!(await first.text()).includes('window.close'), 'still waiting for the other services');
-  assert.match(fs.readFileSync(path.join(d, '.env'), 'utf8'), /NOTION_TOKEN=t/);
-  assert.equal((await post(url, origin, 'submit=dataforseo&DATAFORSEO_LOGIN=l&DATAFORSEO_PASSWORD=p')).status, 200);
-  const last = await post(url, origin, 'submit=wp&WP_USER=u&WP_APP_PASSWORD=a+b');
-  assert.match(await last.text(), /window\.close/);
-  const r = await done;
-  assert.deepEqual(r.saved.sort(), ['dataforseo', 'notion', 'wp']);
-  assert.deepEqual(r.pending, []);
+  fs.writeFileSync(path.join(d, '.env'), 'FAKE_USER=me\nFAKE_KEY=old\n');
+  const services = fakeServices(async (env) => (env.FAKE_KEY === 'good' ? { ok: true } : { ok: false, reason: 'Bad key.' }));
+  const r = await authFromEnv(['fake'], d, { FAKE_KEY: 'nope' }, { services });
+  assert.deepEqual(r.failed, ['fake']);
+  assert.equal(r.reasons.fake, 'Bad key.');
+  assert.match(fs.readFileSync(path.join(d, '.env'), 'utf8'), /FAKE_KEY=old/);
 });
 
-test('form: a service that fails verification saves nothing and keeps the form open', async () => {
+test('authFromEnv: a partial change fills the gap from .env, and a still-missing field fails', async () => {
   const d = tmp();
-  const services = { fake: { label: 'Fake', fields: [{ key: 'FAKE_KEY', label: 'k', secret: true, help: 'h' }], verify: async (env) => (env.FAKE_KEY === 'good' ? { ok: true } : { ok: false, reason: 'Bad key.' }) } };
-  const { url, origin, done } = await startForm(['fake'], d, { verify: true, services });
-  const bad = await post(url, origin, 'submit=fake&FAKE_KEY=nope');
-  assert.equal(bad.status, 400);
-  assert.match(await bad.text(), /Bad key\./);
-  assert.ok(!fs.existsSync(path.join(d, '.env')));
-  await post(url, origin, 'submit=fake&FAKE_KEY=good');
-  assert.deepEqual((await done).saved, ['fake']);
+  fs.writeFileSync(path.join(d, '.env'), 'FAKE_USER=me\n');
+  const services = fakeServices(async () => ({ ok: true }));
+  assert.deepEqual((await authFromEnv(['fake'], d, { FAKE_KEY: 'good' }, { services })).saved, ['fake']);
+  const e = tmp();
+  const r = await authFromEnv(['fake'], e, { FAKE_KEY: 'good' }, { services });
+  assert.deepEqual(r.failed, ['fake']);
+  assert.match(r.reasons.fake, /FAKE_USER/);
+  assert.ok(!fs.existsSync(path.join(e, '.env')));
 });
 
-test('form: Enter (default button) saves all, an untouched saved service is not re-verified, a failed re-save is not "done"', async () => {
-  const d = tmp();
-  fs.writeFileSync(path.join(d, '.env'), 'OLD_KEY=old\nOLD_NAME=n\n');
-  let calls = 0;
-  const services = {
-    old: { label: 'Old', fields: [{ key: 'OLD_NAME', label: 'n', secret: false, help: 'h' }, { key: 'OLD_KEY', label: 'k', secret: true, help: 'h' }], verify: async () => (calls++, { ok: false, reason: 'rejected' }) },
-    fake: { label: 'Fake', fields: [{ key: 'FAKE_KEY', label: 'k', secret: true, help: 'h' }], verify: async (env) => (env.FAKE_KEY === 'good' ? { ok: true } : { ok: false, reason: 'Bad key.' }) },
-  };
-  assert.match(renderForm(['old', 'fake'], { services }), /<form[^>]*><button[^>]*value="all"/);
-  const { url, origin, done } = await startForm(['old', 'fake'], d, { verify: true, services, explicit: false });
-  assert.equal((await post(url, origin, 'submit=all&OLD_NAME=n&OLD_KEY=&FAKE_KEY=good')).status, 200);
-  assert.equal(calls, 0, 'untouched saved service must not be verified');
-  const r = await done;
-  assert.deepEqual(r.failed, []);
-});
+// Run the auth command with a stubbed environment and capture what it prints.
+async function runAuth(args, flags, env, cwd) {
+  const own = /^(NOTION|AHREFS|WP)_/;
+  const keep = Object.fromEntries(Object.entries(process.env).filter(([k]) => own.test(k)));
+  for (const k of Object.keys(keep)) delete process.env[k];
+  Object.assign(process.env, env);
+  const lines = [];
+  const orig = console.log;
+  console.log = (...a) => lines.push(a.join(' '));
+  try {
+    return { code: await auth({ args, flags, cwd }), out: lines.join('\n') };
+  } finally {
+    console.log = orig;
+    for (const k of Object.keys(env)) delete process.env[k];
+    Object.assign(process.env, keep);
+  }
+}
 
-test('form: a failed re-save of a connected service keeps the form open', async () => {
-  const d = tmp();
-  const services = { fake: { label: 'Fake', fields: [{ key: 'FAKE_KEY', label: 'k', secret: true, help: 'h' }], verify: async (env) => (env.FAKE_KEY === 'good' ? { ok: true } : { ok: false, reason: 'Bad key.' }) } };
-  const { url, origin, done } = await startForm(['fake', 'x'], d, { verify: true, services: { ...services, x: { ...services.fake, label: 'X', fields: [{ key: 'X_KEY', label: 'k', secret: true, help: 'h' }], verify: async () => ({ ok: true }) } } });
-  await post(url, origin, 'submit=fake&FAKE_KEY=good');
-  assert.equal((await post(url, origin, 'submit=fake&FAKE_KEY=bad')).status, 400);
-  await post(url, origin, 'submit=fake&FAKE_KEY=good');
-  await post(url, origin, 'submit=x&X_KEY=1');
-  assert.deepEqual((await done).pending, []);
-});
-
-test('form: Finish later closes the server and reports what is still pending', async () => {
-  const d = tmp();
-  const { url, origin, done } = await startForm(['notion', 'wp'], d);
-  await post(url, origin, 'submit=finish');
-  const r = await done;
-  assert.deepEqual(r.pending.sort(), ['notion', 'wp']);
+test('auth without flags prints the usage and exits 1', async () => {
+  const r = await runAuth([], {}, {}, tmp());
+  assert.equal(r.code, 1);
+  assert.match(r.out, /--paste/);
 });
 
 test('installCli skips the package folder itself', () => {
@@ -188,7 +138,7 @@ test('installCli reports a failed npm install and keeps an existing package.json
 });
 
 test('only cirg skills ship: no third-party skills in skills/ or the install', () => {
-  const root = new URL('../skills', import.meta.url).pathname;
+  const root = fileURLToPath(new URL('../skills', import.meta.url));
   const names = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   assert.ok(names.length > 0 && names.every((n) => n.startsWith('cirg-')), `unexpected skills: ${names}`);
   const d = tmp();
@@ -224,7 +174,7 @@ test('init copies .env.example into the work folder once and never overwrites it
 test('init copies guides into the work folder and refreshes them each run', () => {
   const d = tmp();
   assert.equal(copyGuides(d), true);
-  for (const f of ['START-HERE', 'RECIPE-INPUT', 'PHOTO-GUIDE', 'PUBLISH-CHECKLIST', 'TROUBLESHOOTING']) assert.ok(fs.existsSync(path.join(d, 'guides', `${f}.md`)), f);
+  for (const f of ['START-HERE', 'KEYWORD-RESEARCH', 'RECIPE-INPUT', 'PHOTO-GUIDE', 'PUBLISH-CHECKLIST', 'TROUBLESHOOTING']) assert.ok(fs.existsSync(path.join(d, 'guides', `${f}.md`)), f);
   assert.ok(!fs.existsSync(path.join(d, 'guides', 'AGENT-SETUP.md')), 'agent guide is not copied');
   fs.writeFileSync(path.join(d, 'guides/START-HERE.md'), 'edited');
   copyGuides(d);
@@ -232,7 +182,7 @@ test('init copies guides into the work folder and refreshes them each run', () =
 });
 
 test('PHOTO-GUIDE image sizes match skills/cirg-image-edit/references/formats.md', () => {
-  const root = new URL('..', import.meta.url).pathname;
+  const root = fileURLToPath(new URL('..', import.meta.url));
   const formats = fs.readFileSync(path.join(root, 'skills/cirg-image-edit/references/formats.md'), 'utf8');
   const guide = fs.readFileSync(path.join(root, 'guides/PHOTO-GUIDE.md'), 'utf8');
   const rows = [...formats.matchAll(/^\| ([a-z-]+) \| (\d+x\d+) \|/gm)];
@@ -264,4 +214,18 @@ test('installCli: invalid package.json gives a clear failure and keeps the file;
   fs.writeFileSync(path.join(e, 'package.json'), '{\n\t"name": "mine"\n}\n');
   installCli(e, { spec: 'X', spawn: () => ({ status: 0 }) });
   assert.match(fs.readFileSync(path.join(e, 'package.json'), 'utf8'), /\n\t"name": "mine"/);
+});
+
+test('an upgrade removes the old cirg-recipe-draft folder in every agent folder', () => {
+  const d = tmp();
+  for (const dir of ['.claude/skills', '.agents/skills']) {
+    fs.mkdirSync(path.join(d, dir, 'cirg-recipe-draft'), { recursive: true });
+    fs.writeFileSync(path.join(d, dir, 'cirg-recipe-draft/SKILL.md'), 'old');
+  }
+  installSkills(d, 'claude');
+  assert.ok(!fs.existsSync(path.join(d, '.claude/skills/cirg-recipe-draft')));
+  assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-create-recipe-draft/SKILL.md')));
+  assert.ok(fs.existsSync(path.join(d, '.agents/skills/cirg-recipe-draft')), 'only the chosen agent is touched by installSkills');
+  removeRetiredSkills(d);
+  assert.ok(!fs.existsSync(path.join(d, '.agents/skills/cirg-recipe-draft')));
 });

@@ -2,16 +2,17 @@ const HELP = `cirg: Cook It Real Good admin CLI
 
 Usage:
   cirg init [--agent auto|all|claude,cursor,...]   Install skills into this folder
-  cirg auth [all|notion|dataforseo|wp ...] [--terminal]
-                                          Save credentials to .env via a local form.
-                                          No name or "all": every service not set yet.
-                                          One or several names: just those.
-                                          Run via npm: flags go after --, e.g. npm run cirg:auth -- --terminal
+  cirg auth --widget [names] [--file]     The keys form (HTML) for the agent to show; --file saves it as a page and prints its address (--open also opens the default browser)
+  cirg auth --serve [names] [--open]      Serve the keys form on 127.0.0.1 and print a one-time link; Save writes .env directly (no clipboard)
+  cirg auth --watch [names] [--verify]    Wait for the form's Save, then save like --paste (run in the background while the form is shown)
+  cirg auth --paste [names] [--verify]    Read the keys the editor copied from the form, save to .env, clear the clipboard (doctor checks them next)
+                                          Run via npm: flags go after --, e.g. npm run cirg:auth -- --paste
   cirg doctor [--offline] [--json] [--strict]
                                           Is the project ready to use? One verdict per skill, with the fix
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)
   cirg references fetch [--count N]       Save latest articles and link index to reference/
-  cirg keywords plan | apply <file>        Plan to results/, then write the plan to Notion
+  cirg keywords check|estimate|run|related|related-save|related-notion|save|notion|lookup  Rank keywords from Ahrefs MCP results, keep them, optionally add to Notion
+  cirg mcp install | ahrefs-header        Connect the Ahrefs MCP for your agent (.mcp.json; the key stays in .env)
   cirg images plan <folder> | apply [plan] [--only=roles]
                                           Make the 8 branded images from recipe photos
   cirg video plan <folder> | frames [plan] [--rendered] | apply [plan] [--only=reel,story]
@@ -26,6 +27,7 @@ const COMMANDS = {
   check: () => import('./commands/check.mjs'),
   references: () => import('./commands/references.mjs'),
   keywords: () => import('./commands/keywords.mjs'),
+  mcp: () => import('./commands/mcp.mjs'),
   images: () => import('./commands/images.mjs'),
   video: () => import('./commands/video.mjs'),
   wp: () => import('./commands/wp.mjs'),

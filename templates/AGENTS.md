@@ -9,8 +9,8 @@ Run `npm run cirg:doctor`. It says in plain words whether the project is ready t
 ## Secrets
 
 - Never read, print, open, search or copy `.env`, and never ask the person to paste a password, token or key into the chat.
-- Credentials are typed only into the local browser form: run `npm run cirg:auth` (or `npm run cirg:auth <notion|dataforseo|wp>`). It opens a page on this computer, checks each value and saves it to `.env`. You never see the values.
-- If a skill reports a missing or invalid credential, give the one-line reason and run the form again. Do not render your own form or collect secrets in the chat.
+- Credentials are typed only into the keys form of the `cirg-setup` skill (a widget in the chat, an HTML file in the chat, or a local page from `npm run cirg:auth -- --serve <services>` opened in your app's own browser pane or given to the person as a link; the skill gives the order). The form sends nothing to the chat: for a widget or file, start `npm run cirg:auth -- --watch <services>` in the background, show the form, and when the person presses Save it saves the values to `.env` without calling any service and clears the clipboard, and then you run `npm run cirg:doctor` to check them (without a background shell, run `--paste` after they say they pressed Save). You see only a ✓ or ✗ per service. Never read the widget's contents or the page, never read `.env`, never open Chrome or another outside browser unasked, and never collect secrets as plain chat text.
+- If a skill reports a missing or invalid credential, give the one-line reason and show the form again for that service.
 - Run `npm run cirg:doctor` again to confirm. It prints variable names and verdicts, never values.
 
 ## The WordPress site
@@ -22,7 +22,7 @@ The site is fixed to `https://wp.cookitrealgood.com`. There is no URL to set. Do
 Skills are in the agent's skills folder (for example `.claude/skills`). Say what you will do, then use the matching skill:
 
 - "do keyword research" -> `cirg-keyword-research`
-- "draft a post for this recipe" -> `cirg-recipe-draft`
+- "draft a post for this recipe" -> `cirg-create-recipe-draft`
 - "make the images for this folder" -> `cirg-image-edit`
 - "make the reel and story" -> `cirg-video-edit` is unfinished: tell the editor video editing is not ready yet and do not run it
 

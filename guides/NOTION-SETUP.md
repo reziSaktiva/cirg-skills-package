@@ -1,6 +1,6 @@
 # Connect Notion (about 5 minutes)
 
-The keyword research skill reads and updates the keywords table in Notion. Notion only lets a tool see a table when you create a **connection** (an "integration") and add it to that table. Do the three steps below. Your agent does not need to see any of these values: you type them into the browser form (`npm run cirg:auth notion`).
+The keyword research skill reads and updates the keywords table in Notion. Notion only lets a tool see a table when you create a **connection** (an "integration") and add it to that table. Do the three steps below. Your agent does not need to see any of these values: you type them into the form your agent shows (say "connect notion").
 
 If your team lead already gave you a Notion secret through the password manager, skip step 1 and 2, but still do step 3 and 4 (the table must have the connection added).
 
@@ -19,7 +19,7 @@ On the integration's **Configuration** tab, under **Capabilities**, tick:
 - **Update content**
 - **Insert content**
 
-Then click **Show** next to **Internal Integration Secret** and copy it. It starts with `ntn_` or `secret_`. Treat it like a password: type it into the browser form only, never into the chat.
+Then click **Show** next to **Internal Integration Secret** and copy it. It starts with `ntn_` or `secret_`. Treat it like a password: type it into the form your agent shows only, never into a chat message.
 
 ## 3. Give the connection access to the keywords table
 
@@ -40,11 +40,16 @@ If the table sits inside another page, add the connection to the table itself. A
 
 ## 5. Save it and check
 
-```bash
-npm run cirg:auth notion
-```
+Say "connect notion" to your agent. A form opens in your browser: type the secret and the database ID there and press Save. The form checks them with Notion and saves them on your computer. Tell your agent you are done. Then ask "is everything ready?" and look for **Keyword research: READY**.
 
-Paste the secret and the database ID in the form. It checks them with Notion and saves them. Then run `npm run cirg:doctor` and look for **Keyword research: READY**.
+## 6. Optional: a column for related keywords
+
+To keep the related keywords you pick for each keyword in Notion, add one column to the table (once, by whoever manages the table):
+
+- Name: `Related Keywords` (exactly like this)
+- Type: **Text**
+
+Without it, everything else still works and the related keywords stay in the results file only. If you pick related keywords and the column is missing, the agent tells you what to add.
 
 ## If the check fails
 
@@ -52,4 +57,5 @@ Paste the secret and the database ID in the form. It checks them with Notion and
 | --- | --- | --- |
 | Notion rejected the token | The secret is wrong or from a different integration | Copy the Internal Integration Secret again (step 2) |
 | Notion cannot see that table | The connection was not added to the table, or the ID is not the table's | Do step 3, then check step 4 |
+| The table is missing the column "Related Keywords" | The optional column for related keywords is not in the table | Add a Text column named `Related Keywords` (step 6) |
 | Could not reach the service | No internet or a blocked network | Check your connection and try again |

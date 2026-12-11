@@ -19,15 +19,18 @@ Find what you see, do the fix. For anything else, tell your agent **"set me up"*
 
 | You see | Do this |
 | --- | --- |
-| A skill says a service is missing or invalid | Run the `fix` command it shows, in this folder. A browser form opens; type the secret there |
+| A skill says a service is missing or invalid | Say "connect <service>" to your agent. A form appears in the chat; type your keys and press Save |
 | A skill says Notion can't see the table | Ask the team lead to share the table with the integration |
-| `.env.example` is missing | Run the install command again. It adds the file. You can also run `npm run cirg:auth` to fill in all accounts in one form |
+| `.env.example` is missing | Run the install command again. It adds the file. You can also say "set me up" to fill in all accounts in one form |
+| The form did not appear, or Save did nothing | Tell your agent. If Save does not work in the chat form, the text is shown selected: press Ctrl+C (Cmd+C on a Mac), then press "I copied it". Your agent can also open the same form as a page in a browser |
 
 ## Working
 
 | You see | Do this |
 | --- | --- |
-| "No keywords are waiting" | In Notion set Keyword Status to **AI Processing** on the keywords you want, then ask again |
+| Ahrefs tools are missing, or Ahrefs rejects the key | Check the key is an MCP key (not an API key) on a Lite plan or higher, say "connect ahrefs", then restart the agent so it loads the Ahrefs MCP. Ask the team lead |
+| Ahrefs MCP shows an authorization error in Claude Code | The key helper could not run or found no key. Say "connect ahrefs" to save the key, make sure the cirg tool is installed in this folder (run the install command again), then restart Claude Code |
+| Ahrefs tools are missing in Cursor, Codex, Gemini CLI or OpenCode | They cannot read `.env`. Set `AHREFS_MCP_KEY` as an environment variable (`START-HERE.md`), then quit and reopen the agent |
 | The agent says the references are missing or stale | Let it refresh them, or say "refresh the references" |
 | "The website is not ready for automatic drafts" | Ask whoever manages the website to install the draft plugin |
 | A slug already exists | Pick the variant title and slug the agent offers |

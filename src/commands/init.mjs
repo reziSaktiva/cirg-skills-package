@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ensureGitignore } from '../env.mjs';
 import { installAgentFiles } from '../agent-files.mjs';
+import { installAhrefsMcpFor } from './mcp.mjs';
 
 const SKILLS_DIR = fileURLToPath(new URL('../../skills', import.meta.url));
 // Every agent reads the same SKILL.md format; only the folder differs.
@@ -32,6 +33,26 @@ export function resolveAgents(cwd, agent = 'auto') {
   if (bad.length || !list.length) throw new Error(`Unknown --agent "${bad.join(',') || agent}". Use auto, all or any of: ${Object.keys(TARGETS).join(', ')}.`);
   return list;
 }
+// Keep Claude's Read tool away from the secrets file. A person can still open it; this only stops the agent reading it by habit.
+export function installEnvDeny(cwd) {
+  const file = path.join(cwd, '.claude', 'settings.json');
+  let settings = {};
+  const existed = fs.existsSync(file);
+  if (existed) {
+    try { settings = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return 'skipped'; }
+  }
+  if (settings.permissions != null && typeof settings.permissions !== 'object') return 'skipped';
+  const deny = (settings.permissions ??= {}).deny ??= [];
+  if (!Array.isArray(deny)) return 'skipped';
+  // Claude only: these rules block its Read tool and plain `cat`/`grep` on .env through Bash; other agents have no such rule.
+  const missing = ['Read(./.env)', 'Bash(cat .env*)', 'Bash(grep * .env*)'].filter((r) => !deny.includes(r));
+  if (!missing.length) return 'unchanged';
+  deny.push(...missing);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2) + '\n');
+  return existed ? 'updated' : 'created';
+}
+
 export const IGNORED = ['.env', 'reference/', 'results/', 'drafts/', 'node_modules/'];
 const PKG_DIR = fileURLToPath(new URL('../..', import.meta.url));
 // npm puts the local `cirg` binary on the PATH inside scripts, so no npx is needed.
@@ -42,6 +63,7 @@ export const CIRG_SCRIPTS = {
   'cirg:doctor': 'cirg doctor',
   'cirg:references': 'cirg references',
   'cirg:keywords': 'cirg keywords',
+  'cirg:mcp': 'cirg mcp',
   'cirg:images': 'cirg images',
   'cirg:video': 'cirg video',
   'cirg:wp': 'cirg wp',
@@ -74,10 +96,22 @@ export function installCli(cwd, { spec = process.env.CIRG_SPEC, spawn = spawnSyn
   return { ok: r.status === 0, target };
 }
 
+// Skills that were renamed or removed: an upgrade deletes their old folders so the agent never sees two skills for one job.
+export const RETIRED_SKILLS = ['cirg-recipe-draft'];
+
+// Interactive installs let the `skills` tool pick the agent folders, so look in every hidden folder for old copies.
+export function removeRetiredSkills(cwd) {
+  for (const d of fs.readdirSync(cwd, { withFileTypes: true })) {
+    if (!d.isDirectory() || !d.name.startsWith('.')) continue;
+    for (const old of RETIRED_SKILLS) fs.rmSync(path.join(cwd, d.name, 'skills', old), { recursive: true, force: true });
+  }
+}
+
 export function installSkills(cwd, agent = 'auto') {
   const targets = resolveAgents(cwd, agent).map((a) => TARGETS[a]);
   const names = fs.readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   for (const t of targets) {
+    for (const old of RETIRED_SKILLS) fs.rmSync(path.join(cwd, t, old), { recursive: true, force: true });
     for (const name of names) {
       const dest = path.join(cwd, t, name);
       fs.rmSync(dest, { recursive: true, force: true });
@@ -127,7 +161,7 @@ export function copyGuides(cwd) {
 
 // Each skill that writes files gets results/<folder>/README.md, so editors see where output goes.
 // Never overwrites a README that is already there.
-export const RESULT_FOLDERS = { 'cirg-keyword-research': 'keywords', 'cirg-recipe-draft': 'drafts', 'cirg-image-edit': 'images', 'cirg-video-edit': 'videos' };
+export const RESULT_FOLDERS = { 'cirg-keyword-research': 'keywords', 'cirg-create-recipe-draft': 'drafts', 'cirg-image-edit': 'images', 'cirg-video-edit': 'videos' };
 
 export function createResultFolders(cwd) {
   const made = [];
@@ -156,6 +190,7 @@ export default async function init({ flags, cwd }) {
       console.error('\nNo agent was selected, so no skills were installed. Run the same install command again and press space to select at least one agent, then Enter.');
       return 1;
     }
+    removeRetiredSkills(cwd);
     names = fs.readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
     targets = ['the agent folders you chose'];
   } else {
@@ -167,6 +202,9 @@ export default async function init({ flags, cwd }) {
     ? Object.keys(TARGETS).filter((a) => fs.existsSync(path.join(cwd, TARGETS[a], 'cirg-setup', 'SKILL.md')))
     : resolveAgents(cwd, flags.agent || 'auto');
   const agentFiles = installAgentFiles(cwd, chosen);
+  const denied = chosen.includes('claude') && path.resolve(cwd) !== PKG_DIR ? installEnvDeny(cwd) : null;
+  const own = path.resolve(cwd) !== PKG_DIR;
+  const mcpDone = own ? installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'created' || m.result === 'updated') : [];
   const envCopied = copyEnvExample(cwd);
   const guidesCopied = copyGuides(cwd);
   const resultFolders = createResultFolders(cwd);
@@ -182,11 +220,16 @@ export default async function init({ flags, cwd }) {
   console.log(`Installed ${names.length} skills into ${targets.join(' and ')}:`);
   for (const n of names) console.log(`  - ${n}`);
   if (agentFiles.length) console.log(`Agent instructions: ${agentFiles.map(([f, how]) => `${f} (${how})`).join(', ')}.`);
+  if (denied === 'created' || denied === 'updated') console.log('Added a Claude rule (.claude/settings.json) that stops the agent reading .env.');
+  const mcpSkipped = own ? installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'skipped') : [];
+  if (mcpSkipped.length) console.log(`Could not add the Ahrefs MCP to ${mcpSkipped.map((m) => m.file).join(', ')} (the file is not plain JSON or has its own MCP layout). Add it by hand: guides/START-HERE.md.`);
+  if (mcpDone.length) console.log(`Added the Ahrefs MCP to ${mcpDone.map((m) => m.file).join(', ')}.`);
+  if (mcpDone.some((m) => m.env)) console.log('Some of these agents cannot read .env: set AHREFS_MCP_KEY as an environment variable too (guides/START-HERE.md).');
   if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');
   if (resultFolders.length) console.log(`Added result folders with a README each: ${resultFolders.join(', ')}`);
-  if (envCopied) console.log('Added .env.example (the credentials template; `npm run cirg:auth` fills .env for you).');
+  if (envCopied) console.log('Added .env.example (the credentials template; the cirg-setup skill fills .env for you).');
   if (added.length) console.log(`Added to .gitignore: ${added.join(', ')}`);
   console.log('\nNext: open this folder in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode) and ask for a keyword research run or a recipe draft.');
-  console.log('Check what is ready at any time with: npm run cirg:doctor (a skill will also tell you if a credential is missing; to connect accounts run: npm run cirg:auth).');
+  console.log('Check what is ready at any time with: npm run cirg:doctor (a skill will also tell you if a credential is missing; to connect accounts, ask your agent to set you up).');
   return 0;
 }

@@ -4,11 +4,11 @@ Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 
 - **Admin**: a Cook It Real Good editor/admin who runs skills in Claude Code (or a similar agent) from a project folder. Comfortable with a terminal.
 - **Skill**: a folder `skills/<name>/SKILL.md` (prefix `cirg-`) installed into the admin's folder by `npx <pkg> init`. Plain procedure; contains no secrets and no house content.
-- **`cirg` CLI**: the Node CLI published to npm. Skills call it as `npx -y cirg@<pinned>`. Owns all calls to Notion, DataForSEO and WordPress, plus `cirg auth`.
+- **`cirg` CLI**: the Node CLI published to npm. Skills call it as `npx -y cirg@<pinned>`. Owns all calls to Notion and WordPress, plus `cirg auth`. It never calls Ahrefs: the agent does, through the Ahrefs MCP, and the CLI reads the saved results (ADR 0022).
 - **Working folder**: the admin's (initially empty) folder where skills are installed and the agent is opened. Holds `.env`.
-- **`.env`**: per-admin credentials and IDs, in the working folder, gitignored. Created lazily by `cirg auth`, never by the model.
+- **`.env`**: per-admin credentials and IDs, in the working folder, gitignored. Written by `cirg auth --watch` (or `--paste`); the agent never reads it.
 - **Link index**: internal-link list generated at runtime from the WordPress API (replaces `build-link-index.py`).
-- **`results/`**: gitignored folder in the working folder for reviewable output (keyword plans as `.json` + `.md` table) before anything is written to Notion.
+- **`results/`**: gitignored folder in the working folder for reviewable output (keyword runs as `.json` + `.md` table, plus the cumulative `results/keywords/keyword-results.csv`). Notion is written only when the editor says yes.
 - **`results/drafts/`**: gitignored folder in the working folder for recipe drafts (`<slug>.json`) before they are sent to WordPress.
 - **`reference/`**: gitignored folder in the working folder, filled by the fetch-references step. Organised by type: `reference/articles/` (10 latest published posts as markdown) now; `reference/images/` later.
 - **`assets/`**: future gitignored folder for thumbnail/video skills. Out of scope for now.
@@ -28,5 +28,5 @@ Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 - **`results/videos/<recipe>/`**: where `reel.mp4` and `story.mp4` are written (H.264, 1080x1920, 30fps).
 - **Doctor**: `cirg doctor`, the one readiness check. Gives READY or NOT READY per skill, each problem with one fix. Never prints secret values.
 - **`AGENTS.md`**: the instructions file every agent reads in the working folder (secrets rules, run the doctor first). Platforms that do not read it get a pointer file (`CLAUDE.md`, `GEMINI.md`, and so on) holding a marked `cirg` block.
-- **Credential form**: the local browser page opened by `cirg auth`. The only place secrets are typed; the agent never sees them.
+- **Keys form**: the widget, saved HTML file or local page (`cirg auth --serve`, ADR 0021) where the editor types keys. It sends nothing to the chat: Save puts the keys on the clipboard and `cirg auth --watch` (or `--paste`) reads it, writes `.env` and clears it, or, on the local page, posts them to the `--serve` process, which writes `.env`; the doctor checks the keys next. The agent sees only ✓ or ✗.
 - **Connection (Notion)**: the internal integration an editor creates in Notion and adds to the keywords table so the tool can read it.

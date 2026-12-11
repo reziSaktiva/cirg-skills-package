@@ -17,7 +17,7 @@ test('writeEnvVars updates in place, appends new, keeps other lines, mode 0600',
   writeEnvVars(d, { A: 'new', B: 'has space' });
   const text = fs.readFileSync(path.join(d, '.env'), 'utf8');
   assert.equal(text, '# keep\nA=new\nZ=1\nB="has space"\n');
-  assert.equal(fs.statSync(path.join(d, '.env')).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(d, '.env')).mode & 0o777, 0o600);
   assert.deepEqual(parseEnv(text), { A: 'new', Z: '1', B: 'has space' });
 });
 
