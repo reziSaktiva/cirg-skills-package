@@ -55,13 +55,15 @@ function text(flags, name, required) {
     if (required) throw new Error(`Missing --${name}="..." (with an equals sign).`);
     return '';
   }
-  if (typeof v !== 'string' || !v.trim()) throw new Error(`Use --${name}="..." (with an equals sign and a value).`);
-  return v.trim();
+  if (typeof v !== 'string') throw new Error(`Use --${name}="..." (with an equals sign and a value).`);
+  if (!v.trim() && required) throw new Error(`Missing a value for --${name}="...".`);
+  return v.trim(); // an optional flag given empty counts as left out
 }
 
 function rowFromFlags(skill, flags, cwd) {
   const status = text(flags, 'status', true);
-  if (!STATUSES.includes(status)) throw new Error(`--status must be one of: ${STATUSES.join(', ')}.`);
+  const allowed = TYPED.includes(skill) ? STATUSES : STATUSES.filter((s) => s !== 'not made');
+  if (!allowed.includes(status)) throw new Error(`--status must be one of: ${allowed.join(', ')}.`);
   const row = { title: text(flags, 'title', true), status, 'path results': text(flags, 'path', true), notes: text(flags, 'notes') };
   if (path.isAbsolute(row['path results'])) row['path results'] = slash(path.relative(cwd, row['path results']));
   if (TYPED.includes(skill)) row.type = text(flags, 'type', true);
@@ -79,7 +81,7 @@ function rowFromFlags(skill, flags, cwd) {
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 
 /** One row per image of one recipe: made, made with a note, or not made. Reads the plan and the render report. */
-export function imageRows(cwd, target, extraNotes = '') {
+export function imageRows(cwd, target, extraNotes = '', only = null) {
   const dir = path.resolve(cwd, target);
   const planFile = fs.existsSync(dir) && fs.statSync(dir).isFile() ? dir : path.join(dir, 'crop-plan.json');
   const plan = readJson(planFile);
@@ -88,7 +90,7 @@ export function imageRows(cwd, target, extraNotes = '') {
   const report = readJson(path.join(outDir, 'render-report.json')) ?? {};
   const title = plan.title || plan.recipe;
   const rel = (f) => slash(path.relative(cwd, f));
-  return ROLE_NAMES.map((role) => {
+  return ROLE_NAMES.filter((r) => !only || only.includes(r)).map((role) => {
     const file = path.join(outDir, `${role}.jpg`);
     const base = { title, type: PURPOSE_NAMES[role] };
     if (!fs.existsSync(file)) {
@@ -110,8 +112,12 @@ export default async function log({ args, flags, cwd }) {
   }
   if (sub === 'images') {
     const folder = skill;
-    if (!folder) throw new Error('Usage: cirg log images <results/images/recipe> [--notes="..."]');
-    const rows = imageRows(cwd, folder, text(flags, 'notes'));
+    if (!folder) throw new Error('Usage: cirg log images <results/images/recipe> [--only=role,role] [--notes="..."]');
+    if (flags.only === true) throw new Error('Use --only=role,role (with an equals sign).');
+    const only = typeof flags.only === 'string' ? flags.only.split(',').map((s) => s.trim()).filter(Boolean) : null;
+    const bad = (only ?? []).filter((r) => !ROLE_NAMES.includes(r));
+    if (bad.length) throw new Error(`Unknown role(s): ${bad.join(', ')}. Known: ${ROLE_NAMES.join(', ')}`);
+    const rows = imageRows(cwd, folder, text(flags, 'notes'), only);
     const file = appendRows(cwd, 'images', rows);
     console.log(JSON.stringify({ logged: rows.length, notMade: rows.filter((r) => r.status === 'not made').length, file: slash(path.relative(cwd, file)) }, null, 2));
     return 0;

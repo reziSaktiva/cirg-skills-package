@@ -147,9 +147,13 @@ Ask: "Do you want me to create this as a draft on WordPress?" ("Yes, create the 
   - If the result says the focus keyphrase was not set, add: "Yoast's focus keyphrase can't be set automatically. Type "{keyphrase}" into the Yoast SEO box under the editor." If the meta description was not set either, give that text too.
 - **No:** nothing is sent. The result file is the deliverable.
 
-## Step 9. Wrap-up
+## Step 9. Log, then wrap up
 
-In plain words:
+First, log the run (do this before the closing message, which ends the conversation):
+
+Before you write the closing message, add one row: `npm run cirg:log -- add draft-recipe --title="<recipe name>" --status=done --path=<the result file> --draft="<WordPress edit link>" --notes="<the Please check items in one short line, or leave out>"`. Leave out `--draft` when nothing was sent to WordPress (the log then says "not posted"). Use `--status="partly done"` if the editor stopped before the result file existed, or `--status=failed` if it could not be finished, with the reason in `--notes`. Never show the command or its output; at most say "I added this to your log".
+
+Then, in plain words:
 
 > "{Recipe name} is done. Result file: {path or link}. {WordPress draft: {edit link} (you need to be signed in) / Not sent to WordPress.}
 > What I set: {title, focus keyword, related keywords, meta description, categories, times}."
@@ -161,10 +165,6 @@ Then the lists that have items: **Please check** (recipe problems, the story not
 > 2. Read the whole draft and the Please check list above.
 > 3. Check the recipe card at the very bottom against your document.
 > 4. When you are happy, press Publish at the top right. Nothing goes live until you do."
-
-## Step 10. Log the run
-
-Right after the wrap-up, add one row: `npm run cirg:log -- add draft-recipe --title="<recipe name>" --status=done --path=<the result file> --draft="<WordPress edit link>" --notes="<the Please check items in one short line, or leave out>"`. Leave out `--draft` when nothing was sent to WordPress (the log then says "not posted"). Use `--status="partly done"` if the editor stopped before the result file existed, or `--status=failed` if it could not be finished, with the reason in `--notes`. Never show the command or its output; at most say "I added this to your log".
 
 ## Never
 

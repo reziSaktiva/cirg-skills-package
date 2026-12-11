@@ -54,7 +54,7 @@ export function installEnvDeny(cwd) {
   return existed ? 'updated' : 'created';
 }
 
-export const IGNORED = ['.env', 'reference/', 'results/', 'drafts/', 'logs/', 'node_modules/'];
+export const IGNORED = ['.env', 'reference/', 'results/', 'drafts/', '/logs/', 'node_modules/'];
 const PKG_DIR = fileURLToPath(new URL('../..', import.meta.url));
 // npm puts the local `cirg` binary on the PATH inside scripts, so no npx is needed.
 // npm swallows flags unless they come after `--`: `npm run cirg:images -- apply <plan> --only=cover`.

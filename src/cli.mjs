@@ -42,7 +42,10 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('--')) {
-      const [k, v] = a.slice(2).split('=');
+      const body = a.slice(2);
+      const eq = body.indexOf('='); // split on the first '=' only: values like URLs contain more
+      const k = eq === -1 ? body : body.slice(0, eq);
+      const v = eq === -1 ? undefined : body.slice(eq + 1);
       if (v !== undefined) flags[k] = v;
       else if (argv[i + 1] && !argv[i + 1].startsWith('--') && ['agent', 'count'].includes(k)) flags[k] = argv[++i];
       else flags[k] = true;

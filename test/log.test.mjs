@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { parseArgs } from '../src/cli.mjs';
 import log, { appendRows, columns, imageRows, LOG_SKILLS } from '../src/commands/log.mjs';
 import { createLogFolders, IGNORED, CIRG_SCRIPTS } from '../src/commands/init.mjs';
 import { ensureGitignore } from '../src/env.mjs';
@@ -117,18 +118,51 @@ test('images: the command logs every image and reports how many were not made', 
 
 test('init: logs/ is gitignored, the four log files are made once, and the script exists', () => {
   const dir = tmp();
-  assert.ok(IGNORED.includes('logs/'));
+  assert.ok(IGNORED.includes('/logs/'));
   assert.equal(CIRG_SCRIPTS['cirg:log'], 'cirg log');
   assert.deepEqual(createLogFolders(dir), LOG_SKILLS.map((s) => `logs/${s}/`));
   for (const s of LOG_SKILLS) assert.ok(lines(path.join(dir, 'logs', s, 'log.md')).length >= 5);
   fs.appendFileSync(path.join(dir, 'logs', 'keywords', 'log.md'), '| kept |\n');
   assert.deepEqual(createLogFolders(dir), []);
   assert.match(fs.readFileSync(path.join(dir, 'logs', 'keywords', 'log.md'), 'utf8'), /\| kept \|/);
-  assert.ok(ensureGitignore(dir, IGNORED).includes('logs/'));
+  assert.ok(ensureGitignore(dir, IGNORED).includes('/logs/'));
+  assert.deepEqual(ensureGitignore(dir, ['logs/']), [], 'an editor who already has logs/ is not given a second line');
 });
 
 test('init does not create any agent folder for logs', () => {
   const dir = tmp();
   createLogFolders(dir);
   assert.deepEqual(fs.readdirSync(dir), ['logs']);
+});
+
+test('flags keep every "=" after the first, so links and notes are not cut', () => {
+  const { flags } = parseArgs(['add', '--draft=https://x.test/wp-admin/post.php?post=12&action=edit', '--notes=a=b', '--force']);
+  assert.equal(flags.draft, 'https://x.test/wp-admin/post.php?post=12&action=edit');
+  assert.equal(flags.notes, 'a=b');
+  assert.equal(flags.force, true);
+});
+
+test('add: an optional flag given empty counts as left out; a required one still fails', async () => {
+  const dir = tmp();
+  await quiet(() => log({ args: ['add', 'draft-recipe'], flags: { title: 'Cake', status: 'done', path: 'p', draft: '', notes: '' }, cwd: dir }));
+  assert.match(lines(path.join(dir, 'logs', 'draft-recipe', 'log.md')).at(-1), /\| not posted \|  \|$/);
+  await assert.rejects(() => log({ args: ['add', 'keywords'], flags: { title: '', status: 'done', path: 'p' }, cwd: dir }), /Missing a value for --title/);
+});
+
+test('add: "not made" is only a status for images and videos', async () => {
+  const dir = tmp();
+  const f = { title: 'T', status: 'not made', path: 'p' };
+  await assert.rejects(() => log({ args: ['add', 'keywords'], flags: f, cwd: dir }), /--status must be one of: done, partly done, failed\./);
+  await assert.rejects(() => log({ args: ['add', 'draft-recipe'], flags: f, cwd: dir }), /--status must be/);
+  await quiet(() => log({ args: ['add', 'videos'], flags: { ...f, type: 'Story' }, cwd: dir }));
+});
+
+test('images: --only logs just the images that were re-rendered, and rejects unknown roles', async () => {
+  const dir = tmp();
+  const target = recipe(dir, { made: ROLE_NAMES });
+  const { out } = await quiet(() => log({ args: ['images', target], flags: { only: 'pinterest,story' }, cwd: dir }));
+  assert.equal(JSON.parse(out).logged, 2);
+  const l = lines(path.join(dir, 'logs', 'images', 'log.md')).filter((x) => x.startsWith('| Chocolate Cake'));
+  assert.deepEqual(l.map((x) => x.split(' | ')[3]), ['Pinterest pin', 'Instagram story']);
+  await assert.rejects(() => log({ args: ['images', target], flags: { only: 'banner' }, cwd: dir }), /Unknown role/);
 });
