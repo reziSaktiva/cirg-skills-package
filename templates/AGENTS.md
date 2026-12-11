@@ -24,7 +24,7 @@ Skills are in the agent's skills folder (for example `.claude/skills`). Say what
 - "do keyword research" -> `cirg-keyword-research`
 - "draft a post for this recipe" -> `cirg-recipe-draft`
 - "make the images for this folder" -> `cirg-image-edit`
-- "make the reel and story" -> `cirg-video-edit`
+- "make the reel and story" -> `cirg-video-edit` is unfinished: tell the editor video editing is not ready yet and do not run it
 
 Guides for the editor are in `guides/` (start with `guides/START-HERE.md`).
 

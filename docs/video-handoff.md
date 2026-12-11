@@ -1,5 +1,7 @@
 # Video skill handoff
 
+**Status: unfinished.** The skill is marked unfinished in `SKILL.md`, the README and `templates/AGENTS.md`. It will be finished in a later PR; remove those markers then.
+
 Everything needed to continue `cirg-video-edit` on another computer. Written 2026-12-07. Decisions are in `CONTEXT.md` (terms) and [ADR 0014](adr/0014-video-engine-bundled-ffmpeg.md); this file is the status and the to-do list.
 
 ## What the admin wants

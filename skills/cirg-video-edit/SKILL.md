@@ -1,9 +1,11 @@
 ---
 name: cirg-video-edit
-description: Turn an editor's raw side and top cooking videos into one reel/TikTok video (up to 59s, with step captions, the footage's own sound and music) and one story video (up to 30s), cutting out the parts that are not needed, for one recipe or a whole folder of recipes, or changing a video already made. Use when an editor sends a folder of raw videos and asks for the reel, TikTok or story.
+description: UNFINISHED, still being built: do not offer it to editors yet. Turn an editor's raw side and top cooking videos into one reel/TikTok video (up to 59s, with step captions, the footage's own sound and music) and one story video (up to 30s), cutting out the parts that are not needed, for one recipe or a whole folder of recipes, or changing a video already made. Use when an editor sends a folder of raw videos and asks for the reel, TikTok or story.
 ---
 
 # CIRG Video Edit
+
+> **Unfinished skill.** The video skill is still being built and finished in a later PR. If an editor asks for a reel or story, tell them in one sentence that video editing is not ready yet and that the team is finishing it, and do not run `cirg video`. Only continue if the person asks you to test or work on this skill itself.
 
 The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. You watch the raw footage, choose what to keep and write the cut plan. The `cirg video` command cuts, joins and exports exactly what the plan says. You never change the original videos and never upload anything.
 
