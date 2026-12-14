@@ -18,7 +18,7 @@ Usage:
   cirg video plan <folder> | frames [plan] [--rendered] | apply [plan] [--only=reel,story]
                                           Cut raw side and top clips into a reel and a story
   cirg log add <skill> --title=... --status=... --path=...   Add a row to logs/<skill>/log.md
-  cirg log images <results/images/recipe>                    Log every image of a recipe, one row each
+  cirg log images <projects/recipe>                          Log every image of a recipe, one row each
   cirg wp validate | create-draft <file>   Check a draft file, then save it to WordPress as a draft
 `;
 

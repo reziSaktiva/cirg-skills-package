@@ -36,9 +36,9 @@ Sizes come from `skills/cirg-image-edit/references/formats.md`.
 
 ## Folder layout
 
-One recipe: put the photos directly in a folder. Several recipes: one subfolder per recipe, named after the recipe, inside one parent folder. Then say "make the images for this folder of photos" and give the folder. That is all it needs: it picks the photos and makes everything, then shows you one sheet with all the images and asks if you are happy.
+Put each recipe's photos in its own folder in `footage/`, named after the focus keyword: `footage/air-fryer-garlic-bread/`. Several recipes: one folder each, side by side in `footage/`. Then say "make the images for this recipe" (or give another folder if your photos are elsewhere). That is all it needs: it picks the photos and makes everything, then shows you one sheet with all the images and asks if you are happy.
 
-Output goes to `results/images/<recipe>/`, with a `contact-sheet.jpg` showing all eight images side by side.
+Each image goes to its own folder, `output/<recipe>/images/<image>/v-1/`, with the photo, crop and text that made it in `assets/`. When you ask for a change, only the changed image gets a new version (`v-2`, `v-3`, ...) and the old one is kept. `output/<recipe>/images/contact-sheet.jpg` shows the newest of all eight side by side. Your photos in `footage/` are never changed.
 
 ## Making only some images, or changing one
 

@@ -1,0 +1,50 @@
+// Where the tools read and write, in one place (ADR 0023):
+//   footage/<recipe>/            raw photos, clips and voice-over: only read, never written
+//   projects/<recipe>/           working material (plans, the draft JSON), overwritten in place
+//   output/<recipe>/             finished work; images and videos keep every version in v-N/
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const FOOTAGE = 'footage';
+export const PROJECTS = 'projects';
+export const OUTPUT = 'output';
+
+export const slugify = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** projects/<recipe>/<...parts>, relative to the work folder. */
+export const projectPath = (recipe, ...parts) => path.join(PROJECTS, recipe, ...parts);
+/** output/<recipe>/<...parts>, relative to the work folder. */
+export const outputPath = (recipe, ...parts) => path.join(OUTPUT, recipe, ...parts);
+
+export const KEYWORD_RUNS = path.join(PROJECTS, 'keyword-research');
+export const KEYWORD_INDEX = path.join(OUTPUT, 'keywords-research.md');
+export const draftFile = (recipe) => projectPath(recipe, 'draft', 'draft.json');
+
+const VERSION = /^v-(\d+)$/;
+
+/** The version numbers in a type folder (output/<recipe>/images/<type>), smallest first. */
+export function versions(typeDir) {
+  if (!fs.existsSync(typeDir)) return [];
+  return fs.readdirSync(typeDir, { withFileTypes: true })
+    .map((e) => e.isDirectory() && VERSION.exec(e.name))
+    .filter(Boolean)
+    .map((m) => Number(m[1]))
+    .sort((a, b) => a - b);
+}
+
+/** The newest v-N folder, or null when nothing was made yet. The highest number is always the latest. */
+export function latestVersion(typeDir) {
+  const v = versions(typeDir);
+  return v.length ? path.join(typeDir, `v-${v[v.length - 1]}`) : null;
+}
+
+/** Makes and returns the next v-N folder. Old versions are never touched. */
+export function newVersion(typeDir) {
+  const v = versions(typeDir);
+  const dir = path.join(typeDir, `v-${(v[v.length - 1] ?? 0) + 1}`);
+  fs.mkdirSync(path.join(dir, 'assets'), { recursive: true });
+  return dir;
+}
+
+/** Removes a version folder whose render failed, so no empty version is left and the highest number stays the latest. */
+export const dropVersion = (dir) => fs.rmSync(dir, { recursive: true, force: true });

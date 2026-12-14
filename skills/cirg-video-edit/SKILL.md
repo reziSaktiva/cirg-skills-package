@@ -9,7 +9,7 @@ description: UNFINISHED, still being built: do not offer it to editors yet. Turn
 
 The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. You watch the raw footage, choose what to keep and write the cut plan. The `cirg video` command cuts, joins and exports exactly what the plan says. You never change the original videos and never upload anything.
 
-The reel gets step captions, ingredient labels, an end card ("For more recipes, visit our website", then COOKITREALGOOD.COM: text only, no logo), the raw clips' own sound and one music track. The story is cuts plus an optional music track for now: its voice-over and word-by-word subtitles are not built yet. Say so if the editor asks for them, and offer the story without them. There is no whoosh or separate sound-effect layer: the "effects" in the team's reel are the raw clips' own sound.
+The reel gets step captions, ingredient labels, an end card ("For more recipes, visit our website", then COOKITREALGOOD.COM: text only, no logo), the raw clips' own sound and one music track. The story is cuts plus the team's recorded voice-over (from the footage folder) and an optional music track; its word-by-word subtitles are not built yet. Say so if the editor asks for them, and offer the story without them. Either video can carry sound effects from `assets/sfx/` (a whoosh on a fast cut, a pop on a label).
 
 ## Files
 
@@ -34,15 +34,15 @@ Ask one question per message, then stop and wait. Always ask with your question 
 | --- | --- | --- |
 | New run | A footage folder with `side/` and `top/`, no plan yet. | Steps 1 to 5. |
 | Bulk run | A folder with one subfolder per recipe. | Steps 1 to 5 for every recipe, one summary table and one question set. |
-| Edit | `results/videos/<recipe>/cut-plan.json` exists and the editor wants a change. | Go to "Editing an existing run". Never run `plan` again. |
+| Edit | `projects/<recipe>/videos/cut-plan.json` exists and the editor wants a change. | Go to "Editing an existing run". Never run `plan` again. |
 
 If it is unclear, ask "What would you like to do?" with clickable options: "Make the reel and the story" (Recommended), "Make only the reel", "Make only the story", "Change a video I already made".
 
 ## Step 1. Plan
 
-If the editor has not named a footage folder, ask for it as the only question (offer folders that contain `side/` or `top/` as options, never `guides`, `results`, `node_modules` or hidden folders).
+If the editor has not named a footage folder and `footage/` has no clips, ask for it as the only question (offer folders that contain `side/` or `top/` as options, never `guides`, `output`, `projects`, `node_modules` or hidden folders). The usual place is `footage/<recipe>/`, named after the focus keyword, with `side/`, `top/` and the voice-over (`voiceover.m4a`); `plan` reads `footage/` when no folder is given.
 
-Run `npm run cirg:video -- plan <folder>` (the `--` is needed so npm passes flags on to cirg). It lists every clip with its length and size and writes `results/videos/<recipe>/cut-plan.json`. Read `notes` and `needsInput` in the result. If the order note says filename order and recording time differ, ask which order is the cooking order, then reorder by writing the segments in that order. If it says a clip is landscape or has sound, no question is needed: landscape is cropped to vertical, the reel keeps the clips' sound and the story drops it.
+Run `npm run cirg:video -- plan <folder>` (the `--` is needed so npm passes flags on to cirg). It lists every clip with its length and size, finds the voice-over, and writes `projects/<recipe>/videos/cut-plan.json`. Read `notes` and `needsInput` in the result. If the order note says filename order and recording time differ, ask which order is the cooking order, then reorder by writing the segments in that order. If it says a clip is landscape or has sound, no question is needed: landscape is cropped to vertical, the reel keeps the clips' sound and the story drops it. If it says there is no voice-over file, tell the editor in one sentence that the story is made without one until they add it to the footage folder.
 
 If the command says a plan already exists, that recipe was done before: ask whether to change it (Edit mode) or start over (`--force`).
 
@@ -58,7 +58,7 @@ Also write `outputs.reel.captions` (format in `references/cut-plan.md`, wording 
 
 ## Step 4. Render
 
-Run `npm run cirg:video -- apply <planFile or results/videos>` (add `--only=reel` or `--only=story` for one). It writes `results/videos/<recipe>/reel.mp4` and `story.mp4` (H.264, 1080x1920, 30fps; the reel has captions and sound). If it lists `problems`, fix the plan and run again. If an output fails, the result says why in `failed`.
+Run `npm run cirg:video -- apply <planFile or projects>` (add `--only=reel` or `--only=story` for one). Each render is a new **version**: `output/<recipe>/videos/reel/v-N/reel.mp4` and `.../story/v-N/story.mp4` (H.264, 1080x1920, 30fps), with what made it (clip parts, music, sound effects, voice-over, captions, the cut plan) in `v-N/assets/`. Earlier versions stay; the highest number is the newest. If it lists `problems`, fix the plan and run again. If an output fails, the result says why in `failed`.
 
 ## Step 5. Check and report
 
@@ -82,5 +82,7 @@ The plan file holds every choice, so change only what was asked, then render onl
 | the crop cuts something off | that segment's `crop` | `apply <plan> --only=<output>` |
 | change a caption's wording or timing | `captions` of that output | `apply <plan> --only=<output>` |
 | change the music, or make it louder or quieter | `music`, `musicLoudness` of that output | `apply <plan> --only=<output>` |
+| add, move or remove a sound effect | `sfx` of that output | `apply <plan> --only=<output>` |
+| a new voice-over recording | put the file in the footage folder and set the story's `voiceover` to its name | `apply <plan> --only=story` |
 
-Ask for the missing detail with one question. If the request is vague ("make it better"), ask what is wrong: 1. Too long or too slow 2. A step is missing or in the wrong place 3. The picture is cut off. After rendering, check the result and tell the editor which files changed.
+Ask for the missing detail with one question. If the request is vague ("make it better"), ask what is wrong: 1. Too long or too slow 2. A step is missing or in the wrong place 3. The picture is cut off. After rendering, check the result and tell the editor which video got a new version (the `version` and `file` in the output; the old version is kept).

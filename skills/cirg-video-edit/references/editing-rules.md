@@ -54,12 +54,12 @@ Write them from the recipe, never invent amounts or temperatures: use what the e
 
 ## Sound
 
-- **Reel**: each segment keeps its own sound from the raw clip (cooking noises, hands, buttons); a segment sped up more than 2x is muted. Music from `assets/music/` goes under it (see the skill's Step 6). There is no whoosh or separate effects layer.
-- **Story**: no clip sound. Voice-over and word-by-word subtitles are not built yet; the story gets only an optional music track.
+- **Reel**: each segment keeps its own sound from the raw clip (cooking noises, hands, buttons); a segment sped up more than 2x is muted. Music from `assets/music/` goes under it (see the skill's Step 6). The team's reel has one whip-pan blur just before the plated dish: put `whoosh.m4a` from `assets/sfx/` on it, starting about 0.2s before the cut. Add effects only where the picture has a matching fast cut or a label popping in.
+- **Story**: no clip sound. The team records the voice-over and puts it in the footage folder (`voiceover.m4a`); `plan` picks it up and `apply` lays it over the cuts, so time the cuts to the spoken steps. The voice-over speaks US units (360°F) even when the machine's display shows °C. An optional music track goes under it.
 
 ## Not built yet
 
-The story's voice-over and word-by-word subtitles (they are written from the same script as the story's cuts; the voice source is undecided). The story ends on the plate for its last seconds so its end card can go on top later.
+The story's word-by-word subtitles (capitals, key words in yellow, from the voice-over script). The story ends on the plate for its last seconds so its end card can go on top later.
 
 ## Framing
 

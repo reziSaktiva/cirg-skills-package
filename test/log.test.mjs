@@ -28,29 +28,29 @@ test('each skill has its own columns; cost, draft link and type only where asked
 
 test('appendRows makes the file with a header and adds rows in local time, newest last', () => {
   const dir = tmp();
-  const file = appendRows(dir, 'keywords', [{ title: 'A', status: 'done', 'path results': 'results/keywords/a.csv', cost: 'x', notes: '' }], NOW);
+  const file = appendRows(dir, 'keywords', [{ title: 'A', status: 'done', 'path results': 'output/keywords-research.md', cost: 'x', notes: '' }], NOW);
   appendRows(dir, 'keywords', [{ title: 'B | with pipe\nand newline', status: 'done', 'path results': 'p', cost: '', notes: 'n' }], NOW);
   const l = lines(file);
   assert.equal(l[0], '# Keyword research log');
   assert.equal(l.at(-4), '| title | date | time | status | path results | cost | notes |');
-  assert.equal(l.at(-2), '| A | 2026-12-11 | 09:05 | done | results/keywords/a.csv | x |  |');
+  assert.equal(l.at(-2), '| A | 2026-12-11 | 09:05 | done | output/keywords-research.md | x |  |');
   assert.equal(l.at(-1), '| B \\| with pipe and newline | 2026-12-11 | 09:05 | done | p |  | n |');
   assert.equal(file, path.join(dir, 'logs', 'keywords', 'log.md'));
 });
 
 test('add: keywords cost is shown as an estimate in units, and blank when not given', async () => {
   const dir = tmp();
-  await quiet(() => log({ args: ['add', 'keywords'], flags: { title: '12 keywords', status: 'done', path: 'results/keywords/x.csv', units: '1400', notes: 'Notion: yes' }, cwd: dir }));
-  await quiet(() => log({ args: ['add', 'keywords'], flags: { title: 'none', status: 'failed', path: 'results/keywords/', notes: 'Ahrefs key missing' }, cwd: dir }));
+  await quiet(() => log({ args: ['add', 'keywords'], flags: { title: '12 keywords', status: 'done', path: 'output/keywords-research.md', units: '1400', notes: 'Notion: yes' }, cwd: dir }));
+  await quiet(() => log({ args: ['add', 'keywords'], flags: { title: 'none', status: 'failed', path: 'output/', notes: 'Ahrefs key missing' }, cwd: dir }));
   const l = lines(path.join(dir, 'logs', 'keywords', 'log.md'));
   assert.match(l.at(-2), /\| about 1,400 Ahrefs units \(estimate\) \| Notion: yes \|$/);
-  assert.match(l.at(-1), /\| failed \| results\/keywords\/ \|  \| Ahrefs key missing \|$/);
+  assert.match(l.at(-1), /\| failed \| output\/ \|  \| Ahrefs key missing \|$/);
 });
 
 test('add: draft-recipe shows the WordPress link, or "not posted" when none was made', async () => {
   const dir = tmp();
-  await quiet(() => log({ args: ['add', 'draft-recipe'], flags: { title: 'Stir fry', status: 'done', path: 'results/drafts/stir-fry.md', draft: 'https://wp.example/edit/1' }, cwd: dir }));
-  await quiet(() => log({ args: ['add', 'draft-recipe'], flags: { title: 'Soup', status: 'done', path: 'results/drafts/soup.md' }, cwd: dir }));
+  await quiet(() => log({ args: ['add', 'draft-recipe'], flags: { title: 'Stir fry', status: 'done', path: 'output/stir-fry/article-draft.md', draft: 'https://wp.example/edit/1' }, cwd: dir }));
+  await quiet(() => log({ args: ['add', 'draft-recipe'], flags: { title: 'Soup', status: 'done', path: 'output/soup/article-draft.md' }, cwd: dir }));
   const l = lines(path.join(dir, 'logs', 'draft-recipe', 'log.md'));
   assert.match(l.at(-2), /\| https:\/\/wp\.example\/edit\/1 \|/);
   assert.match(l.at(-1), /\| not posted \|/);
@@ -73,18 +73,25 @@ test('add: refuses wrong columns, bad status, missing facts and unknown skills',
 
 test('add: videos rows carry the type, and an absolute path is stored relative to the folder', async () => {
   const dir = tmp();
-  await quiet(() => log({ args: ['add', 'videos'], flags: { title: 'Garlic bread', type: 'Reel', status: 'done', path: path.join(dir, 'results', 'videos', 'gb', 'reel.mp4') }, cwd: dir }));
-  assert.match(lines(path.join(dir, 'logs', 'videos', 'log.md')).at(-1), /^\| Garlic bread \| \d{4}-\d{2}-\d{2} \| \d{2}:\d{2} \| Reel \| done \| results\/videos\/gb\/reel\.mp4 \|  \|$/);
+  await quiet(() => log({ args: ['add', 'videos'], flags: { title: 'Garlic bread', type: 'Reel', status: 'done', path: path.join(dir, 'output', 'gb', 'videos', 'reel', 'v-1', 'reel.mp4') }, cwd: dir }));
+  assert.match(lines(path.join(dir, 'logs', 'videos', 'log.md')).at(-1), /^\| Garlic bread \| \d{4}-\d{2}-\d{2} \| \d{2}:\d{2} \| Reel \| done \| output\/gb\/videos\/reel\/v-1\/reel\.mp4 \|  \|$/);
 });
 
+// Plan and report in projects/cake/images/; images in output/cake/images/<type>/v-N/ (pinterest has two versions).
 function recipe(dir, { made, warnings = {}, sourceless = [] }) {
-  const out = path.join(dir, 'results', 'images', 'cake');
-  fs.mkdirSync(out, { recursive: true });
+  const work = path.join(dir, 'projects', 'cake', 'images');
+  fs.mkdirSync(work, { recursive: true });
   const outputs = Object.fromEntries(ROLE_NAMES.map((r) => [r, { source: sourceless.includes(r) ? null : 'a.jpg' }]));
-  fs.writeFileSync(path.join(out, 'crop-plan.json'), JSON.stringify({ recipe: 'cake', title: 'Chocolate Cake', outputs }));
-  for (const r of made) fs.writeFileSync(path.join(out, `${r}.jpg`), 'x');
-  fs.writeFileSync(path.join(out, 'render-report.json'), JSON.stringify(warnings));
-  return 'results/images/cake';
+  fs.writeFileSync(path.join(work, 'crop-plan.json'), JSON.stringify({ recipe: 'cake', title: 'Chocolate Cake', outputs }));
+  for (const r of made) {
+    for (const v of r === 'pinterest' ? [1, 2] : [1]) {
+      const vdir = path.join(dir, 'output', 'cake', 'images', r, `v-${v}`);
+      fs.mkdirSync(vdir, { recursive: true });
+      fs.writeFileSync(path.join(vdir, `${r}.jpg`), 'x');
+    }
+  }
+  fs.writeFileSync(path.join(work, 'render-report.json'), JSON.stringify(warnings));
+  return 'projects/cake';
 }
 
 test('images: one row per image with its purpose name; left-out images are logged as not made', () => {
@@ -97,12 +104,12 @@ test('images: one row per image with its purpose name; left-out images are logge
   assert.ok(rows.every((r) => r.title === 'Chocolate Cake'));
   const pin = rows.find((r) => r.type === 'Pinterest pin');
   assert.equal(pin.status, 'done');
-  assert.equal(pin['path results'], 'results/images/cake/pinterest.jpg');
+  assert.equal(pin['path results'], 'output/cake/images/pinterest/v-2/pinterest.jpg'); // the newest version
   assert.match(pin.notes, /^the cropped area is smaller/); // role name dropped from the note
   const ing = rows.find((r) => r.type === 'Ingredient');
   assert.equal(ing.status, 'not made');
   assert.match(ing.notes, /No photo of the right kind/);
-  assert.equal(ing['path results'], 'results/images/cake/');
+  assert.equal(ing['path results'], 'output/cake/images/ingredient/');
   assert.ok(rows.every((r) => !ROLE_NAMES.includes(r.type) && !r.notes.includes('pinterest-hidden')), 'role names never reach the type or notes');
 });
 
@@ -113,7 +120,7 @@ test('images: the command logs every image and reports how many were not made', 
   assert.equal(code, 0);
   assert.deepEqual(JSON.parse(out), { logged: 8, notMade: 6, file: 'logs/images/log.md' });
   assert.equal(lines(path.join(dir, 'logs', 'images', 'log.md')).filter((l) => l.startsWith('| Chocolate Cake')).length, 8);
-  await assert.rejects(() => log({ args: ['images', 'results/images/missing'], flags: {}, cwd: dir }), /No crop-plan\.json/);
+  await assert.rejects(() => log({ args: ['images', 'projects/missing'], flags: {}, cwd: dir }), /No crop-plan\.json/);
 });
 
 test('init: logs/ is gitignored, the four log files are made once, and the script exists', () => {

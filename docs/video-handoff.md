@@ -18,15 +18,15 @@ Examples the admin gave (Air Fryer Garlic Bread, both 1080x1920, 30fps): a 59s r
 - v1 is **silent with hard cuts**: no captions, voice-over, SFX, whoosh or end card yet.
 - The step-by-step images the admin mentioned are **not** used by the video skill. They go to WordPress later (separate piece of work).
 - The agent watches the footage (contact sheets plus scene-change times), writes a reviewable `cut-plan.json`, and `cirg video apply` renders exactly that (same plan-then-apply idea as `cirg images`, ADR 0012). Changes mean editing the plan and rendering again, never re-analysing.
-- Output: `results/videos/<recipe>/reel.mp4` and `story.mp4`, H.264, 1080x1920, 30fps, no audio.
+- Output (since ADR 0023): `output/<recipe>/videos/<reel|story>/v-N/<reel|story>.mp4`, H.264, 1080x1920, 30fps, with what made each version in `v-N/assets/`; the cut plan lives in `projects/<recipe>/videos/`.
 - One footage folder or a parent folder of many (bulk). Names: skill `cirg-video-edit`, command `cirg video`.
 - ffmpeg is bundled with the package (`ffmpeg-static`), never the machine's own (ADR 0014).
 
 ## What is built (branch `feat/video-edit-command`)
 
 - `src/video/` (`ffmpeg.mjs` probe and run, `plan.mjs` folder finding, plan building and validation, `render.mjs` cropping, segment rendering, joining, contact sheets) and `src/commands/video.mjs` (`plan`, `frames [--rendered]`, `apply [--only=reel,story]`).
-- `skills/cirg-video-edit/` (`SKILL.md`, `references/cut-plan.md`, `references/editing-rules.md`, `results-README.md`).
-- Wiring: `cli.mjs` help and command, `cirg:video` npm script in `init.mjs`, `results/videos/` README, `services.mjs`.
+- `skills/cirg-video-edit/` (`SKILL.md`, `references/cut-plan.md`, `references/editing-rules.md`, `output-README.md`).
+- Wiring: `cli.mjs` help and command, `cirg:video` npm script in `init.mjs`, `output/README.md` section, `services.mjs`.
 - `test/video.test.mjs` (clips are generated with ffmpeg; no real footage needed). Smoke-tested on the two example videos (vertical H.264 and HEVC).
 
 ## Assumptions checked against real raw footage

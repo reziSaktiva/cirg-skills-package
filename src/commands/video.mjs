@@ -1,55 +1,92 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildPlan, findFootageFolders, planDuration, recipeSlug, strayClipFolders, validatePlan, OUTPUTS } from '../video/plan.mjs';
+import { buildPlan, findFootageFolders, planDuration, recipeSlug, strayClipFolders, validatePlan, MUSIC_DIR, SFX_DIR, OUTPUTS } from '../video/plan.mjs';
 import { probe } from '../video/ffmpeg.mjs';
 import { clipSheet, renderOutput } from '../video/render.mjs';
+import { FOOTAGE, PROJECTS, dropVersion, latestVersion, newVersion, outputPath, projectPath } from '../paths.mjs';
 
-const OUT_ROOT = path.join('results', 'videos');
+// The cut plan and the clip contact sheets are working files: projects/<recipe>/videos/. Finished videos are
+// versioned: output/<recipe>/videos/<type>/v-N/<type>.mp4 with what went into them in v-N/assets/.
 const PLAN_FILE = 'cut-plan.json';
 const usage = (what) => `Usage: cirg video ${what}`;
+const planDir = (cwd, recipe) => path.join(cwd, projectPath(recipe, 'videos'));
+const videoTypeDir = (cwd, recipe, name) => path.join(cwd, outputPath(recipe, 'videos', name));
+/** The newest video of one type, or null when it was never made. */
+export function latestVideo(cwd, recipe, name) {
+  const v = latestVersion(videoTypeDir(cwd, recipe, name));
+  const file = v && path.join(v, `${name}.mp4`);
+  return file && fs.existsSync(file) ? file : null;
+}
 
+// A plan file, a folder with one (projects/<recipe>/videos), a recipe folder (projects/<recipe>), or projects/ itself.
 function findPlans(target) {
   if (fs.statSync(target).isFile()) return [target];
-  const direct = path.join(target, PLAN_FILE);
-  if (fs.existsSync(direct)) return [direct];
+  for (const direct of [path.join(target, PLAN_FILE), path.join(target, 'videos', PLAN_FILE)]) if (fs.existsSync(direct)) return [direct];
   return fs.readdirSync(target, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && fs.existsSync(path.join(target, e.name, PLAN_FILE)))
-    .map((e) => path.join(target, e.name, PLAN_FILE))
+    .filter((e) => e.isDirectory())
+    .map((e) => path.join(target, e.name, 'videos', PLAN_FILE))
+    .filter((f) => fs.existsSync(f))
     .sort();
 }
 
+const srtTime = (t) => {
+  const ms = Math.round(t * 1000);
+  const p = (n, w = 2) => String(n).padStart(w, '0');
+  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`;
+};
+export const toSrt = (captions) => captions.map((c, i) => `${i + 1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n`).join('\n');
+
+// What made one version, kept next to it so it can be checked or made again.
+function writeAssets(dir, p, name, sourceRoot) {
+  const o = p.outputs[name];
+  const assets = path.join(dir, 'assets');
+  fs.writeFileSync(path.join(assets, PLAN_FILE), JSON.stringify(p, null, 2));
+  if (o.captions?.length) {
+    fs.writeFileSync(path.join(assets, 'captions.json'), JSON.stringify(o.captions, null, 2));
+    fs.writeFileSync(path.join(assets, 'subtitles.srt'), toSrt(o.captions));
+  }
+  if (o.music) fs.copyFileSync(path.join(MUSIC_DIR, o.music), path.join(assets, `music-${o.music}`));
+  if (o.voiceover) fs.copyFileSync(path.join(sourceRoot, o.voiceover), path.join(assets, o.voiceover));
+  const fx = [...new Set((o.sfx ?? []).map((x) => x.file))];
+  if (fx.length) {
+    fs.mkdirSync(path.join(assets, 'sfx'), { recursive: true });
+    for (const f of fx) fs.copyFileSync(path.join(SFX_DIR, f), path.join(assets, 'sfx', f));
+  }
+}
+
 async function plan({ args, flags, cwd }) {
-  if (!args[0]) throw new Error(usage('plan <footage-folder>   (one recipe with side/ and top/, or a folder of recipe folders)'));
-  const dir = path.resolve(cwd, args[0]);
-  if (!fs.existsSync(dir)) throw new Error(`Folder not found: ${args[0]}`);
+  const given = args[0] ?? (fs.existsSync(path.join(cwd, FOOTAGE)) ? FOOTAGE : null);
+  if (!given) throw new Error(usage('plan [footage-folder]   (one recipe with side/ and top/, or a folder of recipe folders; default footage/)'));
+  const dir = path.resolve(cwd, given);
+  if (!fs.existsSync(dir)) throw new Error(`Folder not found: ${given}`);
   const folders = findFootageFolders(dir);
-  if (!folders.length) throw new Error(`No video clips found in side/ or top/ inside ${args[0]} or its subfolders.`);
+  if (!folders.length) throw new Error(`No video clips found in side/ or top/ inside ${given} or its subfolders.`);
   const slugs = folders.map((f, i) => recipeSlug(f) || `recipe-${i + 1}`);
   const dupes = slugs.filter((s, i) => slugs.indexOf(s) !== i);
   if (dupes.length) throw new Error(`Two folders make the same recipe name (${[...new Set(dupes)].join(', ')}). Rename one.`);
   if (!flags.force) {
-    const existing = slugs.filter((s) => fs.existsSync(path.join(cwd, OUT_ROOT, s, PLAN_FILE)));
+    const existing = slugs.filter((s) => fs.existsSync(path.join(planDir(cwd, s), PLAN_FILE)));
     if (existing.length) throw new Error(`A cut plan already exists for: ${existing.join(', ')}. Planning again would erase its choices. Use --force to start over.`);
   }
   const recipes = [];
   for (const [i, f] of folders.entries()) {
     const p = await buildPlan(f, cwd, slugs[i]);
-    const outDir = path.join(cwd, OUT_ROOT, p.recipe);
-    // Starting over: drop videos and contact sheets that belong to the old plan.
-    if (flags.force) for (const old of [...Object.keys(OUTPUTS).map((n) => `${n}.mp4`), 'frames']) fs.rmSync(path.join(outDir, old), { recursive: true, force: true });
+    const outDir = planDir(cwd, p.recipe);
+    // Starting over: drop the contact sheets of the old plan. Finished versions in output/ are never deleted.
+    if (flags.force) fs.rmSync(path.join(outDir, 'frames'), { recursive: true, force: true });
     fs.mkdirSync(outDir, { recursive: true });
     const planFile = path.join(outDir, PLAN_FILE);
     fs.writeFileSync(planFile, JSON.stringify(p, null, 2));
     const stray = strayClipFolders(f);
     recipes.push({ recipe: p.recipe, planFile: path.relative(cwd, planFile), clips: p.clips.length, seconds: Math.round(p.clips.reduce((t, c) => t + c.duration, 0)), notes: p.notes, ...(stray.length ? { needsInput: stray.map((s) => `Clips in "${s}/" are neither side nor top. Ask what they are.`) } : {}) });
   }
-  console.log(JSON.stringify({ recipes, nextStep: 'Run: npm run cirg:video -- frames <planFile>. View the contact sheets, fill outputs.reel.segments and outputs.story.segments in the plan, then: npm run cirg:video -- apply <planFile or results/videos>' }, null, 2));
+  console.log(JSON.stringify({ recipes, nextStep: 'Run: npm run cirg:video -- frames <planFile>. View the contact sheets, fill outputs.reel.segments and outputs.story.segments in the plan, then: npm run cirg:video -- apply <planFile or projects>' }, null, 2));
   return 0;
 }
 
 async function frames({ args, flags, cwd }) {
-  const target = path.resolve(cwd, args[0] ?? OUT_ROOT);
-  if (!fs.existsSync(target)) throw new Error(`Not found: ${args[0] ?? OUT_ROOT}. Run: npm run cirg:video -- plan <footage-folder>`);
+  const target = path.resolve(cwd, args[0] ?? PROJECTS);
+  if (!fs.existsSync(target)) throw new Error(`Not found: ${args[0] ?? PROJECTS}. Run: npm run cirg:video -- plan <footage-folder>`);
   const plans = findPlans(target);
   if (!plans.length) throw new Error(`No ${PLAN_FILE} under ${path.relative(cwd, target) || '.'}. Run: npm run cirg:video -- plan <footage-folder>`);
   const results = [];
@@ -63,14 +100,15 @@ async function frames({ args, flags, cwd }) {
       out.push({ clip: `${c.angle}/${c.file}`, seconds: c.duration, sheet: path.relative(cwd, sheet), secondsPerTile: interval, tilesPerRow: 6, sceneChangesAt: scenes });
     }
     if (flags.rendered) {
-      // The finished videos, so the cuts can be checked by eye after `apply`.
+      // The newest finished videos, so the cuts can be checked by eye after `apply`.
       for (const name of Object.keys(OUTPUTS)) {
-        const file = path.join(path.dirname(f), `${name}.mp4`);
-        if (!fs.existsSync(file)) continue;
+        const file = latestVideo(cwd, p.recipe, name);
+        if (!file) continue;
         const info = await probe(file);
-        const sheet = path.join(path.dirname(f), 'frames', `finished-${name}.jpg`);
+        const version = path.basename(path.dirname(file));
+        const sheet = path.join(path.dirname(f), 'frames', `finished-${name}-${version}.jpg`);
         const { interval } = await clipSheet(file, info, sheet, { scenes: false });
-        out.push({ clip: `${name}.mp4 (finished)`, seconds: info.duration, size: `${info.width}x${info.height}`, sheet: path.relative(cwd, sheet), secondsPerTile: interval, tilesPerRow: 6 });
+        out.push({ clip: `${path.relative(cwd, file).split(path.sep).join('/')} (finished)`, seconds: info.duration, size: `${info.width}x${info.height}`, sheet: path.relative(cwd, sheet), secondsPerTile: interval, tilesPerRow: 6 });
       }
     }
     results.push({ recipe: p.recipe, clips: out });
@@ -85,17 +123,21 @@ async function applyOne(planFile, cwd, only) {
   if (problems.length) return { recipe: p.recipe, ok: false, problems };
   const source = path.resolve(cwd, p.sourceDir);
   if (!fs.existsSync(source)) return { recipe: p.recipe, ok: false, problems: [`The footage folder "${p.sourceDir}" was not found from here. Run this from the folder where you ran plan (the work folder), or plan again.`] };
-  const outDir = path.dirname(planFile);
   const written = [];
   const skipped = [];
   const failed = [];
   for (const name of Object.keys(OUTPUTS)) {
     if (only && !only.includes(name)) continue;
-    if (!p.outputs?.[name]?.segments?.length) { skipped.push(name); continue; }
+    const o = p.outputs?.[name];
+    if (!o?.segments?.length) { skipped.push(name); continue; }
+    if (o.voiceover && !fs.existsSync(path.join(source, o.voiceover))) { failed.push({ output: name, error: `The voice-over "${o.voiceover}" is not in ${p.sourceDir}. Put it there or set "voiceover" to null.` }); continue; }
+    const dir = newVersion(videoTypeDir(cwd, p.recipe, name));
     try {
-      const file = await renderOutput(p, name, path.resolve(cwd, p.sourceDir), path.join(outDir, `${name}.mp4`));
-      written.push({ output: name, file: path.relative(cwd, file), seconds: Math.round(planDuration(p.outputs[name].segments) * 10) / 10, captions: p.outputs[name].captions?.length ?? 0, music: p.outputs[name].music ?? null });
+      const file = await renderOutput(p, name, source, path.join(dir, `${name}.mp4`), { clipsDir: path.join(dir, 'assets', 'clips') });
+      writeAssets(dir, p, name, source);
+      written.push({ output: name, version: path.basename(dir), file: path.relative(cwd, file), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0 });
     } catch (e) {
+      dropVersion(dir); // a failed render leaves no empty version behind
       failed.push({ output: name, error: e.message });
     }
   }
@@ -104,8 +146,8 @@ async function applyOne(planFile, cwd, only) {
 }
 
 async function apply({ args, flags, cwd }) {
-  const target = path.resolve(cwd, args[0] ?? OUT_ROOT);
-  if (!fs.existsSync(target)) throw new Error(`Not found: ${args[0] ?? OUT_ROOT}. Run: npm run cirg:video -- plan <footage-folder>`);
+  const target = path.resolve(cwd, args[0] ?? PROJECTS);
+  if (!fs.existsSync(target)) throw new Error(`Not found: ${args[0] ?? PROJECTS}. Run: npm run cirg:video -- plan <footage-folder>`);
   if (flags.only === true) throw new Error('Use --only=reel or --only=story (with an equals sign).');
   const only = typeof flags.only === 'string' ? flags.only.split(',').map((s) => s.trim()) : null;
   if (only) {
@@ -126,5 +168,5 @@ export default async function video(ctx) {
   if (sub === 'plan') return plan(rest);
   if (sub === 'frames') return frames(rest);
   if (sub === 'apply') return apply(rest);
-  throw new Error('Usage: cirg video plan <footage-folder> | cirg video frames [plan.json|folder] | cirg video apply [plan.json|folder] [--only=reel,story]');
+  throw new Error('Usage: cirg video plan [footage-folder] | cirg video frames [plan.json|folder] | cirg video apply [plan.json|folder] [--only=reel,story]');
 }

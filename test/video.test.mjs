@@ -10,6 +10,9 @@ import video from '../src/commands/video.mjs';
 import { check } from '../src/commands/check.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-vid-'));
+// The work-folder layout (ADR 0023): the cut plan in projects/<recipe>/videos/, versioned videos in output/<recipe>/videos/.
+const planPath = (cwd, slug) => path.join(cwd, 'projects', slug, 'videos', 'cut-plan.json');
+const videoPath = (cwd, slug, name, v = 1) => path.join(cwd, 'output', slug, 'videos', name, `v-${v}`, `${name}.mp4`);
 
 async function clip(file, { w = 320, h = 568, secs = 3, audio = false, madeAt = null } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -122,7 +125,7 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
   await clip(path.join(folder, 'side', 'b1.mp4'), { w: 640, h: 360, secs: 4, audio: true });
   const { code, out } = await quiet(() => video({ args: ['plan', 'footage/Garlic Bread'], flags: {}, cwd }));
   assert.equal(code, 0);
-  const planFile = path.join(cwd, 'results/videos/garlic-bread/cut-plan.json');
+  const planFile = planPath(cwd, 'garlic-bread');
   assert.ok(fs.existsSync(planFile));
   assert.match(out, /Some clips have sound/);
   const again = await video({ args: ['plan', 'footage/Garlic Bread'], flags: {}, cwd }).catch((e) => e.message);
@@ -139,14 +142,18 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
 
   const fr = await quiet(() => video({ args: ['frames', planFile], flags: {}, cwd }));
   assert.equal(fr.code, 0);
-  assert.ok(fs.existsSync(path.join(cwd, 'results/videos/garlic-bread/frames/top-a1.jpg')));
+  assert.ok(fs.existsSync(path.join(cwd, 'projects/garlic-bread/videos/frames/top-a1.jpg')));
 
-  const ap = await quiet(() => video({ args: ['apply', 'results/videos'], flags: {}, cwd }));
+  const ap = await quiet(() => video({ args: ['apply'], flags: {}, cwd }));
   assert.equal(ap.code, 0, ap.out);
   const res = JSON.parse(ap.out);
   assert.deepEqual(res[0].written.map((w) => w.output), ['reel']);
   assert.deepEqual(res[0].skipped, ['story']);
-  const reel = path.join(cwd, 'results/videos/garlic-bread/reel.mp4');
+  const reel = videoPath(cwd, 'garlic-bread', 'reel');
+  assert.equal(res[0].written[0].version, 'v-1');
+  const assets = path.join(cwd, 'output/garlic-bread/videos/reel/v-1/assets');
+  assert.deepEqual(fs.readdirSync(path.join(assets, 'clips')), ['part-001.mp4', 'part-002.mp4', 'part-003.mp4']);
+  assert.ok(fs.existsSync(path.join(assets, 'cut-plan.json')));
   const info = await probe(reel);
   assert.equal(info.width, 1080);
   assert.equal(info.height, 1920);
@@ -154,7 +161,7 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
   assert.ok(Math.abs(info.duration - 6) < 0.4, `duration ${info.duration}`);
 
   const fin = await quiet(() => video({ args: ['frames', planFile], flags: { rendered: true }, cwd }));
-  assert.match(fin.out, /finished-reel/);
+  assert.match(fin.out, /finished-reel-v-1/);
   assert.doesNotMatch(fin.out, /top-a1/); // --rendered skips the raw clips
   assert.ok(info.duration <= 6.02, `reel must not pass the planned 6s: ${info.duration}`);
 });
@@ -164,7 +171,7 @@ test('reel keeps clip sound, adds captions and music; story stays silent until i
   await clip(path.join(cwd, 'f/r/side/a.mp4'), { w: 640, h: 360, secs: 4, audio: true });
   await clip(path.join(cwd, 'f/r/top/b.mp4'), { w: 320, h: 568, secs: 4 });
   await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
-  const planFile = path.join(cwd, 'results/videos/r/cut-plan.json');
+  const planFile = planPath(cwd, 'r');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   const segs = [{ angle: 'side', file: 'a.mp4', start: 0, end: 2 }, { angle: 'top', file: 'b.mp4', start: 0, end: 2 }, { angle: 'side', file: 'a.mp4', start: 0, end: 4, speed: 4 }];
   plan.outputs.reel.segments = segs;
@@ -180,8 +187,12 @@ test('reel keeps clip sound, adds captions and music; story stays silent until i
   assert.equal(ap.code, 0, ap.out);
   const res = JSON.parse(ap.out)[0];
   assert.match(res.askUser, /No music yet on: story./);
-  const reel = await probe(path.join(cwd, 'results/videos/r/reel.mp4'));
-  const story = await probe(path.join(cwd, 'results/videos/r/story.mp4'));
+  const reel = await probe(videoPath(cwd, 'r', 'reel'));
+  const story = await probe(videoPath(cwd, 'r', 'story'));
+  const reelAssets = path.join(cwd, 'output/r/videos/reel/v-1/assets');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(reelAssets, 'captions.json'), 'utf8')).length, 3);
+  assert.match(fs.readFileSync(path.join(reelAssets, 'subtitles.srt'), 'utf8'), /^1\n00:00:00,000 --> 00:00:02,000\nAir Fryer Garlic Bread\n/);
+  assert.ok(fs.existsSync(path.join(reelAssets, `music-${listMusic()[0]}`)));
   assert.equal(reel.hasAudio, true);
   assert.equal(story.hasAudio, false);
   assert.ok(Math.abs(reel.duration - 5) < 0.3, `reel ${reel.duration}`);
@@ -190,7 +201,49 @@ test('reel keeps clip sound, adds captions and music; story stays silent until i
   fs.writeFileSync(planFile, JSON.stringify(plan));
   const again = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'story' }, cwd }));
   assert.equal(again.code, 0, again.out);
-  assert.equal((await probe(path.join(cwd, 'results/videos/r/story.mp4'))).hasAudio, true);
+  assert.equal((await probe(videoPath(cwd, 'r', 'story', 2))).hasAudio, true);
+  assert.equal((await probe(videoPath(cwd, 'r', 'story', 1))).hasAudio, false, 'the first story is kept as v-1');
+  assert.ok(!fs.existsSync(videoPath(cwd, 'r', 'reel', 2)), 'the reel was not re-rendered');
+});
+
+test('story takes the voice-over from the footage folder and sound effects from the bundled folder', async () => {
+  const cwd = tmp();
+  await clip(path.join(cwd, 'footage/soup/top/a.mp4'), { secs: 4 });
+  const vo = await runFfmpeg(['-y', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=3', '-c:a', 'aac', path.join(cwd, 'footage/soup/voiceover.m4a')]);
+  assert.equal(vo.code, 0, vo.stderr);
+  const { out } = await quiet(() => video({ args: ['plan'], flags: {}, cwd })); // no folder: footage/
+  assert.doesNotMatch(out, /No voice-over file/);
+  const planFile = planPath(cwd, 'soup');
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  assert.equal(plan.outputs.story.voiceover, 'voiceover.m4a');
+  plan.outputs.story.segments = [{ angle: 'top', file: 'a.mp4', start: 0, end: 4 }];
+  plan.outputs.story.sfx = [{ file: 'whoosh.m4a', at: 1.5 }];
+  fs.writeFileSync(planFile, JSON.stringify(plan));
+  const ap = await quiet(() => video({ args: ['apply', 'projects/soup'], flags: {}, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  const story = await probe(videoPath(cwd, 'soup', 'story'));
+  assert.equal(story.hasAudio, true);
+  const assets = path.join(cwd, 'output/soup/videos/story/v-1/assets');
+  assert.ok(fs.existsSync(path.join(assets, 'voiceover.m4a')));
+  assert.ok(fs.existsSync(path.join(assets, 'sfx', 'whoosh.m4a')));
+  // footage/ is only read.
+  assert.deepEqual(fs.readdirSync(path.join(cwd, 'footage/soup')).sort(), ['top', 'voiceover.m4a']);
+  // A missing voice-over is a plain failure and leaves no empty version.
+  fs.rmSync(path.join(cwd, 'footage/soup/voiceover.m4a'));
+  const again = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
+  assert.equal(again.code, 1);
+  assert.match(JSON.parse(again.out)[0].failed[0].error, /voice-over "voiceover.m4a" is not in/);
+  assert.ok(!fs.existsSync(path.join(cwd, 'output/soup/videos/story/v-2')));
+});
+
+test('validatePlan checks sound effects and the voice-over', () => {
+  const clips = [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1080, height: 1920 }];
+  const seg = [{ angle: 'top', file: 'a.mp4', start: 0, end: 4 }];
+  assert.deepEqual(validatePlan({ clips, outputs: { story: { segments: seg, sfx: [{ file: 'pop.m4a', at: 1 }], voiceover: 'VO take 2.mov' } } }), []);
+  const bad = validatePlan({ clips, outputs: { reel: { segments: seg, sfx: [{ file: 'boom.m4a', at: 1 }, { file: 'pop.m4a', at: 9 }], voiceover: 'voiceover.m4a' } } }).join(' | ');
+  assert.match(bad, /sound effect 1: "boom.m4a" is not in/);
+  assert.match(bad, /sound effect 2: "at" must be a time/);
+  assert.match(bad, /a voice-over is only for the story/);
 });
 
 test('validatePlan checks captions and music names', () => {
@@ -218,7 +271,7 @@ test('apply refuses a plan that is over the limit and renders nothing', async ()
   const cwd = tmp();
   await clip(path.join(cwd, 'f/r/top/a.mp4'), { secs: 4 });
   await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
-  const planFile = path.join(cwd, 'results/videos/r/cut-plan.json');
+  const planFile = planPath(cwd, 'r');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   plan.outputs.story.maxSeconds = 120; // editing the limit in the plan must not lift it
   plan.outputs.story.segments = [0, 1].map(() => ({ angle: 'top', file: 'a.mp4', start: 0, end: 4, speed: 0.25 }));
@@ -226,14 +279,14 @@ test('apply refuses a plan that is over the limit and renders nothing', async ()
   const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
   assert.equal(r.code, 1);
   assert.match(r.out, /over the 30s limit/);
-  assert.ok(!fs.existsSync(path.join(cwd, 'results/videos/r/story.mp4')));
+  assert.ok(!fs.existsSync(path.join(cwd, 'output/r/videos/story')));
 });
 
 test('a plan without an outputs section is a plain problem, not a crash', async () => {
   const cwd = tmp();
   await clip(path.join(cwd, 'f/r/top/a.mp4'), { secs: 2 });
   await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
-  const planFile = path.join(cwd, 'results/videos/r/cut-plan.json');
+  const planFile = planPath(cwd, 'r');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   delete plan.outputs;
   fs.writeFileSync(planFile, JSON.stringify(plan));
@@ -288,15 +341,17 @@ test('validatePlan reports a null output or segment instead of throwing', () => 
   assert.match(problems.join(' '), /story segment 1: must be an object/);
 });
 
-test('plan --force removes the old videos and sheets; apply names the missing footage folder', async () => {
+test('plan --force removes the old sheets but keeps finished versions; apply names the missing footage folder', async () => {
   const d = tmp();
   await clip(path.join(d, 'raw/pasta/side/a.mp4'), { secs: 2 });
   assert.equal((await quiet(() => video({ args: ['plan', 'raw/pasta'], flags: {}, cwd: d }))).code, 0);
-  const out = path.join(d, 'results/videos/pasta');
-  fs.writeFileSync(path.join(out, 'story.mp4'), 'old');
+  const out = path.join(d, 'projects/pasta/videos');
+  const made = videoPath(d, 'pasta', 'story');
+  fs.mkdirSync(path.dirname(made), { recursive: true });
+  fs.writeFileSync(made, 'old');
   fs.mkdirSync(path.join(out, 'frames'));
   assert.equal((await quiet(() => video({ args: ['plan', 'raw/pasta'], flags: { force: true }, cwd: d }))).code, 0);
-  assert.ok(!fs.existsSync(path.join(out, 'story.mp4')));
+  assert.ok(fs.existsSync(made), 'output versions are never deleted');
   assert.ok(!fs.existsSync(path.join(out, 'frames')));
   assert.ok(fs.existsSync(path.join(out, 'cut-plan.json')));
   const elsewhere = tmp();

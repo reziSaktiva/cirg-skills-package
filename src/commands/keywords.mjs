@@ -3,11 +3,12 @@ import path from 'node:path';
 import { loadEnv } from '../env.mjs';
 import { createNotion } from '../notion.mjs';
 import { fromAhrefsData } from '../ahrefs-data.mjs';
-import { findChecked, readKeywordList, readResults, saveResults, saveRelatedInResults, RESULT_FILE } from '../keywords/results.mjs';
+import { findChecked, readKeywordList, readResults, saveResults, saveRelatedInResults, keywordFile, RESULT_FILE } from '../keywords/results.mjs';
 import { buildRun, renderRun, splitBatch } from '../keywords/run.mjs';
 import { buildRelated, renderRelated } from '../keywords/related.mjs';
 import { buildRows, approvedRows, pushToNotion, saveRelated, renderSummary } from '../keywords/save.mjs';
 import { estimateUnits, relatedUnits, historyRange, COUNTRIES, normalizeKeyword, sendable, MAX_RELATED_SEEDS, RELATED_LIMIT } from '../keywords/rules.mjs';
+import { KEYWORD_RUNS } from '../paths.mjs';
 
 const USAGE = 'Usage: cirg keywords check <list> | estimate <list> | run <list> <ahrefs.json> | related-estimate <list> | related <list> <ahrefs.json> | save <run.json> <decisions.json> | notion <run.json> <decisions.json> | related-save <picks.json> [add|replace] | related-notion <picks.json> [add|replace] | lookup <keyword>';
 
@@ -19,6 +20,17 @@ const readText = (cwd, f) => fs.readFileSync(path.resolve(cwd, f), 'utf8');
 const readJson = (cwd, f) => JSON.parse(readText(cwd, f));
 const out = (o) => console.log(JSON.stringify(o, null, 2));
 const stampOf = (iso) => iso.replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+
+// One run's files live together in projects/keyword-research/<stamp>/: the agent saves the list and the Ahrefs data
+// there, and the tool writes its files next to the Ahrefs file. An Ahrefs file kept elsewhere gets a new run folder.
+function runDir(cwd, ahrefsFile, iso) {
+  const root = path.resolve(cwd, KEYWORD_RUNS);
+  const dir = path.dirname(path.resolve(cwd, ahrefsFile));
+  const inside = path.relative(root, dir);
+  const target = inside && !inside.startsWith('..') && !path.isAbsolute(inside) ? dir : path.join(root, stampOf(iso));
+  fs.mkdirSync(target, { recursive: true });
+  return target;
+}
 
 export default async function keywords({ args, cwd }) {
   const [sub, file, file2] = args;
@@ -66,21 +78,20 @@ export default async function keywords({ args, cwd }) {
   }
 
   // Optional: ideas related to the given keywords, USA only. The agent already fetched them through the Ahrefs MCP (spent units)
-  // and saved the results to <ahrefs.json>; this only reads them. Writes related-<stamp>.json and .md.
+  // and saved the results to <ahrefs.json>; this only reads them. Writes related.json and related.md next to it.
   if (sub === 'related') {
     if (!file) throw new Error(USAGE);
     const seeds = readKeywordList(readText(cwd, file));
     if (!seeds.map(normalizeKeyword).some((k) => k && sendable(k))) { out({ willSearch: 0 }); return 3; } // nothing can be searched
     if (!file2) throw new Error(USAGE);
     const known = new Set(readResults(cwd).map((r) => normalizeKeyword(r.keyword)));
-    const dir = path.join(cwd, 'results', 'keywords');
+    const dir = runDir(cwd, file2, new Date().toISOString());
     let res;
     try {
       res = await buildRelated({ ahrefs: fromAhrefsData(readJson(cwd, file2)), seeds, known });
     } catch (e) {
       if (e.partial?.length) { // keep what was already paid for, so a rerun only needs the rest
-        fs.mkdirSync(dir, { recursive: true });
-        const partialFile = path.join(dir, `related-${stampOf(new Date().toISOString())}-partial.md`);
+        const partialFile = path.join(dir, 'related-partial.md');
         fs.writeFileSync(partialFile, renderRelated({ seeds: e.partial }));
         e.message += ` Ideas for ${e.partial.map((s) => `"${s.seed}"`).join(', ')} were kept in ${path.relative(cwd, partialFile)}. Run it again with only the other keywords.`;
       } else {
@@ -88,8 +99,7 @@ export default async function keywords({ args, cwd }) {
       }
       throw e;
     }
-    fs.mkdirSync(dir, { recursive: true });
-    const jsonFile = path.join(dir, `related-${stampOf(res.createdAt)}.json`);
+    const jsonFile = path.join(dir, 'related.json');
     const tableFile = jsonFile.replace(/\.json$/, '.md');
     fs.writeFileSync(jsonFile, JSON.stringify(res, null, 2));
     fs.writeFileSync(tableFile, renderRelated(res));
@@ -104,9 +114,7 @@ export default async function keywords({ args, cwd }) {
     if (!list.length) { out({ counts: { checked: 0 } }); return 3; }
     if (!file2) throw new Error(USAGE);
     const run = await buildRun({ ahrefs: fromAhrefsData(readJson(cwd, file2)), keywords: list });
-    const dir = path.join(cwd, 'results', 'keywords');
-    fs.mkdirSync(dir, { recursive: true });
-    const runFile = path.join(dir, `run-${stampOf(run.createdAt)}.json`);
+    const runFile = path.join(runDir(cwd, file2, run.createdAt), 'run.json');
     const tableFile = runFile.replace(/\.json$/, '.md');
     fs.writeFileSync(runFile, JSON.stringify(run, null, 2));
     fs.writeFileSync(tableFile, renderRun(run));
@@ -114,7 +122,8 @@ export default async function keywords({ args, cwd }) {
     return 0;
   }
 
-  // Record every outcome in the result file and write the summary table. Never touches Notion.
+  // Record every outcome in output/keywords-research.md (and projects/<recipe>/keyword.md for approved ones) and write
+  // the summary table. Never touches Notion.
   if (sub === 'save') {
     if (!file || !file2) throw new Error(USAGE);
     const run = readJson(cwd, file);
@@ -122,7 +131,8 @@ export default async function keywords({ args, cwd }) {
     const replaced = saveResults(cwd, rows);
     const summaryFile = path.resolve(cwd, file).replace(/\.json$/, '-summary.md');
     fs.writeFileSync(summaryFile, renderSummary(run, rows));
-    out({ resultFile: RESULT_FILE, summaryFile: path.relative(cwd, summaryFile), saved: rows.length, replaced, approved: rows.filter((r) => r.outcome === 'approved').length });
+    const approved = rows.filter((r) => r.outcome === 'approved');
+    out({ resultFile: RESULT_FILE, summaryFile: path.relative(cwd, summaryFile), saved: rows.length, replaced, approved: approved.length, recipeFolders: approved.map((r) => keywordFile(r.keyword).split(path.sep).join('/')) });
     return 0;
   }
 
@@ -137,7 +147,7 @@ export default async function keywords({ args, cwd }) {
     return results.some((r) => r.result.startsWith('Failed')) ? 1 : 0;
   }
 
-  // Save the related keywords the editor picked into the focus keyword's row of the results file. Exit 4 = a row already has
+  // Save the related keywords the editor picked into the focus keyword's projects/<recipe>/keyword.md. Exit 4 = a row already has
   // related keywords: nothing was written; ask the editor "add or replace", then run again with add or replace.
   if (sub === 'related-save') {
     if (!file) throw new Error(USAGE);

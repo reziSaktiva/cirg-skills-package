@@ -51,7 +51,7 @@ test('buildRows: approved vs rejected vs not passed vs not cooking', async () =>
   assert.deepEqual(approvedRows(run, { approved: ['beef stew'] }).map((r) => r.keyword), ['beef stew']);
 });
 
-test('results file: replace by keyword, find checked, CSV quoting', () => {
+test('keyword index: replace by keyword, find checked, approved keywords get a recipe folder', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-kw-'));
   saveResults(dir, [{ keyword: 'beef stew', outcome: 'approved', checked_on: '2026-12-01', sv: 5000 }, { keyword: 'a "quoted", one', outcome: 'rejected', checked_on: '2026-12-01' }]);
   const replaced = saveResults(dir, [{ keyword: 'Beef  Stew', outcome: 'rejected', checked_on: '2026-12-09', sv: 4000 }]);
@@ -63,6 +63,10 @@ test('results file: replace by keyword, find checked, CSV quoting', () => {
   const hit = findChecked(dir, ['beef stew', 'new one']);
   assert.equal(hit[0].checked.outcome, 'rejected');
   assert.equal(hit[1].checked, null);
+  // The approved check made projects/beef-stew/keyword.md; the rejected re-check keeps it but the index wins.
+  assert.ok(fs.existsSync(path.join(dir, 'projects', 'beef-stew', 'keyword.md')));
+  assert.match(fs.readFileSync(path.join(dir, 'output', 'keywords-research.md'), 'utf8'), /\| keyword \| status \| checked on \| country \| SV \| KD \| recipe folder \|/);
+  assert.equal(fs.existsSync(path.join(dir, 'results')), false);
   assert.deepEqual(parseCsv(toCsv([{ keyword: 'x,y', outcome: 'z' }], ['keyword', 'outcome'])), [['keyword', 'outcome'], ['x,y', 'z']]);
 });
 
@@ -102,11 +106,12 @@ test('renderSummary: rows without numbers show blanks, never "undefined"', async
   assert.equal(md.includes('undefined'), false);
 });
 
-test('results file: formula-looking keywords are written with a prefix and read back unchanged', () => {
+test('keyword index: a "|" in a keyword is escaped in the table and read back unchanged', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-kw-'));
-  saveResults(dir, [{ keyword: '=SUM(1,2)', outcome: 'rejected', checked_on: '2026-12-09' }]);
-  assert.match(fs.readFileSync(path.join(dir, 'results', 'keywords', 'keyword-results.csv'), 'utf8'), /"'=SUM\(1,2\)"/);
-  assert.equal(readResults(dir)[0].keyword, '=SUM(1,2)');
+  saveResults(dir, [{ keyword: 'mac | cheese', outcome: 'approved', checked_on: '2026-12-09', sv: 10 }]);
+  assert.match(fs.readFileSync(path.join(dir, 'output', 'keywords-research.md'), 'utf8'), /\| mac \\\| cheese \|/);
+  assert.equal(readResults(dir)[0].keyword, 'mac | cheese');
+  assert.equal(readResults(dir)[0].sv, '10');
 });
 
 test('readKeywordList: header after a blank line is skipped, quotes are stripped', () => {
@@ -189,10 +194,33 @@ test('keywords related-estimate and related: exit codes and no-seed case', async
   assert.equal(await quiet(['related-estimate', 'ok.txt']), 0);
   assert.equal(await quiet(['related-estimate', 'bad.txt']), 3);
   assert.equal(await quiet(['related', 'bad.txt']), 3); // no Ahrefs call, no files
-  assert.equal(fs.existsSync(path.join(dir, 'results')), false);
+  assert.equal(fs.existsSync(path.join(dir, 'projects')), false);
 });
 
 test('buildRun: a keyword missing from a country result stops the run', async () => {
   const ahrefs = { async overview(_k, iso) { return { ok: true, byKeyword: new Map(iso === 'US' ? [] : [['beef stew', { sv: 1, kd: 1, history: [] }]]) }; } };
   await assert.rejects(buildRun({ ahrefs, keywords: ['beef stew'] }), /returned no row for US: beef stew/);
+});
+
+test('keywords run and save: one run folder in projects/keyword-research/, the index in output/, approved recipe folders', async () => {
+  const { COUNTRIES } = await import('../src/keywords/rules.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-kwrun-'));
+  const runDir = path.join(dir, 'projects', 'keyword-research', '20261214-0900');
+  fs.mkdirSync(runDir, { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'input.txt'), 'beef stew\n');
+  const row = { keyword: 'beef stew', volume: 4000, difficulty: 5, volume_monthly_history: [] };
+  fs.writeFileSync(path.join(runDir, 'ahrefs.json'), JSON.stringify({ overview: Object.fromEntries(COUNTRIES.map((c) => [c.iso, { keywords: [row] }])) }));
+  const quiet = async (args) => { const log = console.log; let out = ''; console.log = (s) => { out += s; }; try { return { code: await keywordsCommand({ args, cwd: dir }), out: JSON.parse(out) }; } finally { console.log = log; } };
+  const run = await quiet(['run', 'projects/keyword-research/20261214-0900/input.txt', 'projects/keyword-research/20261214-0900/ahrefs.json']);
+  assert.equal(run.code, 0);
+  assert.equal(run.out.runFile.split(path.sep).join('/'), 'projects/keyword-research/20261214-0900/run.json');
+  fs.writeFileSync(path.join(runDir, 'decisions.json'), JSON.stringify({ approved: ['beef stew'] }));
+  const saved = await quiet(['save', run.out.runFile, 'projects/keyword-research/20261214-0900/decisions.json']);
+  assert.equal(saved.code, 0);
+  assert.ok(fs.existsSync(path.join(runDir, 'run-summary.md')));
+  assert.ok(fs.existsSync(path.join(dir, 'output', 'keywords-research.md')));
+  assert.equal(saved.out.approved, 1);
+  assert.deepEqual(saved.out.recipeFolders, ['projects/beef-stew/keyword.md']);
+  assert.ok(fs.existsSync(path.join(dir, 'projects', 'beef-stew', 'keyword.md')));
+  assert.equal(fs.existsSync(path.join(dir, 'results')), false);
 });

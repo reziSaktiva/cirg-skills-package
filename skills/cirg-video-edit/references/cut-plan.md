@@ -1,6 +1,6 @@
 # cut-plan.json
 
-`npm run cirg:video -- plan <folder>` writes one per recipe to `results/videos/<recipe>/cut-plan.json`. You fill the `segments`; `apply` reads it. Times are seconds in the original clip.
+`npm run cirg:video -- plan <folder>` writes one per recipe to `projects/<recipe>/videos/cut-plan.json`. You fill the `segments`; `apply` reads it and writes each video as a new version, `output/<recipe>/videos/<output>/v-N/<output>.mp4`, with what made it in `v-N/assets/` (`clips/`, the music, `sfx/`, the voice-over, `captions.json`, `subtitles.srt`, `cut-plan.json`). Times are seconds in the original clip.
 
 ```json
 {
@@ -25,7 +25,7 @@
         { "angle": "side", "file": "C0010.mp4", "start": 10.0, "end": 250.0, "speed": 8, "crop": { "left": 700, "top": 0, "width": 1215, "height": 2160 } }
       ]
     },
-    "story": { "maxSeconds": 30, "segments": [] }
+    "story": { "maxSeconds": 30, "segments": [], "voiceover": "voiceover.m4a", "sfx": [{ "file": "whoosh.m4a", "at": 21.4 }] }
   }
 }
 ```
@@ -41,7 +41,9 @@
 | `outputs.<name>.captions` | Optional list of captions, times in seconds of the finished video. Each: `text` (required; `\n` breaks a line, long text wraps by itself), `start` and `end` (`0 <= start < end <= video length`), `style` (`step`, the default: yellow bold in the lower third; or `label`: white text curved near the top, for an ingredient), `prefix` (only with `label`: the small yellow word above it, for example `Add`). Captions may overlap in time: a label and a step caption can show together. |
 | `outputs.<name>.music` | Optional file name from `skills/cirg-video-edit/assets/music/` (see the README there). Left out or `null`: no music. The track is trimmed to the video, faded in (1s) and out (2s). |
 | `outputs.<name>.musicLoudness` | Optional, default -30 (LUFS), between -60 and -10. Higher is louder. The footage's own sound in the reel is about -25. |
+| `outputs.<name>.sfx` | Optional list of sound effects: `file` from `skills/cirg-video-edit/assets/sfx/` (see the README there), `at` (the second in the finished video where it starts), `volume` (optional, 0 to 2, default 1). |
+| `outputs.story.voiceover` | The voice-over file in the footage folder (`sourceDir`), like `voiceover.m4a` or `VO take 2.mov`. `plan` fills it when it finds one; `null` means no voice-over. It plays from the start of the story; anything longer than the story is cut. Story only. |
 | `segments[].sound` | Optional. `false` mutes that segment's own sound in the reel. Sound is also muted when `speed` is above 2 or below 0.5. |
 | `notes` | Warnings from `plan`. Do not edit. |
 
-The total of all segments of an output must not pass its `maxSeconds`; `apply` refuses to render otherwise. Output: `reel.mp4` and `story.mp4`, H.264, 1080x1920, 30fps. The reel keeps each segment's own sound (muted where noted above); the story has no clip sound. Either has a sound track only if it has `music` (or, for the reel, clips with sound). Text uses the bundled brand font and needs no setup; a character the font lacks gives a plain error (the degree sign is drawn separately and works).
+The total of all segments of an output must not pass its `maxSeconds`; `apply` refuses to render otherwise. Output: `reel.mp4` and `story.mp4`, H.264, 1080x1920, 30fps. The reel keeps each segment's own sound (muted where noted above); the story has no clip sound. Either has a sound track only if it has `music`, sound effects, a voice-over (story) or clips with sound (reel). Text uses the bundled brand font and needs no setup; a character the font lacks gives a plain error (the degree sign is drawn separately and works).

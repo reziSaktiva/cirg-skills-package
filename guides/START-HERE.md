@@ -6,18 +6,28 @@ Four things you can ask your AI agent to do for Cook It Real Good. Open this fol
 
 | Step | You say | What happens | Where the result lands |
 | --- | --- | --- | --- |
-| 1. Pick a keyword | "do keyword research" | Takes the keywords you give it (typed or a CSV), checks them in Ahrefs, shows the ones that are worth writing about, and adds them to Notion only if you say yes | `results/keywords/` (a table you can read and a results file), then Notion if you choose |
-| 2. Draft the post | "draft a post for this recipe", then send the recipe document (see `RECIPE-INPUT.md`) | Asks a few short questions, writes the article in our house style and shows it to you in chat. You approve it part by part (story, method, tips, FAQ, links, SEO) and can ask for changes in plain words. Then you choose a file type (md, doc or pdf) and whether to send it to WordPress as a **draft** | `results/drafts/<slug>.md` (or a doc or pdf), then a link to the WordPress draft if you said yes |
-| 3. Make the images | "make the images for this folder of photos" (see `PHOTO-GUIDE.md`) | Picks the best photo for each of the eight images, shows you its choices, then makes them | `results/images/<recipe>/` |
+| 1. Pick a keyword | "do keyword research" | Takes the keywords you give it (typed or a CSV), checks them in Ahrefs, shows the ones that are worth writing about, and adds them to Notion only if you say yes | `output/keywords-research.md` (every keyword checked) and `projects/<recipe>/` for each approved one, then Notion if you choose |
+| 2. Draft the post | "draft a post for this recipe", then send the recipe document (see `RECIPE-INPUT.md`) | Asks a few short questions, writes the article in our house style and shows it to you in chat. You approve it part by part (story, method, tips, FAQ, links, SEO) and can ask for changes in plain words. Then you choose a file type (md, doc or pdf) and whether to send it to WordPress as a **draft** | `output/<recipe>/article-draft.md` (or a doc or pdf), then a link to the WordPress draft if you said yes |
+| 3. Make the images | "make the images for this recipe", with the photos in `footage/<recipe>/` (see `PHOTO-GUIDE.md`) | Picks the best photo for each of the eight images, shows you its choices, then makes them | `output/<recipe>/images/` (every change is a new version; old ones are kept) |
 | 4. Review and publish | Work through `PUBLISH-CHECKLIST.md` in WordPress | You add photos, read the draft and press Publish | WordPress |
 
 First time here, or something is missing? Say **"set me up"**.
+
+## Where your work lives
+
+Each recipe has one folder name, the focus keyword in lowercase with hyphens (like `air-fryer-garlic-bread`), used in three places:
+
+- `footage/<recipe>/`: your raw photos, clips (`side/`, `top/`) and voice-over. The agent only reads them.
+- `projects/<recipe>/`: the agent's working files (the keyword, the draft, the plans for images and videos).
+- `output/<recipe>/`: the finished work. Images and videos keep every version in `v-1`, `v-2`, ... folders, so an older one is never lost.
+
+`output/README.md` explains every file.
 
 ## What each step needs from you
 
 - **Keyword research:** A list of keywords, typed in chat or in a CSV file (up to 25 per run). It uses Ahrefs credit, and the agent tells you the estimate and waits for your OK first. Step by step in `KEYWORD-RESEARCH.md`.
 - **Recipe draft:** A finished, tested recipe in the team layout, the focus keyword (the search phrase the post should rank for) and the related keywords. The agent looks for them in your message, the recipe document and Notion, and asks only if none has them.
-- **Images:** A folder of your photos. One recipe: photos directly inside. Several recipes: one subfolder per recipe, named after the recipe.
+- **Images:** Your photos in `footage/<recipe>/`, named after the focus keyword. Several recipes: one folder each in `footage/`.
 
 ## Two ways to add your passwords
 

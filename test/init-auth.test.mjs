@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { removeRetiredSkills, installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample, copyGuides, createResultFolders } from '../src/commands/init.mjs';
+import { removeRetiredSkills, installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample, copyGuides, createWorkFolders } from '../src/commands/init.mjs';
 import auth, { describeServices, authFromEnv } from '../src/commands/auth.mjs';
 import { SERVICES } from '../src/services.mjs';
 
@@ -190,16 +190,19 @@ test('PHOTO-GUIDE image sizes match skills/cirg-image-edit/references/formats.md
   for (const [, role, size] of rows) assert.ok(guide.includes(`| ${role} | ${size} |`), `${role} ${size}`);
 });
 
-test('init makes results/<skill>/README.md for each output skill and never overwrites one', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-res-'));
-  const made = createResultFolders(dir);
-  assert.deepEqual(made.sort(), ['results/drafts/', 'results/images/', 'results/keywords/', 'results/videos/']);
-  for (const f of ['keywords', 'drafts', 'images', 'videos']) assert.ok(fs.readFileSync(path.join(dir, 'results', f, 'README.md'), 'utf8').length > 50, f);
-  fs.writeFileSync(path.join(dir, 'results/images/README.md'), 'mine');
-  fs.writeFileSync(path.join(dir, 'results/images/keep.txt'), 'x');
-  assert.deepEqual(createResultFolders(dir), []);
-  assert.equal(fs.readFileSync(path.join(dir, 'results/images/README.md'), 'utf8'), 'mine');
-  assert.ok(fs.existsSync(path.join(dir, 'results/images/keep.txt')));
+test('init makes footage/, projects/ and output/ with READMEs and never overwrites one', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-work-'));
+  const made = createWorkFolders(dir);
+  assert.deepEqual(made, ['footage/', 'output/']);
+  assert.ok(fs.statSync(path.join(dir, 'projects')).isDirectory());
+  assert.match(fs.readFileSync(path.join(dir, 'footage', 'README.md'), 'utf8'), /only read/);
+  const out = fs.readFileSync(path.join(dir, 'output', 'README.md'), 'utf8');
+  for (const h of ['## Keyword research', '## Recipe drafts', '## Recipe images', '## Recipe videos']) assert.ok(out.includes(h), h);
+  assert.equal(out.includes('results/'), false);
+  fs.writeFileSync(path.join(dir, 'output', 'README.md'), 'mine');
+  assert.deepEqual(createWorkFolders(dir), []);
+  assert.equal(fs.readFileSync(path.join(dir, 'output', 'README.md'), 'utf8'), 'mine');
+  assert.equal(fs.existsSync(path.join(dir, 'results')), false);
 });
 
 test('installCli: invalid package.json gives a clear failure and keeps the file; indentation is preserved', () => {
