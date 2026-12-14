@@ -366,7 +366,7 @@ test('caption fonts come from fonts/ in the work folder, else the bundled Khula,
   const noAssets = { assetsDir: tmp() };
   const empty = captionFonts(tmp(), noAssets);
   assert.equal(empty.title, FALLBACK);
-  assert.deepEqual(empty.missing.map((m) => m.font), ['Montra Regular', 'SF Pro', 'ZY Resolve']);
+  assert.deepEqual(empty.missing.map((m) => m.font), ['Montra Regular', 'SF Pro', 'Google Sans Flex ExtraBold']);
 
   const cwd = tmp();
   const bundled = path.join('skills', 'cirg-image-edit', 'assets', 'fonts');
@@ -377,7 +377,7 @@ test('caption fonts come from fonts/ in the work folder, else the bundled Khula,
   const f = captionFonts(cwd, noAssets);
   assert.equal(path.basename(f.title.family), 'Montra-Regular.ttf');
   assert.equal(path.basename(f.label.family), 'SF-Pro-Text-Medium.ttf');
-  assert.deepEqual(f.missing.map((m) => m.font), ['ZY Resolve']);
+  assert.deepEqual(f.missing.map((m) => m.font), ['Google Sans Flex ExtraBold']);
 
   const step = await renderCaption({ text: 'Preheat to 180°C' }, f);
   const label = await renderCaption({ text: 'Softened butter', style: 'label', prefix: 'Add' }, f);

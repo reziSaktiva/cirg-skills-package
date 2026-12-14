@@ -13,7 +13,8 @@ export const FALLBACK = { family: 'Khula', weight: 700 };
 export const FONT_ROLES = {
   title: { font: 'Montra Regular', use: 'part titles and the verb above a label', match: /montra/i, prefer: [/regular/i, /personal/i] },
   label: { font: 'SF Pro', use: 'ingredient labels', match: /^sf[-_ ]?pro/i, prefer: [/text.*medium/i, /medium/i, /semibold/i, /bold/i] },
-  subtitle: { font: 'ZY Resolve', use: 'story subtitles', match: /resolve/i, prefer: [] },
+  // ZY Resolve (the CapCut original) wins when its file is added; Google Sans Flex ExtraBold is the bundled stand-in.
+  subtitle: { font: 'Google Sans Flex ExtraBold', use: 'story subtitles', match: /resolve|google.?sans.?flex/i, prefer: [/resolve/i, /extrabold/i] },
 };
 
 const FONT_FILE = /\.(otf|ttf)$/i;

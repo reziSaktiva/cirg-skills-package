@@ -19,7 +19,7 @@ The user is a content editor, not a developer: plain English, no raw JSON, comma
 | Verb + ingredient labels ("Add" / "Softened butter") on the ingredient shots. | |
 | The end card: "For more recipes, visit our website", then COOKITREALGOOD.COM (text only, no logo). | The same end card. |
 
-**Not built yet** (say so in one sentence if it comes up, and make the rest): voice-over generation from the script (until it is, the story uses a recorded `voiceover.m4a` from the footage folder), the story's word-by-word subtitles, and the story keeping its clip sound (today the story has no clip sound). The team's fonts (Montra for titles and verbs, SF Pro for ingredient names, ZY Resolve for subtitles) live in the skill's `assets/fonts/` (or `fonts/` in the work folder, which wins); any that is missing is drawn in the bundled Khula Bold (see `references/fonts.md`).
+**Not built yet** (say so in one sentence if it comes up, and make the rest): voice-over generation from the script (until it is, the story uses a recorded `voiceover.m4a` from the footage folder), the story's word-by-word subtitles, and the story keeping its clip sound (today the story has no clip sound). The team's fonts (Montra for titles and verbs, SF Pro for ingredient names, Google Sans Flex ExtraBold for subtitles, standing in for CapCut's ZY Resolve) live in the skill's `assets/fonts/` (or `fonts/` in the work folder, which wins); any that is missing is drawn in the bundled Khula Bold (see `references/fonts.md`).
 
 ## Files
 
@@ -29,7 +29,7 @@ The user is a content editor, not a developer: plain English, no raw JSON, comma
 | `references/cut-plan.md` | The `cut-plan.json` format and every field. |
 | `references/fonts.md` | Which font goes on which text, and what is still open. |
 | `references/examples/` | The team's finished reel and story (the target look) with a frame sheet of each. Open the frame sheets when a rule leaves a detail open. |
-| `assets/fonts/` | The team's video fonts (Montra and SF Pro Text Medium now; ZY Resolve once added) and their README. |
+| `assets/fonts/` | The team's video fonts (Montra, SF Pro Text Medium and Google Sans Flex ExtraBold) and their README. |
 | `assets/sfx/README.md` | The sound effects and when to use them. |
 | `assets/music/README.md` | The licensed back sound tracks (file names, lengths, seasonal ones). You never edit them. |
 
