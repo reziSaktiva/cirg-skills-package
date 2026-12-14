@@ -12,7 +12,7 @@ export const FALLBACK = { family: 'Khula', weight: 700 };
 // role -> the CapCut font name and how to find its file (first preferred match wins).
 export const FONT_ROLES = {
   title: { font: 'Montra Regular', use: 'part titles and the verb above a label', match: /montra/i, prefer: [/regular/i, /personal/i] },
-  label: { font: 'SF Pro', use: 'ingredient labels', match: /^sf[-_ ]?pro/i, prefer: [/display.*semibold/i, /semibold/i, /display.*medium/i, /medium/i, /bold/i] },
+  label: { font: 'SF Pro', use: 'ingredient labels', match: /^sf[-_ ]?pro/i, prefer: [/text.*medium/i, /medium/i, /semibold/i, /bold/i] },
   subtitle: { font: 'ZY Resolve', use: 'story subtitles', match: /resolve/i, prefer: [] },
 };
 

@@ -17,10 +17,17 @@ export const CAPTION_STYLE = {
   // With the team's title font (Montra) in fonts/: fitted to the reference reel's titles and "Add" tag (sizes in px,
   // letter spacing as a share of the size, as CapCut spaces them).
   titleFont: { step: { size: 63, letterSpacing: 0.11, centerY: 1426 }, label: { tagSize: 70, tagLetterSpacing: 0.05, tagCenterY: 249 } },
+  // With the team's label font (SF Pro Text Medium): fitted to the reference reel's ingredient name (same height and
+  // width, no extra letter spacing).
+  labelFont: { label: { size: 81 } },
 };
 
-/** The step and label settings for these fonts: the Montra fit when the title font is a file, else the Khula ones. */
-const styleFor = (fonts, name) => (fonts.title === FALLBACK ? CAPTION_STYLE[name] : { ...CAPTION_STYLE[name], ...CAPTION_STYLE.titleFont[name] });
+/** The step and label settings for these fonts: the Montra and SF Pro fits for the fonts that are files, else the Khula ones. */
+const styleFor = (fonts, name) => ({
+  ...CAPTION_STYLE[name],
+  ...(fonts.title !== FALLBACK && CAPTION_STYLE.titleFont[name]),
+  ...(fonts.label !== FALLBACK && CAPTION_STYLE.labelFont[name]),
+});
 
 export const CAPTION_STYLES = ['step', 'label'];
 

@@ -29,7 +29,7 @@ The user is a content editor, not a developer: plain English, no raw JSON, comma
 | `references/cut-plan.md` | The `cut-plan.json` format and every field. |
 | `references/fonts.md` | Which font goes on which text, and what is still open. |
 | `references/examples/` | The team's finished reel and story (the target look) with a frame sheet of each. Open the frame sheets when a rule leaves a detail open. |
-| `assets/fonts/` | The team's video fonts (Montra now; SF Pro and ZY Resolve once added) and their README. |
+| `assets/fonts/` | The team's video fonts (Montra and SF Pro Text Medium now; ZY Resolve once added) and their README. |
 | `assets/sfx/README.md` | The sound effects and when to use them. |
 | `assets/music/README.md` | The licensed back sound tracks (file names, lengths, seasonal ones). You never edit them. |
 

@@ -373,10 +373,10 @@ test('caption fonts come from fonts/ in the work folder, else the bundled Khula,
   fs.mkdirSync(path.join(cwd, 'fonts'));
   fs.copyFileSync(path.join(bundled, 'Khula-ExtraBold.ttf'), path.join(cwd, 'fonts', 'Montra-Regular.ttf'));
   fs.copyFileSync(path.join(bundled, 'Khula-Bold.ttf'), path.join(cwd, 'fonts', 'SF-Pro-Display-Regular.ttf'));
-  fs.copyFileSync(path.join(bundled, 'Khula-ExtraBold.ttf'), path.join(cwd, 'fonts', 'SF-Pro-Display-Semibold.ttf'));
+  fs.copyFileSync(path.join(bundled, 'Khula-ExtraBold.ttf'), path.join(cwd, 'fonts', 'SF-Pro-Text-Medium.ttf'));
   const f = captionFonts(cwd, noAssets);
   assert.equal(path.basename(f.title.family), 'Montra-Regular.ttf');
-  assert.equal(path.basename(f.label.family), 'SF-Pro-Display-Semibold.ttf');
+  assert.equal(path.basename(f.label.family), 'SF-Pro-Text-Medium.ttf');
   assert.deepEqual(f.missing.map((m) => m.font), ['ZY Resolve']);
 
   const step = await renderCaption({ text: 'Preheat to 180°C' }, f);
