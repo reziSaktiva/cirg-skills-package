@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { probe, runFfmpeg } from './ffmpeg.mjs';
-import { DEFAULT_MUSIC_LUFS, MUSIC_DIR, OUT, OUTPUTS, keepsSound } from './plan.mjs';
+import { DEFAULT_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUT, OUTPUTS, keepsSound } from './plan.mjs';
 import { renderCaption } from './captions.mjs';
 
 const even = (n) => Math.max(2, Math.floor(n / 2) * 2);
@@ -42,8 +42,8 @@ const tail = (r) => r.stderr.trim().split('\n').slice(-2).join(' ');
 const tempo = (speed) => (speed === 1 ? '' : `atempo=${speed},`);
 
 /**
- * The sound track for one output as an AAC file: each segment's own sound (silence where it is muted),
- * joined, with the chosen music mixed under it. Returns null when the output has neither.
+ * The sound track for one output as an AAC file: each segment's own sound (silence where it is muted), joined,
+ * with the chosen music under it, the story's voice-over and any sound effects on top. Returns null when there is none.
  */
 export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
   const o = plan.outputs[name];
@@ -65,25 +65,47 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
     }
     labels.push(`[s${i}]`);
   });
-  if (!heard && !o.music) return null;
+  const sfx = o.sfx ?? [];
+  if (!heard && !o.music && !o.voiceover && !sfx.length) return null;
   const parts = heard ? [...chains] : []; // silent segments are only needed to space out clip sound
-  let last = null;
-  if (heard) { parts.push(`${labels.join('')}concat=n=${segs.length}:v=0:a=1[clips]`); last = '[clips]'; }
+  const layers = [];
+  const nextInput = () => inputs.filter((a) => a === '-i').length;
+  const fit = `aresample=${SR},aformat=channel_layouts=stereo`;
+  const pad = `apad=whole_dur=${seconds},atrim=0:${seconds},asetpts=PTS-STARTPTS`; // every layer runs the whole video
+  if (heard) { parts.push(`${labels.join('')}concat=n=${segs.length}:v=0:a=1,${pad}[clips]`); layers.push('[clips]'); }
   if (o.music) {
-    const mIdx = inputs.filter((a) => a === '-i').length;
+    const mIdx = nextInput();
     inputs.push('-stream_loop', '-1', '-i', path.join(MUSIC_DIR, o.music));
     const fade = Math.min(2, seconds / 4);
-    parts.push(`[${mIdx}:a]aresample=${SR},aformat=channel_layouts=stereo,atrim=0:${seconds},asetpts=PTS-STARTPTS,loudnorm=I=${o.musicLoudness ?? DEFAULT_MUSIC_LUFS}:TP=-3:LRA=11,afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)}[music]`);
-    if (heard) { parts.push('[clips][music]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9[mix]'); last = '[mix]'; } else last = '[music]';
+    parts.push(`[${mIdx}:a]${fit},atrim=0:${seconds},asetpts=PTS-STARTPTS,loudnorm=I=${o.musicLoudness ?? DEFAULT_MUSIC_LUFS}:TP=-3:LRA=11,afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)},${pad}[music]`);
+    layers.push('[music]');
   }
+  if (o.voiceover) {
+    const vIdx = nextInput();
+    inputs.push('-i', path.join(sourceRoot, o.voiceover));
+    parts.push(`[${vIdx}:a]${fit},${pad}[vo]`);
+    layers.push('[vo]');
+  }
+  sfx.forEach((x, i) => {
+    const sIdx = nextInput();
+    const ms = Math.round(x.at * 1000);
+    inputs.push('-i', path.join(SFX_DIR, x.file));
+    parts.push(`[${sIdx}:a]${fit},volume=${x.volume ?? 1},adelay=${ms}|${ms},${pad}[fx${i}]`);
+    layers.push(`[fx${i}]`);
+  });
+  let last = layers[0];
+  if (layers.length > 1) { parts.push(`${layers.join('')}amix=inputs=${layers.length}:duration=first:normalize=0,alimiter=limit=0.9[mix]`); last = '[mix]'; }
   const file = path.join(tmp, 'audio.m4a');
   const r = await runFfmpeg(['-y', ...inputs, '-filter_complex', parts.join(';'), '-map', last, '-t', String(seconds), '-c:a', 'aac', '-b:a', '192k', file]);
   if (r.code !== 0) throw new Error(`ffmpeg failed building the ${name} sound: ${tail(r)}`);
   return file;
 }
 
-/** Renders one output (reel or story) from its segments. Returns the written file. */
-export async function renderOutput(plan, name, sourceRoot, outFile) {
+/**
+ * Renders one output (reel or story) from its segments. Returns the written file. With `clipsDir`, the cut and
+ * scaled parts the video was joined from are kept there (part-001.mp4, ...), for the version's assets.
+ */
+export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir = null } = {}) {
   const o = plan.outputs[name];
   const segs = o.segments;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-video-'));
@@ -131,6 +153,10 @@ export async function renderOutput(plan, name, sourceRoot, outFile) {
     if (made.duration > OUTPUTS[name].maxSeconds + 0.02) {
       fs.rmSync(outFile, { force: true });
       throw new Error(`${name} came out ${made.duration}s, over the ${OUTPUTS[name].maxSeconds}s limit. Shorten some segments in the plan.`);
+    }
+    if (clipsDir) {
+      fs.mkdirSync(clipsDir, { recursive: true });
+      parts.forEach((p, i) => fs.copyFileSync(p, path.join(clipsDir, `part-${String(i + 1).padStart(3, '0')}.mp4`)));
     }
     return outFile;
   } finally {

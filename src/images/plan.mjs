@@ -3,6 +3,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { ROLES, ROLE_NAMES } from './roles.mjs';
 import { uprightSize } from './render.mjs';
+import { draftFile, slugify } from '../paths.mjs';
 
 const IMAGE_EXT = /\.(jpe?g|png|webp|heic|tiff?)$/i;
 const SKIP_CATEGORIES = new Set(['recipes', 'uncategorized']);
@@ -19,12 +20,12 @@ export function findRecipeFolders(dir) {
     .sort();
 }
 
-export const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export { slugify };
 
 // Recipe facts come from the draft when there is one, so nobody types them twice.
 export function recipeFromDraft(cwd, slug) {
-  const rel = [`results/drafts/${slug}.json`, `drafts/${slug}.json`].find((f) => fs.existsSync(path.join(cwd, f)));
-  if (!rel) return null;
+  const rel = draftFile(slug).split(path.sep).join('/');
+  if (!fs.existsSync(path.join(cwd, rel))) return null;
   const file = path.join(cwd, rel);
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));
   const cats = (d.categories ?? []).filter((c) => !SKIP_CATEGORIES.has(String(c).toLowerCase()));

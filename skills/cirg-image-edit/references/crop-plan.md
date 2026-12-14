@@ -1,6 +1,6 @@
 # crop-plan.json
 
-`npm run cirg:images -- plan <folder>` writes one per recipe to `results/images/<recipe>/crop-plan.json`. You fill the gaps; `apply` reads it.
+`npm run cirg:images -- plan <folder>` writes one per recipe to `projects/<recipe>/images/crop-plan.json`. You fill the gaps; `apply` reads it and writes each image as a new version, `output/<recipe>/images/<role>/v-N/<role>.jpg`, with the photo, crop and text used in `v-N/assets/`.
 
 ```json
 {

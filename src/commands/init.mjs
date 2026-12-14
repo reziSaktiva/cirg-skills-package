@@ -54,7 +54,7 @@ export function installEnvDeny(cwd) {
   return existed ? 'updated' : 'created';
 }
 
-export const IGNORED = ['.env', 'reference/', 'results/', 'drafts/', '/logs/', 'node_modules/'];
+export const IGNORED = ['.env', 'reference/', 'footage/', 'projects/', 'output/', '/logs/', 'node_modules/'];
 const PKG_DIR = fileURLToPath(new URL('../..', import.meta.url));
 // npm puts the local `cirg` binary on the PATH inside scripts, so no npx is needed.
 // npm swallows flags unless they come after `--`: `npm run cirg:images -- apply <plan> --only=cover`.
@@ -161,22 +161,54 @@ export function copyGuides(cwd) {
   return true;
 }
 
-// Each skill that writes files gets results/<folder>/README.md, so editors see where output goes.
-// Never overwrites a README that is already there.
-export const RESULT_FOLDERS = { 'cirg-keyword-research': 'keywords', 'cirg-create-recipe-draft': 'drafts', 'cirg-image-edit': 'images', 'cirg-video-edit': 'videos' };
+// The work folders (ADR 0023): footage/ (raw, only read), projects/ (working files) and output/ (finished work).
+// footage/ and output/ get a README so editors see what goes where; output/README.md is built from each skill's
+// output-README.md. Never overwrites a README that is already there.
+export const OUTPUT_SKILLS = ['cirg-keyword-research', 'cirg-create-recipe-draft', 'cirg-image-edit', 'cirg-video-edit'];
 
-export function createResultFolders(cwd) {
+const OUTPUT_INTRO = `# Your work
+
+Everything the skills make is kept per recipe. The recipe folder is named after the focus keyword, like \`air-fryer-garlic-bread\`, and has the same name in all three places:
+
+- \`footage/<recipe>/\`: your raw photos, clips and voice-over. The tools only read them.
+- \`projects/<recipe>/\`: the agent's working files (plans, the draft). They change as you ask for edits.
+- \`output/<recipe>/\`: the finished work. Images and videos keep every version in \`v-1\`, \`v-2\`, ... folders; the highest number is the newest.
+
+Nothing here is uploaded by itself.
+
+`;
+
+const FOOTAGE_README = `# Footage
+
+Put the raw material for each recipe in its own folder here, named after the focus keyword:
+
+\`\`\`
+footage/air-fryer-garlic-bread/
+  photo-1.jpg, photo-2.jpg ...   the photos for the images
+  side/                          clips from the side camera
+  top/                           clips from the top camera
+  voiceover.m4a                  the recorded voice-over for the story (optional)
+\`\`\`
+
+The tools only read this folder: nothing in it is ever changed, moved or deleted. Finished work goes to \`output/\`.
+`;
+
+export function createWorkFolders(cwd) {
   const made = [];
   if (path.resolve(cwd) === path.resolve(PKG_DIR)) return made;
-  for (const [skill, folder] of Object.entries(RESULT_FOLDERS)) {
-    const src = path.join(SKILLS_DIR, skill, 'results-README.md');
-    const dir = path.join(cwd, 'results', folder);
-    const dest = path.join(dir, 'README.md');
-    if (!fs.existsSync(src)) continue;
-    fs.mkdirSync(dir, { recursive: true });
-    if (fs.existsSync(dest)) continue;
-    fs.copyFileSync(src, dest);
-    made.push(`results/${folder}/`);
+  fs.mkdirSync(path.join(cwd, 'projects'), { recursive: true });
+  const footage = path.join(cwd, 'footage', 'README.md');
+  if (!fs.existsSync(footage)) {
+    fs.mkdirSync(path.dirname(footage), { recursive: true });
+    fs.writeFileSync(footage, FOOTAGE_README);
+    made.push('footage/');
+  }
+  const output = path.join(cwd, 'output', 'README.md');
+  if (!fs.existsSync(output)) {
+    const sections = OUTPUT_SKILLS.map((s) => path.join(SKILLS_DIR, s, 'output-README.md')).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8').trim());
+    fs.mkdirSync(path.dirname(output), { recursive: true });
+    fs.writeFileSync(output, OUTPUT_INTRO + sections.join('\n\n') + '\n');
+    made.push('output/');
   }
   return made;
 }
@@ -217,7 +249,7 @@ export default async function init({ flags, cwd }) {
   const mcpDone = own ? installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'created' || m.result === 'updated') : [];
   const envCopied = copyEnvExample(cwd);
   const guidesCopied = copyGuides(cwd);
-  const resultFolders = createResultFolders(cwd);
+  const workFolders = createWorkFolders(cwd);
   createLogFolders(cwd);
   const added = ensureGitignore(cwd, IGNORED);
   if (!flags['no-install']) {
@@ -237,7 +269,7 @@ export default async function init({ flags, cwd }) {
   if (mcpDone.length) console.log(`Added the Ahrefs MCP to ${mcpDone.map((m) => m.file).join(', ')}.`);
   if (mcpDone.some((m) => m.env)) console.log('Some of these agents cannot read .env: set AHREFS_MCP_KEY as an environment variable too (guides/START-HERE.md).');
   if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');
-  if (resultFolders.length) console.log(`Added result folders with a README each: ${resultFolders.join(', ')}`);
+  if (workFolders.length) console.log(`Added ${workFolders.join(' and ')} with a README (put raw photos and clips in footage/<recipe>/; finished work goes to output/).`);
   if (envCopied) console.log('Added .env.example (the credentials template; the cirg-setup skill fills .env for you).');
   if (added.length) console.log(`Added to .gitignore: ${added.join(', ')}`);
   console.log('\nNext: open this folder in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode) and ask for a keyword research run or a recipe draft.');

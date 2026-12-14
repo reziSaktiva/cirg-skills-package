@@ -49,7 +49,7 @@ To keep the related keywords you pick for each keyword in Notion, add one column
 - Name: `Related Keywords` (exactly like this)
 - Type: **Text**
 
-Without it, everything else still works and the related keywords stay in the results file only. If you pick related keywords and the column is missing, the agent tells you what to add.
+Without it, everything else still works and the related keywords stay in each keyword's `projects/<recipe>/keyword.md` only. If you pick related keywords and the column is missing, the agent tells you what to add.
 
 ## If the check fails
 

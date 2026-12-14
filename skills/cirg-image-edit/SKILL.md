@@ -38,7 +38,7 @@ Ask one question per message, then stop and wait. Always ask with your question 
 
 You may ask only these:
 
-1. **The folder**, when none was given. Offer only folders that contain image files (never `guides`, `results`, `node_modules` or hidden folders), plus "Other" for a path.
+1. **The folder**, when none was given and `footage/` has no photos. Offer only folders that contain image files (never `guides`, `output`, `projects`, `node_modules` or hidden folders), plus "Other" for a path. The usual place is `footage/<recipe>/`, named after the focus keyword; the commands read `footage/` when no folder is given.
 2. **Title and category** of a recipe, when the command lists them in `needsInput` (there is no recipe draft to take them from). For a title, first the title printed on the photos if there is one, otherwise 2 to 3 wordings that match the dish, labelled as suggestions to check and never marked "(Recommended)". For a category the usual ones (Desserts, Dinner, Breakfast). "Other" takes anything else.
 3. **Ingredients**, only when the ingredient image will be made and the recipe draft has no list.
 4. **A mixed folder** (loose photos and recipe subfolders): which to use.
@@ -50,7 +50,7 @@ Nothing else beyond these seven. In particular do not ask which mode to use, whi
 
 ## Step 0. Choose the mode yourself
 
-Decide from the editor's words and from whether `results/images/<recipe>/crop-plan.json` already exists. Do not ask.
+Decide from the editor's words and from whether `projects/<recipe>/images/crop-plan.json` already exists. Do not ask.
 
 | Mode | When | Do |
 | --- | --- | --- |
@@ -69,16 +69,16 @@ Run `npm run cirg:check cirg-image-edit`. If `fonts.missing` is not empty, stop 
 
 ## Step 2. Make everything in one go
 
-Run `npm run cirg:images -- auto <folder>` (the `--` is needed so npm passes flags such as `--force` and `--only` on to cirg). It makes the crop plan, picks a photo and crop centre for each image from sharpness and where the detail is, and renders straight away when nothing is missing. It fills title, category and ingredients from `results/drafts/<slug>.json` when a draft exists. The TikTok cover says 30 seconds unless the editor said otherwise; do not ask.
+Run `npm run cirg:images -- auto <folder>` (the `--` is needed so npm passes flags such as `--force` and `--only` on to cirg). It makes the crop plan, picks a photo and crop centre for each image from sharpness and where the detail is, and renders straight away when nothing is missing. It fills title, category and ingredients from `projects/<recipe>/draft/draft.json` when a draft exists (the photo folder must have the recipe folder's name for this). The TikTok cover says 30 seconds unless the editor said otherwise; do not ask.
 
 Read `needsInput` in the result. If it lists anything that is not optional, nothing was rendered: ask about each item (the questions above), one at a time, in the order listed, then run the same command again with `--force` and the answers as flags (one recipe at a time): `--title="Chocolate Cake" --category=Desserts --ingredients="Flour,Eggs"`. An item marked `optional` can be skipped.
 
 - `mixed-folder`: ask which to use. Loose photos as one recipe: run again with `--force --loose-only`. Subfolders as separate recipes: run `auto` on each subfolder path.
-- In a bulk run the flags do not work: put the answers in each recipe's `crop-plan.json` (format in `references/crop-plan.md`) and run `apply results/images`.
+- In a bulk run the flags do not work: put the answers in each recipe's `crop-plan.json` (format in `references/crop-plan.md`) and run `apply projects`.
 
 ## Step 3. Check yourself and fix, without stopping
 
-`auto` cannot tell a close-up from a flat lay, so do this check yourself. Open `contact-sheet.jpg` and the original photos. Name each photo's kind: close-up, wide shot, side view or flat lay (`references/formats.md`). Reject blurry, dark or cluttered photos. If a choice is wrong, run `auto` again with `--force` and name the photos: `--close-up=a.jpg --wide=b.jpg --side=c.jpg --flat=d.jpg` (one recipe at a time; repeat the title flags if there is no draft). To fix one image only, edit that role's `source` or `crop` in `crop-plan.json` and run `apply <plan> --only=<role>`. If no photo of the right kind exists, skip that image and say so in the report; never stretch a wrong kind of photo to fill it.
+`auto` cannot tell a close-up from a flat lay, so do this check yourself. Open `output/<recipe>/images/contact-sheet.jpg` and the original photos. Name each photo's kind: close-up, wide shot, side view or flat lay (`references/formats.md`). Reject blurry, dark or cluttered photos. If a choice is wrong, run `auto` again with `--force` and name the photos: `--close-up=a.jpg --wide=b.jpg --side=c.jpg --flat=d.jpg` (one recipe at a time; repeat the title flags if there is no draft). To fix one image only, edit that role's `source` or `crop` in `crop-plan.json` and run `apply <plan> --only=<role>`. If no photo of the right kind exists, skip that image and say so in the report; never stretch a wrong kind of photo to fill it.
 
 Crop rules, when you set a `crop` yourself (source-photo pixels):
 
@@ -88,7 +88,7 @@ Crop rules, when you set a `crop` yourself (source-photo pixels):
 - Instagram post, blog featured: no text; centre the dish.
 - Facebook cover and Pinterest pin have white text and need a darker or blurred area behind the title; prefer a crop where the top is the background, not a white plate.
 
-**Ingredient image.** Only when it is being made. `auto` never renders it, because it needs labels; it only suggests a photo as `ingredientCandidate` (check it really is the flat lay of separate ingredients). Set `outputs.ingredient.source` to that photo in `crop-plan.json`, then write `labels`: one per ingredient visible, text the short common name (1 to 3 words, "Plain Flour", not "plain flour, sifted"), plus `x`,`y` the label's centre in the 1922x1281 output. Place each label just above or beside its item, never over it, never overlapping another label or leaving the image. Render only this image with `npm run cirg:images -- apply <plan> --only=ingredient`, open `ingredient.jpg`, fix any label that overlaps something or sits far from its item, and render again. After 3 tries, stop trying: render the rest and say in the report that the ingredient image needs a look.
+**Ingredient image.** Only when it is being made. `auto` never renders it, because it needs labels; it only suggests a photo as `ingredientCandidate` (check it really is the flat lay of separate ingredients). Set `outputs.ingredient.source` to that photo in `crop-plan.json`, then write `labels`: one per ingredient visible, text the short common name (1 to 3 words, "Plain Flour", not "plain flour, sifted"), plus `x`,`y` the label's centre in the 1922x1281 output. Place each label just above or beside its item, never over it, never overlapping another label or leaving the image. Render only this image with `npm run cirg:images -- apply <plan> --only=ingredient`, open the new `ingredient.jpg` (the `file` in the output), fix any label that overlaps something or sits far from its item, and render again. After 3 tries, stop trying: render the rest and say in the report that the ingredient image needs a look.
 
 **Warnings.** The command checks every image and lists `warnings` with a plain-English `message`. Each message starts with a role name; always say it to the editor by the image's purpose name (for example "Facebook cover", not `cover`). Fix what you can, in this order, without asking:
 
@@ -101,13 +101,13 @@ Fix a single image by editing its `crop` and running `apply <plan> --only=<role>
 
 ## Step 4. Show the result and ask once
 
-Open `contact-sheet.jpg` and check that nothing important is cut off. Show it to the editor (one contact sheet per recipe in a bulk run). Then ask one question: "Happy with these?" with the options "Yes, they are good" (Recommended) and "I want to change something".
+Open `output/<recipe>/images/contact-sheet.jpg` and check that nothing important is cut off. Show it to the editor (one contact sheet per recipe in a bulk run). Then ask one question: "Happy with these?" with the options "Yes, they are good" (Recommended) and "I want to change something".
 
 On the second, go to "Changing an image". When they are happy, go to Step 5.
 
 ## Step 5. Report
 
-Tell the editor where the folder is (`results/images/<recipe>/`), and list the images made by their purpose names. Add, in plain words:
+Tell the editor where the images are (`output/<recipe>/images/`, one folder per image with its versions), and list the images made by their purpose names. Add, in plain words:
 
 - Any image left out and why (no photo of the right kind).
 - Any image that may look soft because the photo was small, or that needs a look (ingredient labels). Name each image by its purpose name.
@@ -116,11 +116,11 @@ Tell the editor where the folder is (`results/images/<recipe>/`), and list the i
 
 In a bulk run, a short list per recipe.
 
-Then log it, once per recipe: `npm run cirg:log -- images results/images/<recipe>`. It adds one row per image (made, made with a note, or not made) by itself; do not type rows. After "Changing an image", run it again with only the images you re-rendered: `npm run cirg:log -- images results/images/<recipe> --only=<role>,<role>` (role names from the plan file), and only if the result changed. Never show the editor the command or its output; at most say "I added this to your log".
+Then log it, once per recipe: `npm run cirg:log -- images projects/<recipe>`. It adds one row per image (made, made with a note, or not made) by itself; do not type rows. After "Changing an image", run it again with only the images you re-rendered: `npm run cirg:log -- images projects/<recipe> --only=<role>,<role>` (role names from the plan file), and only if the result changed. Never show the editor the command or its output; at most say "I added this to your log".
 
 ## Changing an image
 
-Use when the editor wants a change, right after Step 4 or any time later. The plan file `results/images/<recipe>/crop-plan.json` holds every choice, so change only what was asked, then render only what changed. Never run `auto` again (it would erase the choices) unless the editor chose "Start over"; then use `--force`.
+Use when the editor wants a change, right after Step 4 or any time later. The plan file `projects/<recipe>/images/crop-plan.json` holds every choice, so change only what was asked, then render only what changed. Every render makes a new **version** of only the images rendered (`v-2`, `v-3`, ... with the photo, crop and text used in its `assets/`); earlier versions stay, and the contact sheet shows the newest of each. Never run `auto` again (it would erase the choices) unless the editor chose "Start over"; then use `--force`.
 
 If the editor named a change but not its new value ("change the title"), ask for it with one question, offering likely values as options. If the editor did not say which image or what, ask with clickable options, in two steps because the tool takes at most 4 options: first a group ("Pinterest images", "Instagram and Facebook", "Website images", "TikTok cover"), then the image in that group, then what is wrong ("The title is hard to read", "The dish is cut off or off-centre", "Use a different photo", "Other"). Use the purpose names, never the role names.
 
@@ -133,4 +133,4 @@ If the editor named a change but not its new value ("change the title"), ask for
 | move or resize the crop of one image | that role's `crop` | `apply <plan> --only=<role>` |
 | fix or add an ingredient label | `outputs.ingredient.labels` | `apply <plan> --only=ingredient` |
 
-After rendering, open the changed image, check it, tell the editor which files changed, and ask "Happy with it now?" ("Yes" / "Change something else"). The other images stay as they were.
+After rendering, open the changed image, check it, tell the editor which images got a new version (the `version` and `file` in the output; the old version is kept), and ask "Happy with it now?" ("Yes" / "Change something else"). The other images stay as they were.

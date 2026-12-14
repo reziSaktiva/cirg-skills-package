@@ -18,15 +18,15 @@ Then send your keywords. The agent asks questions one at a time. Answer by click
 ## What happens, step by step
 
 1. **Connection check.** The agent checks that Ahrefs (and Notion) are connected. If something is missing, it shows you one command to run.
-2. **Already checked?** The agent looks in your results file for keywords you have checked before. For those, it asks which ones to check again. Numbers change over time, so checking again is fine. It replaces the old row.
+2. **Already checked?** The agent looks in `output/keywords-research.md` for keywords you have checked before. For those, it asks which ones to check again. Numbers change over time, so checking again is fine. It replaces the old row.
 3. **Cooking check.** The agent points out keywords that do not look like cooking or food. You choose which of those to keep: some, all or none.
 4. **Cost estimate.** The agent tells you how many keywords it will check and about how many Ahrefs units that costs. **Nothing is spent until you say yes.** You can cancel here.
 5. **The check.** Each keyword is checked in five countries: USA, Canada, Australia, UK and New Zealand. One run takes at most **25 keywords**. If you gave more, the rest wait and the agent offers to check them next.
 6. **Results.** You get a table with the keywords that are worth writing about, best first.
 7. **You approve.** You choose which of the good keywords you want: some, all or none.
-8. **Notion (optional).** The agent asks "Add the approved keywords to Notion?" If you say yes, it adds each one, or updates it if that Focus Keyword is already there. If you say no, the keywords stay in your results file only.
+8. **Notion (optional).** The agent asks "Add the approved keywords to Notion?" If you say yes, it adds each one, or updates it if that Focus Keyword is already there. If you say no, the keywords stay in your keyword research files only.
 9. **Summary.** You see the approved keywords and what happened to every other keyword.
-10. **Related ideas (optional).** The agent can look up ideas related to your approved keywords (up to 5 keywords, up to 20 ideas each, USA only). It tells you the cost first and waits for your yes. You pick the ideas you like and they go through the same steps again, starting at "Already checked?". The ideas you pick are also saved as **related keywords** of the keyword they came from: in the results file, and in Notion if you said yes to Notion. If that keyword already has related keywords, the agent asks whether to add the new ones or replace them. Related ideas are never approved or added to Notion as keywords of their own without the normal steps.
+10. **Related ideas (optional).** The agent can look up ideas related to your approved keywords (up to 5 keywords, up to 20 ideas each, USA only). It tells you the cost first and waits for your yes. You pick the ideas you like and they go through the same steps again, starting at "Already checked?". The ideas you pick are also saved as **related keywords** of the keyword they came from: in that keyword's `keyword.md`, and in Notion if you said yes to Notion. If that keyword already has related keywords, the agent asks whether to add the new ones or replace them. Related ideas are never approved or added to Notion as keywords of their own without the normal steps.
 
 ## What "worth writing about" means
 
@@ -37,19 +37,15 @@ A keyword is worth writing about when, in at least one of the five countries, **
 
 The best keywords come first: USA first, then the biggest SV, then the lowest KD. The table also shows the **trending month**, which is the month with the most searches in the last year. It helps you plan when to publish.
 
-## Where your results are
-
-Everything is in `results/keywords/` inside this folder:
+## Where your keyword research is
 
 | File | What it is |
 | --- | --- |
-| `keyword-results.csv` | Every keyword you have ever checked, one row each: outcome, date, SV, KD, countries, trending month, related keywords. Open it in Excel or Sheets. |
-| `run-<date>.md` | The table of one check. |
-| `run-<date>-summary.md` | The summary after your approvals. |
-| `related-<date>.md` | The related ideas from one lookup. |
-| `related_keywords` column in `keyword-results.csv` | The related keywords you picked for each focus keyword, comma-separated. |
+| `output/keywords-research.md` | Every keyword you have ever checked, one line each: status, date, country, SV, KD, and the recipe folder for approved ones. |
+| `projects/<recipe>/keyword.md` | One approved keyword in full: passing countries, trending month and the related keywords you picked. The recipe folder is named after the keyword (`projects/beef-stew/`), and the draft, images and videos for that recipe use the same name. |
+| `projects/keyword-research/<date>/run.md` | The table of one check. `run-summary.md` next to it is the summary after your approvals, and `related.md` the related ideas from one lookup. |
 
-The other files in that folder (`.json` and `input-*.txt`) are for the tool. Leave them alone. Deleting `keyword-results.csv` makes the agent forget what was checked before.
+The other files in a run folder (`.json` and `.txt`) are for the tool. Leave them alone. Deleting `output/keywords-research.md` makes the agent forget what was checked before.
 
 ## Good to know
 
