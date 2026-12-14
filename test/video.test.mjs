@@ -320,8 +320,8 @@ test('plan warns when only one angle has clips and rejects an empty folder', asy
   await assert.rejects(video({ args: ['plan', 'empty'], flags: {}, cwd }), /No video clips/);
 });
 
-test('cirg check knows cirg-video-edit and needs nothing', async () => {
-  const r = await check('cirg-video-edit', { cwd: tmp(), offline: true, env: {} });
+test('cirg check knows cirg-create-short-videos and needs nothing', async () => {
+  const r = await check('cirg-create-short-videos', { cwd: tmp(), offline: true, env: {} });
   assert.equal(r.ok, true);
 });
 
@@ -358,4 +358,27 @@ test('plan --force removes the old sheets but keeps finished versions; apply nam
   const r = await quiet(() => video({ args: ['apply', path.join(out, 'cut-plan.json')], flags: {}, cwd: elsewhere }));
   assert.equal(r.code, 1);
   assert.match(r.out, /footage folder .* was not found/);
+});
+
+test('caption fonts come from fonts/ in the work folder, else the bundled Khula, and say what is missing', async () => {
+  const { captionFonts, FALLBACK } = await import('../src/video/fonts.mjs');
+  const { renderCaption } = await import('../src/video/captions.mjs');
+  const empty = captionFonts(tmp());
+  assert.equal(empty.title, FALLBACK);
+  assert.deepEqual(empty.missing.map((m) => m.font), ['Montra Regular', 'SF Pro', 'ZY Resolve']);
+
+  const cwd = tmp();
+  const bundled = path.join('skills', 'cirg-image-edit', 'assets', 'fonts');
+  fs.mkdirSync(path.join(cwd, 'fonts'));
+  fs.copyFileSync(path.join(bundled, 'Khula-ExtraBold.ttf'), path.join(cwd, 'fonts', 'Montra-Regular.ttf'));
+  fs.copyFileSync(path.join(bundled, 'Khula-Bold.ttf'), path.join(cwd, 'fonts', 'SF-Pro-Display-Regular.ttf'));
+  fs.copyFileSync(path.join(bundled, 'Khula-ExtraBold.ttf'), path.join(cwd, 'fonts', 'SF-Pro-Display-Semibold.ttf'));
+  const f = captionFonts(cwd);
+  assert.equal(path.basename(f.title.family), 'Montra-Regular.ttf');
+  assert.equal(path.basename(f.label.family), 'SF-Pro-Display-Semibold.ttf');
+  assert.deepEqual(f.missing.map((m) => m.font), ['ZY Resolve']);
+
+  const step = await renderCaption({ text: 'Preheat to 180°C' }, f);
+  const label = await renderCaption({ text: 'Softened butter', style: 'label', prefix: 'Add' }, f);
+  assert.ok(step.width > 100 && step.height > 30 && label.width > 100);
 });

@@ -7,8 +7,8 @@ export const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|webm|avi)$/i;
 export const ANGLES = ['side', 'top'];
 // clipSound: keep the raw clips' own sound (the reel does; the story will get a voice-over instead).
 export const OUTPUTS = { reel: { maxSeconds: 59, clipSound: true }, story: { maxSeconds: 30, clipSound: false } };
-export const MUSIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-video-edit/assets/music');
-export const SFX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-video-edit/assets/sfx');
+export const MUSIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/music');
+export const SFX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/sfx');
 export const MUSIC_EXT = /\.(m4a|mp3|aac|wav|mp4)$/i;
 export const DEFAULT_MUSIC_LUFS = -30;
 /** A voice-over the team recorded, kept in the recipe's footage folder next to side/ and top/. */
@@ -128,7 +128,7 @@ export function validatePlan(plan, only = null) {
     });
     (o.sfx ?? []).forEach((x, i) => {
       const at = `${name} sound effect ${i + 1}`;
-      if (!x || typeof x.file !== 'string' || !listSfx().includes(x.file)) { problems.push(`${at}: "${x?.file}" is not in skills/cirg-video-edit/assets/sfx/. See the README there for the list.`); return; }
+      if (!x || typeof x.file !== 'string' || !listSfx().includes(x.file)) { problems.push(`${at}: "${x?.file}" is not in skills/cirg-create-short-videos/assets/sfx/. See the README there for the list.`); return; }
       if (!num(x.at) || x.at < 0 || x.at >= total) problems.push(`${at}: "at" must be a time in seconds inside the video (0 to ${total.toFixed(1)}).`);
       if (x.volume !== undefined && (!num(x.volume) || x.volume < 0 || x.volume > 2)) problems.push(`${at}: volume must be between 0 and 2 (default 1).`);
     });
@@ -137,7 +137,7 @@ export function validatePlan(plan, only = null) {
       else if (typeof o.voiceover !== 'string' || !VOICEOVER_FILE.test(o.voiceover)) problems.push(`story: voiceover must be the file name of the voice-over in the footage folder, like voiceover.m4a.`);
     }
     if (o.music !== undefined && o.music !== null) {
-      if (typeof o.music !== 'string' || !listMusic().includes(o.music)) problems.push(`${name}: music "${o.music}" is not in skills/cirg-video-edit/assets/music/. See the README there for the list.`);
+      if (typeof o.music !== 'string' || !listMusic().includes(o.music)) problems.push(`${name}: music "${o.music}" is not in skills/cirg-create-short-videos/assets/music/. See the README there for the list.`);
       if (o.musicLoudness !== undefined && (!num(o.musicLoudness) || o.musicLoudness > -10 || o.musicLoudness < -60)) problems.push(`${name}: musicLoudness must be a number between -60 and -10 (default ${DEFAULT_MUSIC_LUFS}).`);
     }
   }

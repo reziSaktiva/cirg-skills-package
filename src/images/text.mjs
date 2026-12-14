@@ -21,7 +21,21 @@ export const missingFonts = () => FONT_FILE_NAMES.filter((f) => !fs.existsSync(p
 
 const cache = new Map();
 
+const FONT_PATH = /\.(otf|ttf)$/i;
+
+/** A family name from FONT_FILES, or the path of a font file (the video's licensed fonts in the work folder). */
 export function loadFont(family, weight = 400) {
+  if (FONT_PATH.test(family)) {
+    if (!cache.has(family)) {
+      try {
+        const b = fs.readFileSync(family);
+        cache.set(family, opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
+      } catch (e) {
+        throw new Error(`Font file missing or unreadable: ${family} (${e.message})`);
+      }
+    }
+    return cache.get(family);
+  }
   const byWeight = FONT_FILES[family];
   if (!byWeight) throw new Error(`Unknown font family "${family}". Known: ${Object.keys(FONT_FILES).join(', ')}`);
   const file = byWeight[weight] ?? byWeight[400] ?? Object.values(byWeight)[0];

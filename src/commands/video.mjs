@@ -3,6 +3,7 @@ import path from 'node:path';
 import { buildPlan, findFootageFolders, planDuration, recipeSlug, strayClipFolders, validatePlan, MUSIC_DIR, SFX_DIR, OUTPUTS } from '../video/plan.mjs';
 import { probe } from '../video/ffmpeg.mjs';
 import { clipSheet, renderOutput } from '../video/render.mjs';
+import { captionFonts, FONTS_DIR } from '../video/fonts.mjs';
 import { FOOTAGE, PROJECTS, dropVersion, latestVersion, newVersion, outputPath, projectPath } from '../paths.mjs';
 
 // The cut plan and the clip contact sheets are working files: projects/<recipe>/videos/. Finished videos are
@@ -126,6 +127,8 @@ async function applyOne(planFile, cwd, only) {
   const written = [];
   const skipped = [];
   const failed = [];
+  const fonts = captionFonts(cwd);
+  let usedCaptions = false;
   for (const name of Object.keys(OUTPUTS)) {
     if (only && !only.includes(name)) continue;
     const o = p.outputs?.[name];
@@ -133,7 +136,8 @@ async function applyOne(planFile, cwd, only) {
     if (o.voiceover && !fs.existsSync(path.join(source, o.voiceover))) { failed.push({ output: name, error: `The voice-over "${o.voiceover}" is not in ${p.sourceDir}. Put it there or set "voiceover" to null.` }); continue; }
     const dir = newVersion(videoTypeDir(cwd, p.recipe, name));
     try {
-      const file = await renderOutput(p, name, source, path.join(dir, `${name}.mp4`), { clipsDir: path.join(dir, 'assets', 'clips') });
+      const file = await renderOutput(p, name, source, path.join(dir, `${name}.mp4`), { clipsDir: path.join(dir, 'assets', 'clips'), fonts });
+      if (o.captions?.length) usedCaptions = true;
       writeAssets(dir, p, name, source);
       written.push({ output: name, version: path.basename(dir), file: path.relative(cwd, file), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0 });
     } catch (e) {
@@ -142,7 +146,10 @@ async function applyOne(planFile, cwd, only) {
     }
   }
   const noMusic = written.filter((w) => !w.music).map((w) => w.output);
-  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...(noMusic.length ? { askUser: `No music yet on: ${noMusic.join(', ')}. Ask the editor which track each video should use (reel and story can differ; see skills/cirg-video-edit/assets/music/README.md), set "music" on that output in the plan, then apply again.` } : {}) };
+  const fontNote = usedCaptions && fonts.missing.some((m) => m.role !== 'subtitle')
+    ? { fontsMissing: `Drawn in the stand-in font, not the team's: ${fonts.missing.filter((m) => m.role !== 'subtitle').map((m) => `${m.font} (${m.use})`).join(', ')}. Tell the editor in one sentence; the licensed font files go in ${FONTS_DIR}/ in the work folder (see skills/cirg-create-short-videos/references/fonts.md), then apply again.` }
+    : {};
+  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...fontNote, ...(noMusic.length ? { askUser: `No music yet on: ${noMusic.join(', ')}. Ask the editor which track each video should use (reel and story can differ; see skills/cirg-create-short-videos/assets/music/README.md), set "music" on that output in the plan, then apply again.` } : {}) };
 }
 
 async function apply({ args, flags, cwd }) {

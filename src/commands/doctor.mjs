@@ -11,7 +11,7 @@ const SKILL_LABELS = {
   'cirg-keyword-research': 'Keyword research',
   'cirg-create-recipe-draft': 'Recipe draft',
   'cirg-image-edit': 'Image edit',
-  'cirg-video-edit': 'Video edit',
+  'cirg-create-short-videos': 'Short videos',
 };
 
 // Names only, never values. Each problem carries the one thing to do about it.
@@ -22,7 +22,7 @@ export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVer
   base.push({ id: 'skills', ok: skillsInstalled(cwd), what: 'Skills installed in an agent folder', fix: 'Run the install command from the README again in this folder.' });
   base.push({ id: 'agents-file', ok: hasAgentsFile(cwd), what: 'AGENTS.md (agent instructions)', fix: 'Run the install command from the README again in this folder.' });
   base.push({ id: 'gitignore', ok: fs.existsSync(path.join(cwd, '.gitignore')) && /^\/?\.env\s*$/m.test(fs.readFileSync(path.join(cwd, '.gitignore'), 'utf8')), what: '.env is ignored by git', fix: 'Run the install command from the README again in this folder.' });
-  base.push({ id: 'ffmpeg', ok: !!FFMPEG && fs.existsSync(FFMPEG), what: 'Video tool (ffmpeg)', fix: 'Reinstall the package without blocking its downloads, or ask the team lead.', only: ['cirg-video-edit'] });
+  base.push({ id: 'ffmpeg', ok: !!FFMPEG && fs.existsSync(FFMPEG), what: 'Video tool (ffmpeg)', fix: 'Reinstall the package without blocking its downloads, or ask the team lead.', only: ['cirg-create-short-videos'] });
 
   const project = base.filter((b) => !b.ok && !b.only).map((b) => ({ what: `${b.what} is missing`, fix: b.fix }));
   const skills = [];

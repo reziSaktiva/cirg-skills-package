@@ -103,9 +103,10 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
 
 /**
  * Renders one output (reel or story) from its segments. Returns the written file. With `clipsDir`, the cut and
- * scaled parts the video was joined from are kept there (part-001.mp4, ...), for the version's assets.
+ * scaled parts the video was joined from are kept there (part-001.mp4, ...), for the version's assets. `fonts`: the
+ * caption fonts from captionFonts() (default: the bundled font).
  */
-export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir = null } = {}) {
+export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir = null, fonts } = {}) {
   const o = plan.outputs[name];
   const segs = o.segments;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-video-'));
@@ -134,7 +135,7 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
       const graph = [];
       let v = '0:v';
       for (const [i, c] of captions.entries()) {
-        const img = await renderCaption(c);
+        const img = await renderCaption(c, fonts);
         const file = path.join(tmp, `caption-${i}.png`);
         fs.writeFileSync(file, img.png);
         args.push('-i', file);
