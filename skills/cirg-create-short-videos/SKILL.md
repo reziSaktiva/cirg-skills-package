@@ -19,7 +19,7 @@ The user is a content editor, not a developer: plain English, no raw JSON, comma
 | Verb + ingredient labels ("Add" / "Softened butter") on the ingredient shots. | |
 | The end card: "For more recipes, visit our website", then COOKITREALGOOD.COM (text only, no logo). | The same end card. |
 
-**Not built yet** (say so in one sentence if it comes up, and make the rest): voice-over generation from the script (until it is, the story uses a recorded `voiceover.m4a` from the footage folder), the story's word-by-word subtitles, and the story keeping its clip sound (today the story has no clip sound). The team's fonts (Montra for titles and verbs, SF Pro for ingredient names, ZY Resolve for subtitles) are licensed and live in `fonts/` in the work folder, never in the package; any that is missing is drawn in the bundled Khula Bold (see `references/fonts.md`).
+**Not built yet** (say so in one sentence if it comes up, and make the rest): voice-over generation from the script (until it is, the story uses a recorded `voiceover.m4a` from the footage folder), the story's word-by-word subtitles, and the story keeping its clip sound (today the story has no clip sound). The team's fonts (Montra for titles and verbs, SF Pro for ingredient names, ZY Resolve for subtitles) live in the skill's `assets/fonts/` (or `fonts/` in the work folder, which wins); any that is missing is drawn in the bundled Khula Bold (see `references/fonts.md`).
 
 ## Files
 
@@ -29,6 +29,7 @@ The user is a content editor, not a developer: plain English, no raw JSON, comma
 | `references/cut-plan.md` | The `cut-plan.json` format and every field. |
 | `references/fonts.md` | Which font goes on which text, and what is still open. |
 | `references/examples/` | The team's finished reel and story (the target look) with a frame sheet of each. Open the frame sheets when a rule leaves a detail open. |
+| `assets/fonts/` | The team's video fonts (Montra now; SF Pro and ZY Resolve once added) and their README. |
 | `assets/sfx/README.md` | The sound effects and when to use them. |
 | `assets/music/README.md` | The licensed back sound tracks (file names, lengths, seasonal ones). You never edit them. |
 
@@ -77,7 +78,7 @@ Follow `references/editing-rules.md`. Fill `outputs.reel.segments` and `outputs.
 
 ## Step 6. Render and check
 
-1. Run `npm run cirg:video -- apply <planFile>` (add `--only=reel` or `--only=story` for one). Each render is a new version, `output/<recipe>/videos/<reel|story>/v-N/<reel|story>.mp4` (H.264, 1080x1920, 30fps), with what made it in `v-N/assets/`. If it lists `problems`, fix the plan and run again; `failed` says why an output failed. If it lists `fontsMissing`, tell the editor in one sentence which font was replaced and that the file goes in `fonts/`.
+1. Run `npm run cirg:video -- apply <planFile>` (add `--only=reel` or `--only=story` for one). Each render is a new version, `output/<recipe>/videos/<reel|story>/v-N/<reel|story>.mp4` (H.264, 1080x1920, 30fps), with what made it in `v-N/assets/`. If it lists `problems`, fix the plan and run again; `failed` says why an output failed. If it lists `fontsMissing`, tell the editor in one sentence which font was replaced and that the file goes in `assets/fonts/`.
 2. When `apply` returns `askUser` for music, ask which back sound the reel should have: three tracks from `assets/music/README.md` that fit the recipe (skip the Christmas and winter ones outside the season), plus "No music"; the editor may also give their own file (copy it into `assets/music/` first). The story gets music only if the editor asks. Set `outputs.<name>.music` and render that video again.
 3. Run `npm run cirg:video -- frames <planFile> --rendered` and open the sheets: the first and last pictures are the finished dish, no cut starts or ends mid-action, nothing important is cut off, the titles match the script. Fix the plan and render again if not.
 

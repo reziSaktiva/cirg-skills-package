@@ -363,7 +363,8 @@ test('plan --force removes the old sheets but keeps finished versions; apply nam
 test('caption fonts come from fonts/ in the work folder, else the bundled Khula, and say what is missing', async () => {
   const { captionFonts, FALLBACK } = await import('../src/video/fonts.mjs');
   const { renderCaption } = await import('../src/video/captions.mjs');
-  const empty = captionFonts(tmp());
+  const noAssets = { assetsDir: tmp() };
+  const empty = captionFonts(tmp(), noAssets);
   assert.equal(empty.title, FALLBACK);
   assert.deepEqual(empty.missing.map((m) => m.font), ['Montra Regular', 'SF Pro', 'ZY Resolve']);
 
@@ -373,7 +374,7 @@ test('caption fonts come from fonts/ in the work folder, else the bundled Khula,
   fs.copyFileSync(path.join(bundled, 'Khula-ExtraBold.ttf'), path.join(cwd, 'fonts', 'Montra-Regular.ttf'));
   fs.copyFileSync(path.join(bundled, 'Khula-Bold.ttf'), path.join(cwd, 'fonts', 'SF-Pro-Display-Regular.ttf'));
   fs.copyFileSync(path.join(bundled, 'Khula-ExtraBold.ttf'), path.join(cwd, 'fonts', 'SF-Pro-Display-Semibold.ttf'));
-  const f = captionFonts(cwd);
+  const f = captionFonts(cwd, noAssets);
   assert.equal(path.basename(f.title.family), 'Montra-Regular.ttf');
   assert.equal(path.basename(f.label.family), 'SF-Pro-Display-Semibold.ttf');
   assert.deepEqual(f.missing.map((m) => m.font), ['ZY Resolve']);
@@ -381,4 +382,10 @@ test('caption fonts come from fonts/ in the work folder, else the bundled Khula,
   const step = await renderCaption({ text: 'Preheat to 180°C' }, f);
   const label = await renderCaption({ text: 'Softened butter', style: 'label', prefix: 'Add' }, f);
   assert.ok(step.width > 100 && step.height > 30 && label.width > 100);
+
+  // The skill's assets/fonts/ is used when the work folder has none; the work folder wins when both have one.
+  const assets = tmp();
+  fs.copyFileSync(path.join(bundled, 'Khula-Bold.ttf'), path.join(assets, 'montra-asset.ttf'));
+  assert.equal(path.basename(captionFonts(tmp(), { assetsDir: assets }).title.family), 'montra-asset.ttf');
+  assert.equal(path.basename(captionFonts(cwd, { assetsDir: assets }).title.family), 'Montra-Regular.ttf');
 });

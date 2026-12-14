@@ -147,7 +147,7 @@ async function applyOne(planFile, cwd, only) {
   }
   const noMusic = written.filter((w) => !w.music).map((w) => w.output);
   const fontNote = usedCaptions && fonts.missing.some((m) => m.role !== 'subtitle')
-    ? { fontsMissing: `Drawn in the stand-in font, not the team's: ${fonts.missing.filter((m) => m.role !== 'subtitle').map((m) => `${m.font} (${m.use})`).join(', ')}. Tell the editor in one sentence; the licensed font files go in ${FONTS_DIR}/ in the work folder (see skills/cirg-create-short-videos/references/fonts.md), then apply again.` }
+    ? { fontsMissing: `Drawn in the stand-in font, not the team's: ${fonts.missing.filter((m) => m.role !== 'subtitle').map((m) => `${m.font} (${m.use})`).join(', ')}. Tell the editor in one sentence; the licensed font files go in skills/cirg-create-short-videos/assets/fonts/ or ${FONTS_DIR}/ in the work folder (see skills/cirg-create-short-videos/references/fonts.md), then apply again.` }
     : {};
   return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...fontNote, ...(noMusic.length ? { askUser: `No music yet on: ${noMusic.join(', ')}. Ask the editor which track each video should use (reel and story can differ; see skills/cirg-create-short-videos/assets/music/README.md), set "music" on that output in the plan, then apply again.` } : {}) };
 }
