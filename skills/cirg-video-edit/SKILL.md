@@ -17,6 +17,8 @@ The reel gets step captions, ingredient labels, an end card ("For more recipes, 
 | --- | --- |
 | `references/cut-plan.md` | The `cut-plan.json` format and every field. |
 | `references/editing-rules.md` | What to keep, cut and speed up, for the reel and for the story, and how to write the captions. |
+| `references/examples/` | The team's finished reel and story (the target look) with a frame sheet of each. Open the frame sheets when a rule leaves a detail open. |
+| `assets/sfx/README.md` | The sound effects (whoosh, pop) and when to use them. |
 | `assets/music/README.md` | The licensed music tracks (file names, lengths, seasonal ones). The command reads them; you never edit them. |
 
 ## Asking questions

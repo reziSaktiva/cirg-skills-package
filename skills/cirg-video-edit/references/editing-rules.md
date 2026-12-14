@@ -1,6 +1,6 @@
 # Editing rules
 
-Taken from the team's finished Air Fryer Garlic Bread videos (reel with captions and sound effects, 59s; story with voice-over, 30s), compared second by second with the first silent version. Both open on the finished dish, show the air fryer being preheated, then run through the recipe steps in cooking order, and end on the plated dish.
+Taken from the team's finished Air Fryer Garlic Bread videos (reel with captions and sound effects, 59s; story with voice-over, 30s; both in `references/examples/` with a frame sheet each), compared second by second with the first silent version. Both open on the finished dish, show the air fryer being preheated, then run through the recipe steps in cooking order, and end on the plated dish.
 
 ## Order of a recipe video
 
