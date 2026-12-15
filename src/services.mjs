@@ -64,7 +64,7 @@ export const SKILL_SERVICES = {
   'cirg-keyword-research': ['notion', 'ahrefs'],
   'cirg-create-recipe-draft': [],
   'cirg-image-edit': [],
-  'cirg-video-edit': [],
+  'cirg-create-short-videos': [],
 };
 
 // Services a skill can use but does not need to start. A missing one never blocks the skill; it only limits one step.

@@ -31,7 +31,7 @@ test('ready when project files and credentials are in place (offline)', async ()
   const r = await doctor({ cwd: d, offline: true, env });
   assert.deepEqual(r.project, []);
   const bad = r.skills.filter((s) => !s.ready).map((s) => s.skill);
-  assert.deepEqual(bad.filter((s) => s !== 'cirg-image-edit' && s !== 'cirg-video-edit'), []);
+  assert.deepEqual(bad.filter((s) => s !== 'cirg-image-edit' && s !== 'cirg-create-short-videos'), []);
 });
 
 test('old Node is flagged', async () => {

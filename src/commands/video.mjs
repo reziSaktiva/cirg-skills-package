@@ -3,6 +3,9 @@ import path from 'node:path';
 import { buildPlan, findFootageFolders, planDuration, recipeSlug, strayClipFolders, validatePlan, MUSIC_DIR, SFX_DIR, OUTPUTS } from '../video/plan.mjs';
 import { probe } from '../video/ffmpeg.mjs';
 import { clipSheet, renderOutput } from '../video/render.mjs';
+import { captionFonts, FONTS_DIR } from '../video/fonts.mjs';
+import { alignWords, scriptWords, speak, subtitleCaptions, DEFAULT_VOICE_TOOL, VOICE_TOOLS } from '../video/voice.mjs';
+import { loadEnv } from '../env.mjs';
 import { FOOTAGE, PROJECTS, dropVersion, latestVersion, newVersion, outputPath, projectPath } from '../paths.mjs';
 
 // The cut plan and the clip contact sheets are working files: projects/<recipe>/videos/. Finished videos are
@@ -126,6 +129,8 @@ async function applyOne(planFile, cwd, only) {
   const written = [];
   const skipped = [];
   const failed = [];
+  const fonts = captionFonts(cwd);
+  const usedRoles = new Set(); // the font roles the rendered captions drew with (subtitles always have their bundled font)
   for (const name of Object.keys(OUTPUTS)) {
     if (only && !only.includes(name)) continue;
     const o = p.outputs?.[name];
@@ -133,7 +138,12 @@ async function applyOne(planFile, cwd, only) {
     if (o.voiceover && !fs.existsSync(path.join(source, o.voiceover))) { failed.push({ output: name, error: `The voice-over "${o.voiceover}" is not in ${p.sourceDir}. Put it there or set "voiceover" to null.` }); continue; }
     const dir = newVersion(videoTypeDir(cwd, p.recipe, name));
     try {
-      const file = await renderOutput(p, name, source, path.join(dir, `${name}.mp4`), { clipsDir: path.join(dir, 'assets', 'clips') });
+      const file = await renderOutput(p, name, source, path.join(dir, `${name}.mp4`), { clipsDir: path.join(dir, 'assets', 'clips'), fonts });
+      for (const c of o.captions ?? []) {
+        const style = c.style ?? 'step';
+        if (style === 'step' || (style === 'label' && c.prefix)) usedRoles.add('title');
+        if (style === 'label') usedRoles.add('label');
+      }
       writeAssets(dir, p, name, source);
       written.push({ output: name, version: path.basename(dir), file: path.relative(cwd, file), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0 });
     } catch (e) {
@@ -142,7 +152,11 @@ async function applyOne(planFile, cwd, only) {
     }
   }
   const noMusic = written.filter((w) => !w.music).map((w) => w.output);
-  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...(noMusic.length ? { askUser: `No music yet on: ${noMusic.join(', ')}. Ask the editor which track each video should use (reel and story can differ; see skills/cirg-video-edit/assets/music/README.md), set "music" on that output in the plan, then apply again.` } : {}) };
+  const missingUsed = fonts.missing.filter((m) => usedRoles.has(m.role));
+  const fontNote = missingUsed.length
+    ? { fontsMissing: `Drawn in the stand-in font, not the team's: ${missingUsed.map((m) => `${m.font} (${m.use})`).join(', ')}. Tell the editor in one sentence; the licensed font files go in skills/cirg-create-short-videos/assets/fonts/ or ${FONTS_DIR}/ in the work folder (see skills/cirg-create-short-videos/references/fonts.md), then apply again.` }
+    : {};
+  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...fontNote, ...(noMusic.length ? { askUser: `No music yet on: ${noMusic.join(', ')}. Ask the editor which track each video should use (reel and story can differ; see skills/cirg-create-short-videos/assets/music/README.md), set "music" on that output in the plan, then apply again.` } : {}) };
 }
 
 async function apply({ args, flags, cwd }) {
@@ -162,11 +176,45 @@ async function apply({ args, flags, cwd }) {
   return results.every((r) => r.ok) ? 0 : 1;
 }
 
+/** Reads the story's approved script with a voice tool, saves the voice-over and its word times, and writes the subtitles. */
+async function voice({ args, flags, cwd }) {
+  const target = path.resolve(cwd, args[0] ?? PROJECTS);
+  if (!fs.existsSync(target)) throw new Error(`Not found: ${args[0] ?? PROJECTS}.`);
+  const env = loadEnv(cwd);
+  const tool = typeof flags.tool === 'string' ? flags.tool : env.VOICE_TOOL || DEFAULT_VOICE_TOOL;
+  if (!tool) throw new Error(`Say which voice tool: --tool=${Object.keys(VOICE_TOOLS).join(' or --tool=')}, or set VOICE_TOOL= in .env.`);
+  const results = [];
+  for (const planFile of findPlans(target)) {
+    const p = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+    const story = p.outputs?.story;
+    const script = typeof story?.script === 'string' ? story.script.trim() : '';
+    if (!script) { results.push({ recipe: p.recipe, ok: false, error: 'The story has no "script" (the approved voice-over text) in the plan.' }); continue; }
+    try {
+      const { audio, words, model } = await speak(tool, script, env);
+      const file = `voiceover-${tool}.mp3`;
+      fs.writeFileSync(path.join(path.resolve(cwd, p.sourceDir), file), audio);
+      const timed = alignWords(script, words);
+      fs.writeFileSync(path.join(path.dirname(planFile), `voiceover-${tool}.words.json`), JSON.stringify({ tool, model, spoken: words, words: timed }, null, 2) + '\n');
+      const seconds = Math.round((words.at(-1)?.end ?? 0) * 100) / 100;
+      const untimed = scriptWords(script).length - timed.length;
+      story.voiceover = file;
+      story.captions = [...(story.captions ?? []).filter((c) => c.style !== 'subtitle'), ...subtitleCaptions(timed)];
+      fs.writeFileSync(planFile, JSON.stringify(p, null, 2) + '\n');
+      results.push({ recipe: p.recipe, ok: true, tool: VOICE_TOOLS[tool].name, model, file: path.join(p.sourceDir, file), seconds, words: timed.length, ...(seconds > 29.5 ? { tooLong: `The voice-over is ${seconds}s, over 29.5s. Shorten the script.` } : {}), ...(untimed > 0 ? { untimed: `The last ${untimed} word(s) of the script got no time from the voice tool, so they have no subtitle. Listen to the end of the voice-over and check the script.` } : {}) });
+    } catch (e) {
+      results.push({ recipe: p.recipe, ok: false, error: e.message });
+    }
+  }
+  console.log(JSON.stringify(results, null, 2));
+  return results.every((r) => r.ok) ? 0 : 1;
+}
+
 export default async function video(ctx) {
   const sub = ctx.args[0];
   const rest = { ...ctx, args: ctx.args.slice(1) };
   if (sub === 'plan') return plan(rest);
   if (sub === 'frames') return frames(rest);
   if (sub === 'apply') return apply(rest);
-  throw new Error('Usage: cirg video plan [footage-folder] | cirg video frames [plan.json|folder] | cirg video apply [plan.json|folder] [--only=reel,story]');
+  if (sub === 'voice') return voice(rest);
+  throw new Error('Usage: cirg video plan [footage-folder] | cirg video frames [plan.json|folder] | cirg video voice [plan.json|folder] --tool=elevenlabs|fish | cirg video apply [plan.json|folder] [--only=reel,story]');
 }

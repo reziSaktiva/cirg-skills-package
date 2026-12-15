@@ -2,8 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { probe, runFfmpeg } from './ffmpeg.mjs';
-import { DEFAULT_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUT, OUTPUTS, keepsSound } from './plan.mjs';
+import { DEFAULT_MUSIC_LUFS, VOICEOVER_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUT, OUTPUTS, keepsSound } from './plan.mjs';
 import { renderCaption } from './captions.mjs';
+import { renderLogo } from './logo.mjs';
+
+// The team's end card: the website starts this much larger and eases down to its size, as in their reel.
+export const ZOOM_OUT = { from: 1.3, seconds: 1 };
 
 const even = (n) => Math.max(2, Math.floor(n / 2) * 2);
 
@@ -17,17 +21,54 @@ export function resolveCrop(crop, width, height) {
 }
 
 /** Whole frames only, rounded down, so a part is never longer than planned and the joined video stays under its cap. */
-export const segmentFrames = (seg) => Math.max(1, Math.floor(((seg.end - seg.start) / (seg.speed ?? 1)) * OUT.fps + 1e-6));
+export const segmentFrames = (seg) => Math.max(1, Math.floor((seg.end - seg.start) * OUT.fps + 1e-6));
 
-export function segmentArgs(seg, clip, srcFile, outFile) {
+// The team's look, on every part: a little more contrast and colour and a light sharpen, so the food reads clearly.
+// The brightness part is automatic: gammaFor() lifts a dim part and tones down a bright one, within these bounds, so
+// a black air fryer stays black.
+export const GRADE = { contrast: 1.08, saturation: 1.2, sharpen: 0.5, targetLuma: 115, gamma: { min: 0.95, max: 1.15 } };
+
+/** The gamma that brings a part's average brightness (YAVG, 0 to 255) toward GRADE.targetLuma, within GRADE.gamma. */
+export function gammaFor(yavg) {
+  if (!(yavg > 1 && yavg < 254)) return 1;
+  const g = Math.log(yavg / 255) / Math.log(GRADE.targetLuma / 255);
+  return Math.round(Math.min(GRADE.gamma.max, Math.max(GRADE.gamma.min, g)) * 1000) / 1000;
+}
+
+// The stabiliser, only on segments with `steady: true` (the team steadies its hand-held hero shots, never a tripod shot).
+// Gentle: it averages the camera path over 10 frames each side, moves or turns a frame at most a little, and zooms in a
+// fixed 8% (the team's steadied shots are about 10% in) so a moved frame never shows an edge.
+const STAB = { smoothing: 10, maxshift: 20, maxangle: 0.02, zoom: 8 };
+
+/**
+ * The crop of one part. With `pan` ({ left, top }: where the crop ends), the crop slides there in a straight line over
+ * the part, like the team's slow move across the plate at the end of the reel.
+ */
+export function cropFilter(seg, clip) {
   const c = resolveCrop(seg.crop, clip.width, clip.height);
-  const speed = seg.speed ?? 1;
+  if (!seg.pan) return `crop=${c.width}:${c.height}:${c.left}:${c.top}`;
+  const d = seg.end - seg.start;
+  const at = (a, b) => (a === b ? String(a) : `'${a}+(${b - a})*min(1\\,t/${d})'`);
+  return `crop=${c.width}:${c.height}:${at(c.left, Math.round(seg.pan.left))}:${at(c.top, Math.round(seg.pan.top))}`;
+}
+
+/** A path for an ffmpeg filter option: forward slashes, colons escaped. */
+const filterPath = (p) => p.replace(/\\/g, '/').replace(/:/g, '\\:');
+
+/**
+ * The ffmpeg arguments that cut, steady, grade and scale one part. `look`: { gamma, trf } from measurePart() (the
+ * stabiliser's motion file); without it the part is only graded.
+ */
+export function segmentArgs(seg, clip, srcFile, outFile, look = {}) {
   const vf = [
-    `crop=${c.width}:${c.height}:${c.left}:${c.top}`,
+    cropFilter(seg, clip),
+    ...(look.trf ? [`vidstabtransform=input='${filterPath(look.trf)}':smoothing=${STAB.smoothing}:maxshift=${STAB.maxshift}:maxangle=${STAB.maxangle}:optzoom=0:zoom=${STAB.zoom}:interpol=bicubic`] : []),
     `scale=${OUT.width}:${OUT.height}:flags=lanczos`,
     `setsar=1`,
+    `eq=contrast=${GRADE.contrast}:saturation=${GRADE.saturation}:gamma=${look.gamma ?? 1}`,
+    `cas=strength=${GRADE.sharpen}`,
     `fps=${OUT.fps}`,
-    `setpts=(PTS-STARTPTS)/${speed}`,
+    'setpts=PTS-STARTPTS',
     'format=yuv420p',
   ].join(',');
   const frames = segmentFrames(seg);
@@ -35,11 +76,22 @@ export function segmentArgs(seg, clip, srcFile, outFile) {
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', String(OUT.fps), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outFile];
 }
 
+/**
+ * Reads one part once: its average brightness (for the gamma) and, only when the segment has `steady: true`, its
+ * camera motion (for the stabiliser). Most of the team's shots are on a tripod and are left as filmed.
+ */
+export async function measurePart(seg, clip, srcFile, trf) {
+  const c = resolveCrop(seg.crop, clip.width, clip.height);
+  const detect = seg.steady ? `vidstabdetect=shakiness=5:accuracy=15:result='${filterPath(trf)}',` : '';
+  const vf = `crop=${c.width}:${c.height}:${c.left}:${c.top},${detect}scale=160:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG`;
+  const r = await runFfmpeg(['-ss', String(seg.start), '-t', String(seg.end - seg.start), '-i', srcFile, '-an', '-vf', vf, '-f', 'null', '-']);
+  if (r.code !== 0) return { gamma: 1 }; // grade it plainly rather than fail the video
+  const ys = [...r.stderr.matchAll(/YAVG=(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+  return { gamma: gammaFor(ys.reduce((a, b) => a + b, 0) / (ys.length || 1)), trf: seg.steady && fs.existsSync(trf) ? trf : undefined };
+}
+
 const SR = 44100;
 const tail = (r) => r.stderr.trim().split('\n').slice(-2).join(' ');
-
-/** atempo takes 0.5 to 100 only; speeds below that are chained. */
-const tempo = (speed) => (speed === 1 ? '' : `atempo=${speed},`);
 
 /**
  * The sound track for one output as an AAC file: each segment's own sound (silence where it is muted), joined,
@@ -58,7 +110,7 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
     const dur = segmentFrames(s) / OUT.fps;
     if (wantClips && clip.hasAudio && keepsSound(s)) {
       inputs.push('-ss', String(s.start), '-t', String(s.end - s.start), '-i', path.join(sourceRoot, s.angle, s.file));
-      chains.push(`[${inputs.filter((a) => a === '-i').length - 1}:a]aresample=${SR},aformat=channel_layouts=stereo,${tempo(s.speed ?? 1)}asetpts=PTS-STARTPTS,apad=whole_dur=${dur},atrim=0:${dur},asetpts=PTS-STARTPTS[s${i}]`);
+      chains.push(`[${inputs.filter((a) => a === '-i').length - 1}:a]aresample=${SR},aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,apad=whole_dur=${dur},atrim=0:${dur},asetpts=PTS-STARTPTS[s${i}]`);
       heard++;
     } else {
       chains.push(`anullsrc=r=${SR}:cl=stereo,atrim=0:${dur},asetpts=PTS-STARTPTS[s${i}]`);
@@ -77,7 +129,7 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
     const mIdx = nextInput();
     inputs.push('-stream_loop', '-1', '-i', path.join(MUSIC_DIR, o.music));
     const fade = Math.min(2, seconds / 4);
-    parts.push(`[${mIdx}:a]${fit},atrim=0:${seconds},asetpts=PTS-STARTPTS,loudnorm=I=${o.musicLoudness ?? DEFAULT_MUSIC_LUFS}:TP=-3:LRA=11,afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)},${pad}[music]`);
+    parts.push(`[${mIdx}:a]${fit},atrim=0:${seconds},asetpts=PTS-STARTPTS,loudnorm=I=${o.musicLoudness ?? (o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS)}:TP=-3:LRA=11,afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)},${pad}[music]`);
     layers.push('[music]');
   }
   if (o.voiceover) {
@@ -103,9 +155,10 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
 
 /**
  * Renders one output (reel or story) from its segments. Returns the written file. With `clipsDir`, the cut and
- * scaled parts the video was joined from are kept there (part-001.mp4, ...), for the version's assets.
+ * scaled parts the video was joined from are kept there (part-001.mp4, ...), for the version's assets. `fonts`: the
+ * caption fonts from captionFonts() (default: the bundled font).
  */
-export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir = null } = {}) {
+export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir = null, fonts } = {}) {
   const o = plan.outputs[name];
   const segs = o.segments;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-video-'));
@@ -114,7 +167,9 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
     for (const [i, s] of segs.entries()) {
       const clip = plan.clips.find((c) => c.angle === s.angle && c.file === s.file);
       const part = path.join(tmp, `part-${String(i).padStart(3, '0')}.mp4`);
-      const r = await runFfmpeg(segmentArgs(s, clip, path.join(sourceRoot, s.angle, s.file), part));
+      const src = path.join(sourceRoot, s.angle, s.file);
+      const look = await measurePart(s, clip, src, path.join(tmp, `part-${String(i).padStart(3, '0')}.trf`));
+      const r = await runFfmpeg(segmentArgs(s, clip, src, part, look));
       if (r.code !== 0) throw new Error(`ffmpeg failed on ${name} segment ${i + 1} (${s.angle}/${s.file}): ${tail(r)}`);
       parts.push(part);
     }
@@ -128,31 +183,48 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
 
     const audio = await buildAudio(plan, name, sourceRoot, tmp, seconds);
     const captions = o.captions ?? [];
-    if (!audio && !captions.length) fs.copyFileSync(joined, outFile);
-    else {
-      const args = ['-y', '-i', joined];
-      const graph = [];
-      let v = '0:v';
-      for (const [i, c] of captions.entries()) {
-        const img = await renderCaption(c);
-        const file = path.join(tmp, `caption-${i}.png`);
-        fs.writeFileSync(file, img.png);
+    const args = ['-y', '-i', joined];
+    const graph = [];
+    let v = '0:v';
+    let inputs = 1;
+    const logo = await renderLogo();
+    fs.writeFileSync(path.join(tmp, 'logo.png'), logo.png);
+    args.push('-i', path.join(tmp, 'logo.png'));
+    graph.push(`[${v}][${inputs}:v]overlay=${logo.left}:${logo.top}[logo]`);
+    v = 'logo';
+    inputs++;
+    for (const [i, c] of captions.entries()) {
+      const img = await renderCaption(c, fonts);
+      const file = path.join(tmp, `caption-${i}.png`);
+      fs.writeFileSync(file, img.png);
+      const on = `enable='between(t,${c.start},${c.end})'`;
+      if (c.effect === 'zoom-out') {
+        // Starts ZOOM_OUT.from times its size and eases down to it over ZOOM_OUT.seconds, centred on its place.
+        const z = `(1+${ZOOM_OUT.from - 1}*pow(max(0,1-t/${ZOOM_OUT.seconds}),2))`;
+        args.push('-loop', '1', '-framerate', String(OUT.fps), '-t', String(c.end - c.start), '-i', file);
+        graph.push(`[${inputs}:v]format=rgba,scale=w='trunc(iw*${z}/2)*2':h='trunc(ih*${z}/2)*2':eval=frame,setpts=PTS+${c.start}/TB[z${i}]`);
+        graph.push(`[${v}][z${i}]overlay=x='${img.left + img.width / 2}-w/2':y='${img.top + img.height / 2}-h/2':eval=frame:${on}[v${i}]`);
+      } else {
         args.push('-i', file);
-        graph.push(`[${v}][${i + 1}:v]overlay=${img.left}:${img.top}:enable='between(t,${c.start},${c.end})'[v${i}]`);
-        v = `v${i}`;
+        graph.push(`[${v}][${inputs}:v]overlay=${img.left}:${img.top}:${on}[v${i}]`);
       }
-      if (audio) args.push('-i', audio);
-      if (graph.length) args.push('-filter_complex', graph.join(';'), '-map', `[${v}]`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', String(OUT.fps));
-      else args.push('-map', '0:v', '-c:v', 'copy');
-      if (audio) args.push('-map', `${captions.length + 1}:a`, '-c:a', 'copy', '-shortest');
-      args.push('-movflags', '+faststart', outFile);
-      const f = await runFfmpeg(args);
-      if (f.code !== 0) throw new Error(`ffmpeg failed adding captions or sound to ${name}: ${tail(f)}`);
+      v = `v${i}`;
+      inputs++;
     }
+    if (audio) args.push('-i', audio);
+    args.push('-filter_complex', graph.join(';'), '-map', `[${v}]`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', String(OUT.fps));
+    if (audio) args.push('-map', `${inputs}:a`, '-c:a', 'copy', '-shortest');
+    args.push('-t', String(seconds), '-movflags', '+faststart', outFile);
+    const f = await runFfmpeg(args);
+    if (f.code !== 0) throw new Error(`ffmpeg failed adding the logo, captions or sound to ${name}: ${tail(f)}`);
     const made = await probe(outFile);
     if (made.duration > OUTPUTS[name].maxSeconds + 0.02) {
       fs.rmSync(outFile, { force: true });
       throw new Error(`${name} came out ${made.duration}s, over the ${OUTPUTS[name].maxSeconds}s limit. Shorten some segments in the plan.`);
+    }
+    if (made.width !== OUT.width || made.height !== OUT.height) {
+      fs.rmSync(outFile, { force: true });
+      throw new Error(`${name} came out ${made.width}x${made.height}, not full HD (${OUT.width}x${OUT.height}).`);
     }
     if (clipsDir) {
       fs.mkdirSync(clipsDir, { recursive: true });

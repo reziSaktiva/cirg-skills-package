@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
 import { buildPlan, findFootageFolders, listClips, listMusic, planDuration, recipeSlug, strayClipFolders, validatePlan } from '../src/video/plan.mjs';
-import { resolveCrop, segmentArgs } from '../src/video/render.mjs';
+import { gammaFor, resolveCrop, segmentArgs } from '../src/video/render.mjs';
 import video from '../src/commands/video.mjs';
 import { check } from '../src/commands/check.mjs';
 
@@ -110,11 +110,17 @@ test('validatePlan catches unknown clips, bad times, speed, crop and too-long vi
   assert.match(bad({ angle: 'side', file: 'a.mp4', start: 0, end: 5 })[0], /not in the plan/);
   assert.match(bad({ angle: 'top', file: 'a.mp4', start: 5, end: 5 })[0], /start and end/);
   assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 11 })[0], /past the clip length/);
-  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, speed: 20 })[0], /speed/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, speed: 2 })[0], /normal speed/);
+  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, speed: 1 }), []);
+  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, steady: true }), []);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, steady: 'yes' })[0], /steady/);
+  const crop = { left: 0, top: 0, width: 540, height: 960 };
+  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, crop, pan: { left: 540, top: 960 } }), []);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, pan: { left: 10, top: 0 } })[0], /pan needs a crop/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, crop, pan: { left: 600, top: 0 } })[0], /pan must keep/);
   assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, crop: { left: 0, top: 0, width: 2000, height: 100 } })[0], /crop/);
   const four = Array.from({ length: 4 }, () => ({ angle: 'top', file: 'a.mp4', start: 0, end: 10 }));
   assert.match(bad(four)[0], /over the 30s limit/);
-  assert.deepEqual(bad(four.map((s) => ({ ...s, speed: 2 }))), []);
   assert.equal(planDuration(four), 40);
 });
 
@@ -136,7 +142,7 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
   plan.outputs.reel.segments = [
     { angle: 'side', file: 'b1.mp4', start: 0, end: 2 },
     { angle: 'top', file: 'a1.mp4', start: 1, end: 3 },
-    { angle: 'top', file: 'a1.mp4', start: 0, end: 4, speed: 2 },
+    { angle: 'top', file: 'a1.mp4', start: 0, end: 2 },
   ];
   fs.writeFileSync(planFile, JSON.stringify(plan));
 
@@ -173,7 +179,7 @@ test('reel keeps clip sound, adds captions and music; story stays silent until i
   await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
   const planFile = planPath(cwd, 'r');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
-  const segs = [{ angle: 'side', file: 'a.mp4', start: 0, end: 2 }, { angle: 'top', file: 'b.mp4', start: 0, end: 2 }, { angle: 'side', file: 'a.mp4', start: 0, end: 4, speed: 4 }];
+  const segs = [{ angle: 'side', file: 'a.mp4', start: 0, end: 2 }, { angle: 'top', file: 'b.mp4', start: 0, end: 2 }, { angle: 'side', file: 'a.mp4', start: 0, end: 1 }];
   plan.outputs.reel.segments = segs;
   plan.outputs.story.segments = segs;
   plan.outputs.reel.captions = [
@@ -257,6 +263,10 @@ test('validatePlan checks captions and music names', () => {
   assert.match(bad, /caption 3: text is empty/);
   assert.match(bad, /caption 4: prefix only works/);
   assert.match(bad, /music "nope.m4a"/);
+  assert.deepEqual(validatePlan(base({ captions: [{ start: 0, end: 1, text: "Don't miss this", style: 'subtitle', highlight: 2 }] })), []);
+  const sub = validatePlan(base({ captions: [{ start: 0, end: 1, text: 'Two words', style: 'subtitle', highlight: 2 }, { start: 0, end: 1, text: 'Hi', highlight: 0 }] })).join(' | ');
+  assert.match(sub, /caption 1: highlight is the number/);
+  assert.match(sub, /caption 2: highlight is the number/);
 });
 
 test('every bundled music track is a readable audio file', async () => {
@@ -274,7 +284,7 @@ test('apply refuses a plan that is over the limit and renders nothing', async ()
   const planFile = planPath(cwd, 'r');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   plan.outputs.story.maxSeconds = 120; // editing the limit in the plan must not lift it
-  plan.outputs.story.segments = [0, 1].map(() => ({ angle: 'top', file: 'a.mp4', start: 0, end: 4, speed: 0.25 }));
+  plan.outputs.story.segments = Array.from({ length: 8 }, () => ({ angle: 'top', file: 'a.mp4', start: 0, end: 4 }));
   fs.writeFileSync(planFile, JSON.stringify(plan));
   const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
   assert.equal(r.code, 1);
@@ -299,8 +309,18 @@ test('each part is cut to whole frames rounded down so a video never passes its 
   const clipInfo = { width: 1080, height: 1920 };
   const args = segmentArgs({ start: 0, end: 2.01 }, clipInfo, 'in.mp4', 'out.mp4');
   assert.equal(args[args.indexOf('-frames:v') + 1], '60');
-  const fast = segmentArgs({ start: 0, end: 4, speed: 8 }, clipInfo, 'in.mp4', 'out.mp4');
-  assert.equal(fast[fast.indexOf('-frames:v') + 1], '15');
+  const vf = args[args.indexOf('-vf') + 1];
+  assert.match(vf, /eq=contrast=1.08:saturation=1.2:gamma=1,cas=/);
+  assert.doesNotMatch(vf, /vidstab/);
+  const steady = segmentArgs({ start: 0, end: 2 }, clipInfo, 'in.mp4', 'out.mp4', { gamma: 1.1, trf: 'C:\\t\\p.trf' });
+  assert.match(steady[steady.indexOf('-vf') + 1], /vidstabtransform=input='C\\:\/t\/p\.trf'.*gamma=1\.1/);
+});
+
+test('gammaFor lifts a dim part and tones down a bright one, within bounds', () => {
+  assert.equal(gammaFor(115), 1);
+  assert.equal(gammaFor(40), 1.15);
+  assert.equal(gammaFor(200), 0.95);
+  assert.ok(gammaFor(110) > 1 && gammaFor(110) < 1.15);
 });
 
 test('a placeholder recording time (1970) counts as missing', async () => {
@@ -320,8 +340,8 @@ test('plan warns when only one angle has clips and rejects an empty folder', asy
   await assert.rejects(video({ args: ['plan', 'empty'], flags: {}, cwd }), /No video clips/);
 });
 
-test('cirg check knows cirg-video-edit and needs nothing', async () => {
-  const r = await check('cirg-video-edit', { cwd: tmp(), offline: true, env: {} });
+test('cirg check knows cirg-create-short-videos and needs nothing', async () => {
+  const r = await check('cirg-create-short-videos', { cwd: tmp(), offline: true, env: {} });
   assert.equal(r.ok, true);
 });
 
@@ -358,4 +378,34 @@ test('plan --force removes the old sheets but keeps finished versions; apply nam
   const r = await quiet(() => video({ args: ['apply', path.join(out, 'cut-plan.json')], flags: {}, cwd: elsewhere }));
   assert.equal(r.code, 1);
   assert.match(r.out, /footage folder .* was not found/);
+});
+
+test('caption fonts come from fonts/ in the work folder, else the bundled Khula, and say what is missing', async () => {
+  const { captionFonts, FALLBACK } = await import('../src/video/fonts.mjs');
+  const { renderCaption } = await import('../src/video/captions.mjs');
+  const noAssets = { assetsDir: tmp() };
+  const empty = captionFonts(tmp(), noAssets);
+  assert.equal(empty.title, FALLBACK);
+  assert.deepEqual(empty.missing.map((m) => m.font), ['Montra Regular', 'SF Pro', 'Google Sans Flex ExtraBold']);
+
+  const cwd = tmp();
+  const bundled = path.join('skills', 'cirg-image-edit', 'assets', 'fonts');
+  fs.mkdirSync(path.join(cwd, 'fonts'));
+  fs.copyFileSync(path.join(bundled, 'Khula-ExtraBold.ttf'), path.join(cwd, 'fonts', 'Montra-Regular.ttf'));
+  fs.copyFileSync(path.join(bundled, 'Khula-Bold.ttf'), path.join(cwd, 'fonts', 'SF-Pro-Display-Regular.ttf'));
+  fs.copyFileSync(path.join(bundled, 'Khula-ExtraBold.ttf'), path.join(cwd, 'fonts', 'SF-Pro-Text-Medium.ttf'));
+  const f = captionFonts(cwd, noAssets);
+  assert.equal(path.basename(f.title.family), 'Montra-Regular.ttf');
+  assert.equal(path.basename(f.label.family), 'SF-Pro-Text-Medium.ttf');
+  assert.deepEqual(f.missing.map((m) => m.font), ['Google Sans Flex ExtraBold']);
+
+  const step = await renderCaption({ text: 'Preheat to 180°C' }, f);
+  const label = await renderCaption({ text: 'Softened butter', style: 'label', prefix: 'Add' }, f);
+  assert.ok(step.width > 100 && step.height > 30 && label.width > 100);
+
+  // The skill's assets/fonts/ is used when the work folder has none; the work folder wins when both have one.
+  const assets = tmp();
+  fs.copyFileSync(path.join(bundled, 'Khula-Bold.ttf'), path.join(assets, 'montra-asset.ttf'));
+  assert.equal(path.basename(captionFonts(tmp(), { assetsDir: assets }).title.family), 'montra-asset.ttf');
+  assert.equal(path.basename(captionFonts(cwd, { assetsDir: assets }).title.family), 'Montra-Regular.ttf');
 });

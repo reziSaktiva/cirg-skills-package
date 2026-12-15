@@ -2,7 +2,7 @@
 
 **Status: unfinished.** The skill is marked unfinished in `SKILL.md`, the README and `templates/AGENTS.md`. It will be finished in a later PR; remove those markers then.
 
-Everything needed to continue `cirg-video-edit` on another computer. Written 2026-12-07. Decisions are in `CONTEXT.md` (terms) and [ADR 0014](adr/0014-video-engine-bundled-ffmpeg.md); this file is the status and the to-do list.
+Everything needed to continue `cirg-create-short-videos` on another computer. Written 2026-12-07. Decisions are in `CONTEXT.md` (terms) and [ADR 0014](adr/0014-video-engine-bundled-ffmpeg.md); this file is the status and the to-do list.
 
 ## What the admin wants
 
@@ -10,7 +10,7 @@ Everything needed to continue `cirg-video-edit` on another computer. Written 202
 2. They ask the agent to use the skill on that folder.
 3. The agent drops the parts that are not needed (the reel and story have time limits) and merges the rest into a **reel/TikTok** video (at most 59s) and a **story** video for Instagram/Facebook (at most 30s).
 
-Examples the admin gave (Air Fryer Garlic Bread, both 1080x1920, 30fps): a 59s reel (burned-in yellow step captions, SFX and a whoosh transition, no voice) and a 30s story (voice-over, word-by-word highlighted subtitles). Both open on the finished dish, run through the steps in cooking order, and end on the dish plus "COOKITREALGOOD.COM". They are not in the repo. Their pattern is written down in `skills/cirg-video-edit/references/editing-rules.md`.
+Examples the admin gave (Air Fryer Garlic Bread, both 1080x1920, 30fps): a 59s reel (burned-in yellow step captions, SFX and a whoosh transition, no voice) and a 30s story (voice-over, word-by-word highlighted subtitles). Both open on the finished dish, run through the steps in cooking order, and end on the dish plus "COOKITREALGOOD.COM". They are not in the repo. Their pattern is written down in `skills/cirg-create-short-videos/references/editing-rules.md`.
 
 ## Decisions (v1)
 
@@ -19,13 +19,13 @@ Examples the admin gave (Air Fryer Garlic Bread, both 1080x1920, 30fps): a 59s r
 - The step-by-step images the admin mentioned are **not** used by the video skill. They go to WordPress later (separate piece of work).
 - The agent watches the footage (contact sheets plus scene-change times), writes a reviewable `cut-plan.json`, and `cirg video apply` renders exactly that (same plan-then-apply idea as `cirg images`, ADR 0012). Changes mean editing the plan and rendering again, never re-analysing.
 - Output (since ADR 0023): `output/<recipe>/videos/<reel|story>/v-N/<reel|story>.mp4`, H.264, 1080x1920, 30fps, with what made each version in `v-N/assets/`; the cut plan lives in `projects/<recipe>/videos/`.
-- One footage folder or a parent folder of many (bulk). Names: skill `cirg-video-edit`, command `cirg video`.
+- One footage folder or a parent folder of many (bulk). Names: skill `cirg-create-short-videos`, command `cirg video`.
 - ffmpeg is bundled with the package (`ffmpeg-static`), never the machine's own (ADR 0014).
 
 ## What is built (branch `feat/video-edit-command`)
 
 - `src/video/` (`ffmpeg.mjs` probe and run, `plan.mjs` folder finding, plan building and validation, `render.mjs` cropping, segment rendering, joining, contact sheets) and `src/commands/video.mjs` (`plan`, `frames [--rendered]`, `apply [--only=reel,story]`).
-- `skills/cirg-video-edit/` (`SKILL.md`, `references/cut-plan.md`, `references/editing-rules.md`, `output-README.md`).
+- `skills/cirg-create-short-videos/` (`SKILL.md`, `references/cut-plan.md`, `references/editing-rules.md`, `output-README.md`).
 - Wiring: `cli.mjs` help and command, `cirg:video` npm script in `init.mjs`, `output/README.md` section, `services.mjs`.
 - `test/video.test.mjs` (clips are generated with ffmpeg; no real footage needed). Smoke-tested on the two example videos (vertical H.264 and HEVC).
 
@@ -92,8 +92,8 @@ Checked against the team's finished reel and story (frames at 1 per second, audi
 ## Built after the decisions above (branch feat/video-edit-command)
 
 - `src/video/captions.mjs`: caption pictures from the bundled Khula font (outlined paths, same method as the image command): `step` (yellow-green #E8F800, black outline, lower third) and `label` (white, curved near the top, yellow "Add" prefix). The degree sign is drawn as a ring because Khula has none. Sizes were matched by eye to the team's reel; adjust `CAPTION_STYLE` if the editor wants them bigger or smaller.
-- Audio in `render.mjs`: the reel keeps each segment's own sound (muted above 2x or below 0.5x speed, or with `sound: false`), the story keeps none; one music track per output is trimmed, normalised (`musicLoudness`, default -30 LUFS), faded and mixed under. A second encode pass puts the captions on, so a reel with captions takes about 2 minutes on a laptop (1080p source).
-- `skills/cirg-video-edit/assets/music/`: the 28 licensed tracks the admin gave (committed, not gitignored, by the admin's decision; the repo is public, see ADR 0013), with a README of names and lengths.
+- Audio in `render.mjs`: every clip plays at its real speed (`validatePlan` refuses `speed`); the reel keeps each segment's own sound (muted with `sound: false`), the story keeps none; one music track per output is trimmed, normalised (`musicLoudness`, default -24 LUFS, or -30 under the story's voice-over), faded and mixed under. A second encode pass always runs, since it puts on the logo as well as the captions and sound, so a reel takes about 2 minutes on a laptop (1080p source).
+- `skills/cirg-create-short-videos/assets/music/`: the 28 licensed tracks the admin gave (committed, not gitignored, by the admin's decision; the repo is public, see ADR 0013), with a README of names and lengths.
 - Flow: `apply` renders without music, returns `askUser`, the agent asks which track for the reel and for the story (they can differ), sets `music`, applies again.
 - Tests in `test/video.test.mjs` (captions, music, sound, validation). Three tests in other files fail on Windows because of path handling (`C:\C:\...`); they predate this work.
 
@@ -103,4 +103,4 @@ Checked against the team's finished reel and story (frames at 1 per second, audi
 2. Decide how big the first real run is: edit `references/editing-rules.md` from what the admin says is wrong.
 3. **Story voice-over and subtitles (still open; reel captions are built).** Open decisions: who writes the caption and voice-over text (agent draft from the recipe draft plus the admin's approval was proposed, not decided); where the story voice comes from (text-to-speech with one fixed brand voice was proposed, not decided; it is unclear whether the example is a recording); caption look to copy (yellow bold step captions, small white labels for ingredients, word-by-word highlight on the story); end card ("For more recipes, visit our website" then COOKITREALGOOD.COM). Fonts: the brand fonts are already bundled for images (ADR 0013).
 4. Publish step-by-step images to WordPress (separate task, not part of the video skill).
-5. Add `cirg-video-edit` to `guides/START-HERE.md` and `cirg-setup` once the first real run works.
+5. Add `cirg-create-short-videos` to `guides/START-HERE.md` and `cirg-setup` once the first real run works.

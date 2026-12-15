@@ -54,7 +54,7 @@ export function installEnvDeny(cwd) {
   return existed ? 'updated' : 'created';
 }
 
-export const IGNORED = ['.env', 'reference/', 'footage/', 'projects/', 'output/', '/logs/', 'node_modules/'];
+export const IGNORED = ['.env', 'reference/', 'footage/', 'projects/', 'output/', '/fonts/', '/logs/', 'node_modules/'];
 const PKG_DIR = fileURLToPath(new URL('../..', import.meta.url));
 // npm puts the local `cirg` binary on the PATH inside scripts, so no npx is needed.
 // npm swallows flags unless they come after `--`: `npm run cirg:images -- apply <plan> --only=cover`.
@@ -164,7 +164,7 @@ export function copyGuides(cwd) {
 // The work folders (ADR 0023): footage/ (raw, only read), projects/ (working files) and output/ (finished work).
 // footage/ and output/ get a README so editors see what goes where; output/README.md is built from each skill's
 // output-README.md. Never overwrites a README that is already there.
-export const OUTPUT_SKILLS = ['cirg-keyword-research', 'cirg-create-recipe-draft', 'cirg-image-edit', 'cirg-video-edit'];
+export const OUTPUT_SKILLS = ['cirg-keyword-research', 'cirg-create-recipe-draft', 'cirg-image-edit', 'cirg-create-short-videos'];
 
 const OUTPUT_INTRO = `# Your work
 
