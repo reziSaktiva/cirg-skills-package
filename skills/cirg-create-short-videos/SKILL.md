@@ -45,7 +45,7 @@ The team's fonts (Montra for titles and verbs, SF Pro for ingredient names, Goog
 
 ## Asking questions
 
-Ask one question per message, then stop and wait. Always ask with your question tool (except the script approval in Step 3, asked in chat) (for example `AskUserQuestion`): 2 to 4 clickable options with the recommended one first, marked "(Recommended)", so the editor clicks instead of typing. Typing is only for the tool's "Other" choice. Only if you have no question tool, use numbered options and say "Reply with the number." Say in one sentence why you ask. Skip any question already answered. When you are unsure what the editor wants, ask instead of guessing.
+Ask one question per message, then stop and wait. Always ask with your question tool (for example `AskUserQuestion`): 2 to 4 clickable options with the recommended one first, marked "(Recommended)", so the editor clicks instead of typing. Typing is only for the tool's "Other" choice. Only if you have no question tool, use numbered options and say "Reply with the number." Say in one sentence why you ask. Skip any question already answered. When you are unsure what the editor wants, ask instead of guessing.
 
 ## Step 0. Pick the mode
 
@@ -75,7 +75,7 @@ Open the closest reel in `references/reel-examples.md` (and for a story the clos
 - **Reel**: the target length (8s hero + about 3.5s per step caption + the ending, see the rules), then for each part the step captions (the recipe name, the promise, each step, the closing line), the labels on that part (with a verb where there is one, for example "Add" / "Softened butter"; where they go on the picture is decided from the footage in Step 6, so leave it out), and about how long it lasts.
 - **Story**: the voice-over text per part, as it will be spoken, and about how long it lasts: the hook, one short instruction per step, a short closing line, 55 to 75 words in all (`references/editing-rules.md`, "Story", "Script"). The labels, only for ingredients the voice does not name.
 
-Send the script as a chat message that ends with "Happy with this script?" and the options as a numbered list: "1. Yes, make the video" and "2. I want to change something (tell me which lines)". Then stop and wait for the reply. This is the one question asked in chat instead of with the question tool, because the tool's window covers the script. On a change, fix those lines and show the whole script again. Repeat until approved. Do not touch the footage before the script is approved.
+Send the script as a chat message first, so the editor can read it, then ask "Happy with this script?" with the question tool, options "Yes, make the video" (Recommended) and "Change something (tell me which lines)". When you offer choices for one line (for example two hooks), make each one a "Yes, with …" option. Never put the script only inside the question, where the tool's window hides it. On a change, fix those lines and show the whole script again. Repeat until approved. Do not touch the footage before the script is approved.
 
 ## Step 4. Make the voice-over and get it approved (story only)
 

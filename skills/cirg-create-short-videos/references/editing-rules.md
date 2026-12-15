@@ -84,7 +84,7 @@ A separate, tighter cut of the same footage, with the reel's sections in the sam
 
 The voice-over is the only text that says the steps, so it is written like the stories in `story-examples.md`:
 
-- **Hook**: the recipe name, then one promise line ("Creamy mango pudding. Smooth, sweet vibes in every bite.").
+- **Hook**: an opener that makes the viewer stay, with the recipe name in it, then one promise line. Copy the team's strongest openers: "Don't miss this air fryer garlic bread", "Easy way to make banana chips", "Start your day with oatmeal smoothies, and here's the recipe", "Gigi Hadid pasta, a creamy tomato pasta that blew up during 2020". The name alone ("Rosemary chicken.") is the weakest.
 - **Steps**: one short instruction per step, in cooking order, starting with the verb ("Cook the fettuccine pasta.", "Sear for 3 minutes per side."). A step whose ingredients the shots show one by one says "Add all the ingredients" ("Mix all the mentioned ingredients."), not the list; a step with only two or three ingredients may name them.
 - **Numbers**: the temperature once, in the recipe's unit, when there is a preheat ("Preheat the oven to 400 degrees Fahrenheit."); times and ranges as the recipe writes them ("Roast for 10 to 12 minutes."). Never invent one.
 - **Close**: a short line before the end card ("Enjoy!", "Serve warm.", "There you go!").
