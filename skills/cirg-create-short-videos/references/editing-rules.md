@@ -35,7 +35,7 @@ A separate, tighter cut with the same sections: about 4.5 + 5 + 5 + 5 + 4 + 4 + 
 
 ## Reel captions
 
-Taken from the team's finished reel. Sentence case, short, one idea per caption, each on screen 1.5 to 6s while its action happens. Temperatures in °C. Put them in `outputs.reel.captions`.
+Taken from the team's finished reel. Sentence case, short, one idea per caption, each on screen 1.5 to 6s while its action happens. Temperatures in the recipe's own units, the same as the story says. Put them in `outputs.reel.captions`.
 
 | Where | Caption (style) | Example |
 | --- | --- | --- |
@@ -54,8 +54,10 @@ Write them from the recipe, never invent amounts or temperatures: use what the e
 
 ## Sound
 
-- **Reel**: each segment keeps its own sound from the raw clip (cooking noises, hands, buttons); a segment sped up more than 2x is muted. Music from `assets/music/` goes under it (see the skill's Step 6). The team's reel has one whip-pan blur just before the plated dish: put `whoosh.m4a` from `assets/sfx/` on it, starting about 0.2s before the cut. Add effects only where the picture has a matching fast cut or a label popping in.
-- **Story**: no clip sound. The team records the voice-over and puts it in the footage folder (`voiceover.m4a`); `plan` picks it up and `apply` lays it over the cuts, so time the cuts to the spoken steps. The voice-over speaks US units (360°F) even when the machine's display shows °C. An optional music track goes under it.
+Neither video keeps the raw clips' own sound (until the reel's default changes, set `"sound": false` on every reel segment). Sound effects from `assets/sfx/` stand in for it: put one on each action people expect to hear (butter hitting a hot pan, a knife on the board, the air fryer basket closing, the bite), starting on the frame the action happens. One effect at a time, from the README's list; leave quiet actions quiet.
+
+- **Reel**: music from `assets/music/` goes under everything (see the skill's Step 7). The team's reel has one whip-pan blur just before the plated dish: put `whoosh.m4a` on it, starting about 0.2s before the cut. A label popping in may get `pop.m4a`, sparingly.
+- **Story**: the approved voice-over plays from the start, so time the cuts to the spoken steps. It speaks the recipe's own units, the same as the reel. Music only if the editor asks, quiet under the voice.
 
 ## Not built yet
 
