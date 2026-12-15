@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
 import { buildPlan, findFootageFolders, listClips, listMusic, planDuration, recipeSlug, strayClipFolders, validatePlan } from '../src/video/plan.mjs';
-import { gammaFor, resolveCrop, segmentArgs } from '../src/video/render.mjs';
+import { gammaFor, resolveCrop, segmentArgs, swipeFilter } from '../src/video/render.mjs';
 import video from '../src/commands/video.mjs';
 import { check } from '../src/commands/check.mjs';
 
@@ -119,6 +119,12 @@ test('validatePlan catches unknown clips, bad times, speed, crop and too-long vi
   assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, pan: { left: 10, top: 0 } })[0], /pan needs a crop/);
   assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, crop, pan: { left: 600, top: 0 } })[0], /pan must keep/);
   assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, crop: { left: 0, top: 0, width: 2000, height: 100 } })[0], /crop/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, sound: 'on' })[0], /sound must be true or false/);
+  const seg = { angle: 'top', file: 'a.mp4', start: 0, end: 5 };
+  assert.deepEqual(bad([seg, { ...seg, transition: 'swipe' }]), []);
+  assert.match(bad({ ...seg, transition: 'swipe' })[0], /first segment cannot swipe/);
+  assert.match(bad([seg, { ...seg, transition: 'fade' }])[0], /transition must be "swipe"/);
+  assert.match(bad([seg, { ...seg, end: 0.3, transition: 'swipe' }])[0], /at least 0.4s/);
   const four = Array.from({ length: 4 }, () => ({ angle: 'top', file: 'a.mp4', start: 0, end: 10 }));
   assert.match(bad(four)[0], /over the 30s limit/);
   assert.equal(planDuration(four), 40);
@@ -163,7 +169,7 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
   const info = await probe(reel);
   assert.equal(info.width, 1080);
   assert.equal(info.height, 1920);
-  assert.equal(info.hasAudio, true); // the reel keeps the clips own sound
+  assert.equal(info.hasAudio, false); // clip sound is muted by default and this reel has no music
   assert.ok(Math.abs(info.duration - 6) < 0.4, `duration ${info.duration}`);
 
   const fin = await quiet(() => video({ args: ['frames', planFile], flags: { rendered: true }, cwd }));
@@ -172,7 +178,7 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
   assert.ok(info.duration <= 6.02, `reel must not pass the planned 6s: ${info.duration}`);
 });
 
-test('reel keeps clip sound, adds captions and music; story stays silent until it gets music', async () => {
+test('reel gets captions and music; story stays silent until it gets music', async () => {
   const cwd = tmp();
   await clip(path.join(cwd, 'f/r/side/a.mp4'), { w: 640, h: 360, secs: 4, audio: true });
   await clip(path.join(cwd, 'f/r/top/b.mp4'), { w: 320, h: 568, secs: 4 });
@@ -408,4 +414,71 @@ test('caption fonts come from fonts/ in the work folder, else the bundled Khula,
   fs.copyFileSync(path.join(bundled, 'Khula-Bold.ttf'), path.join(assets, 'montra-asset.ttf'));
   assert.equal(path.basename(captionFonts(tmp(), { assetsDir: assets }).title.family), 'montra-asset.ttf');
   assert.equal(path.basename(captionFonts(cwd, { assetsDir: assets }).title.family), 'Montra-Regular.ttf');
+});
+
+test('the reel allows 100s, like the team\'s longest legacy reels', () => {
+  const plan = { clips: [{ angle: 'top', file: 'a.mp4', duration: 60, width: 1080, height: 1920 }], outputs: { reel: { segments: [] } } };
+  plan.outputs.reel.segments = [{ angle: 'top', file: 'a.mp4', start: 0, end: 50 }, { angle: 'top', file: 'a.mp4', start: 0, end: 46 }];
+  assert.deepEqual(validatePlan(plan), []);
+  plan.outputs.reel.segments.push({ angle: 'top', file: 'a.mp4', start: 0, end: 5 });
+  assert.match(validatePlan(plan)[0], /over the 100s limit/);
+});
+
+test('validatePlan checks rim labels and clock icons', () => {
+  const plan = { clips: [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1080, height: 1920 }], outputs: { reel: { segments: [{ angle: 'top', file: 'a.mp4', start: 0, end: 10 }] } } };
+  const bad = (c) => { plan.outputs.reel.captions = [c]; return validatePlan(plan); };
+  const rim = { x: 540, y: 960, radius: 360, angle: -40 };
+  assert.deepEqual(bad({ start: 0, end: 3, style: 'label', text: 'Lemon juice', rim }), []);
+  assert.match(bad({ start: 0, end: 3, style: 'label', text: 'Lemon juice', rim: { ...rim, angle: 170 } })[0], /rim needs/);
+  assert.match(bad({ start: 0, end: 3, style: 'label', text: 'Lemon juice', rim: { x: 560, y: 990, radius: 530, angle: 60 } })[0], /run off the picture/);
+  assert.deepEqual(bad({ start: 0, end: 3, style: 'label', text: 'Lemon juice', prefix: 'Add', rim }), []);
+  assert.match(bad({ start: 0, end: 3, text: 'Mix them', rim })[0], /rim only works with style "label"/);
+  assert.deepEqual(bad({ start: 2, end: 3.2, style: 'clock' }), []);
+  assert.match(bad({ start: 2, end: 8, style: 'clock' })[0], /clock stays/);
+  assert.match(bad({ start: 2, end: 3.2, style: 'clock', text: '10 mins later' })[0], /no text or effect/);
+  assert.match(bad({ start: 0, end: 3, style: 'label', text: 'Lemon juice', rim: { ...rim, angle: 120 } })[0], /rim needs/);
+});
+
+test('a rim label whose end leaves the picture is refused when drawn', async () => {
+  const { renderCaption } = await import('../src/video/captions.mjs');
+  await assert.rejects(renderCaption({ style: 'label', text: 'Chopped parsley', rim: { x: 980, y: 990, radius: 530, angle: 0 } }), /runs off the picture/);
+  const ok = await renderCaption({ style: 'label', text: 'Chopped parsley', rim: { x: 560, y: 990, radius: 530, angle: 0 } });
+  assert.ok(ok.width > 100);
+});
+
+test('a swipe slides the part across mirrored copies only at its start and/or end', () => {
+  assert.deepEqual(swipeFilter(3), []);
+  const both = swipeFilter(3, { swipeIn: true, swipeOut: true }).join(',');
+  assert.match(both, /hstack=inputs=3/);
+  assert.match(both, /lt\(t,0\.2\)/);
+  assert.match(both, /gt\(t,2\.8\)/);
+  const args = segmentArgs({ start: 0, end: 2, transition: 'swipe' }, { width: 1080, height: 1920 }, 'in.mp4', 'out.mp4');
+  assert.match(args[args.indexOf('-vf') + 1], /hstack/);
+});
+
+test('apply renders swipes, labels on a bowl rim and a clock icon', async () => {
+  const cwd = tmp();
+  await clip(path.join(cwd, 'f/r/top/a.mp4'), { w: 640, h: 360, secs: 3, audio: true });
+  await clip(path.join(cwd, 'f/r/side/b.mp4'), { w: 320, h: 568, secs: 3 });
+  await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
+  const planFile = planPath(cwd, 'r');
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  plan.outputs.reel.segments = [
+    { angle: 'side', file: 'b.mp4', start: 0, end: 2 },
+    { angle: 'top', file: 'a.mp4', start: 0, end: 2, transition: 'swipe' },
+    { angle: 'side', file: 'b.mp4', start: 1, end: 3, transition: 'swipe' },
+  ];
+  plan.outputs.reel.captions = [
+    { start: 2, end: 4, style: 'label', text: 'Lemon juice', rim: { x: 540, y: 960, radius: 380, angle: -35 } },
+    { start: 2.5, end: 4, style: 'label', text: 'Water', rim: { x: 540, y: 960, radius: 380, angle: 35 } },
+    { start: 3, end: 4.2, style: 'clock' },
+  ];
+  fs.writeFileSync(planFile, JSON.stringify(plan));
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel' }, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  const reel = await probe(videoPath(cwd, 'r', 'reel'));
+  assert.ok(Math.abs(reel.duration - 6) < 0.2, `reel ${reel.duration}`);
+  assert.equal(reel.hasAudio, false, 'clip sound stays muted without "sound": true');
+  const srt = fs.readFileSync(path.join(cwd, 'output/r/videos/reel/v-1/assets/subtitles.srt'), 'utf8');
+  assert.doesNotMatch(srt, /undefined/);
 });

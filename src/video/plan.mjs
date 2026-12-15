@@ -5,18 +5,25 @@ import { probe } from './ffmpeg.mjs';
 
 export const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|webm|avi)$/i;
 export const ANGLES = ['side', 'top'];
-// clipSound: keep the raw clips' own sound (the reel does; the story will get a voice-over instead).
-export const OUTPUTS = { reel: { maxSeconds: 59, clipSound: true }, story: { maxSeconds: 30, clipSound: false } };
+// clipSound: the reel may play a segment's own sound when it says `sound: true`; the story never does (it has a voice-over).
+// The reel limit comes from the team's legacy reels (36s to 96s, longer for recipes with more steps).
+export const OUTPUTS = { reel: { maxSeconds: 100, clipSound: true }, story: { maxSeconds: 30, clipSound: false } };
 export const MUSIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/music');
 export const SFX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/sfx');
 export const MUSIC_EXT = /\.(m4a|mp3|aac|wav|mp4)$/i;
-export const DEFAULT_MUSIC_LUFS = -24; // the music bed of the team's reel, under the clips' own sound
+export const DEFAULT_MUSIC_LUFS = -24; // the music bed of the team's reels
 export const VOICEOVER_MUSIC_LUFS = -30; // under a voice-over
 /** A voice-over the team recorded, kept in the recipe's footage folder next to side/ and top/. */
 export const VOICEOVER_FILE = /^(voice[- ]?over|vo)([-_ .].*)?\.(m4a|mp3|aac|wav|mov|mp4)$/i;
-export const CAPTION_STYLE_NAMES = ['step', 'label', 'subtitle'];
-/** A segment keeps its clip's own sound unless it says `sound: false`. */
-export const keepsSound = (seg) => seg.sound !== false;
+export const CAPTION_STYLE_NAMES = ['step', 'label', 'subtitle', 'clock'];
+/** A reel segment plays its clip's own sound only when it says `sound: true`: the team's reels are music only. */
+export const keepsSound = (seg) => seg.sound === true;
+/** How long each half of a swipe lasts: the old part leaves over its last SWIPE_SECONDS, the new one arrives over its first. */
+export const SWIPE_SECONDS = 0.2;
+/** How far the middle of a rim label must stay from the picture's edges, so the whole label shows. */
+export const RIM_MARGIN = 200;
+/** Seconds a clock icon (the team's time-skip mark over a wait) may stay on screen. */
+export const CLOCK_SECONDS = { min: 0.5, max: 3 };
 
 export const listMusic = () => (fs.existsSync(MUSIC_DIR) ? fs.readdirSync(MUSIC_DIR).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
 export const listSfx = () => (fs.existsSync(SFX_DIR) ? fs.readdirSync(SFX_DIR).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
@@ -79,7 +86,7 @@ export async function buildPlan(folder, cwd, slug = recipeSlug(folder)) {
   }
   const missingAngle = ANGLES.filter((a) => !clips.some((c) => c.angle === a));
   if (missingAngle.length) notes.push(`No clips in ${missingAngle.join(' and ')}/. Cuts can only use the other angle.`);
-  if (clips.some((c) => c.hasAudio)) notes.push('Some clips have sound. The reel keeps it (segments sped up more than 2x are muted); the story drops it.');
+  if (clips.some((c) => c.hasAudio)) notes.push('Some clips have sound. It is muted: the reel plays music only unless a segment says "sound": true, and the story never plays it.');
   const outputs = {};
   for (const [name, o] of Object.entries(OUTPUTS)) outputs[name] = { maxSeconds: o.maxSeconds, segments: [], captions: [], music: null, sfx: [] };
   const vo = findVoiceovers(folder);
@@ -109,6 +116,12 @@ export function validatePlan(plan, only = null) {
       if (s.end > clip.duration + 0.05) problems.push(`${at}: end ${s.end}s is past the clip length (${clip.duration}s).`);
       if (s.speed !== undefined && s.speed !== 1) problems.push(`${at}: clips always play at normal speed (the team's rule). Remove "speed" and cut a shorter part of the clip instead.`);
       if (s.steady !== undefined && typeof s.steady !== 'boolean') problems.push(`${at}: steady must be true or false (default false).`);
+      if (s.sound !== undefined && typeof s.sound !== 'boolean') problems.push(`${at}: sound must be true or false (default false: the clip's own sound is muted).`);
+      if (s.transition !== undefined) {
+        if (s.transition !== 'swipe') problems.push(`${at}: transition must be "swipe" (or left out for a hard cut).`);
+        else if (i === 0) problems.push(`${at}: the first segment cannot swipe in; put the swipe on the segment after the cut.`);
+        else if (s.end - s.start < 2 * SWIPE_SECONDS || (o.segments[i - 1] && o.segments[i - 1].end - o.segments[i - 1].start < 2 * SWIPE_SECONDS)) problems.push(`${at}: a swipe needs this segment and the one before to last at least ${2 * SWIPE_SECONDS}s.`);
+      }
       if (s.pan != null) {
         const c = s.crop;
         if (!c) problems.push(`${at}: pan needs a crop (where the move starts).`);
@@ -128,9 +141,22 @@ export function validatePlan(plan, only = null) {
     if (total > max + 0.05) problems.push(`${name}: total ${total.toFixed(1)}s is over the ${max}s limit.`);
     (o.captions ?? []).forEach((c, i) => {
       const at = `${name} caption ${i + 1}`;
-      if (typeof c.text !== 'string' || !c.text.trim()) { problems.push(`${at}: text is empty.`); return; }
       if (c.style !== undefined && !CAPTION_STYLE_NAMES.includes(c.style)) problems.push(`${at}: style must be ${CAPTION_STYLE_NAMES.join(' or ')}.`);
+      if (c.style !== 'clock' && (typeof c.text !== 'string' || !c.text.trim())) { problems.push(`${at}: text is empty.`); return; }
+      if (c.style === 'clock' && (c.text !== undefined || c.effect !== undefined)) problems.push(`${at}: a clock has no text or effect, only start and end.`);
+      if (c.style === 'clock' && num(c.start) && num(c.end) && (c.end - c.start < CLOCK_SECONDS.min || c.end - c.start > CLOCK_SECONDS.max)) problems.push(`${at}: a clock stays ${CLOCK_SECONDS.min} to ${CLOCK_SECONDS.max}s (the team's is about 1 to 1.5s).`);
       if (c.prefix !== undefined && (c.style ?? 'step') !== 'label') problems.push(`${at}: prefix only works with style "label".`);
+      if (c.rim !== undefined) {
+        const r = c.rim;
+        if ((c.style ?? 'step') !== 'label') problems.push(`${at}: rim only works with style "label".`);
+        else if (!r || ![r.x, r.y, r.radius, r.angle].every(num) || r.radius < 100 || r.angle < -110 || r.angle > 110) problems.push(`${at}: rim needs x, y (the bowl's centre in the 1080x1920 video), radius (100 or more) and angle (-110 to 110 degrees, 0 = top of the bowl; further round, the label reads upside down).`);
+        else {
+          // The middle of the label must leave room for half a label on each side, or its end runs off the picture.
+          const mx = r.x + r.radius * Math.sin((r.angle * Math.PI) / 180);
+          const my = r.y - r.radius * Math.cos((r.angle * Math.PI) / 180);
+          if (mx < RIM_MARGIN || mx > OUT.width - RIM_MARGIN || my < RIM_MARGIN || my > OUT.height - RIM_MARGIN) problems.push(`${at}: at angle ${r.angle} the label would run off the picture (its middle is at ${Math.round(mx)}, ${Math.round(my)}). Use an angle closer to 0 or a smaller radius.`);
+        }
+      }
       if (c.highlight !== undefined && (c.style !== 'subtitle' || !Number.isInteger(c.highlight) || c.highlight < 0 || c.highlight >= c.text.split(/\s+/).filter(Boolean).length)) problems.push(`${at}: highlight is the number of the spoken word (from 0) and only works with style "subtitle".`);
       if (c.effect !== undefined && c.effect !== 'zoom-out') problems.push(`${at}: effect must be "zoom-out" (the website on the end card).`);
       if (!num(c.start) || !num(c.end) || c.start < 0 || c.end <= c.start) { problems.push(`${at}: start and end must be numbers with 0 <= start < end.`); return; }

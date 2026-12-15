@@ -1,0 +1,2 @@
+# The reference videos stay in the repo; editors get the frame sheets (the agent reads those, it cannot watch a video).
+*.mp4

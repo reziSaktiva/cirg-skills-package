@@ -1,6 +1,6 @@
 ---
 name: cirg-create-short-videos
-description: UNFINISHED, still being built: do not offer it to editors yet. Turn an editor's raw side and top cooking videos (usually 10 to 30 clips) and the final recipe into a reel/TikTok video (up to 59s, with part titles, ingredient labels, music and sound effects) and/or a story video (up to 30s, with a voice-over, its word-by-word subtitles and sound effects), after the editor approves a step-by-step script. Also changes a video already made. Use when an editor sends a folder of raw videos and asks for a reel, TikTok, story or short video.
+description: UNFINISHED, still being built: do not offer it to editors yet. Turn an editor's raw side and top cooking videos (usually 10 to 30 clips) and the final recipe into a reel/TikTok video (up to 100s, cut like the team's published reels, with step captions, ingredient labels and music) and/or a story video (up to 30s, with a voice-over and its word-by-word subtitles), after the editor approves a step-by-step script. Also changes a video already made. Use when an editor sends a folder of raw videos and asks for a reel, TikTok, story or short video.
 ---
 
 # CIRG Create Short Videos
@@ -11,39 +11,40 @@ The user is a content editor, not a developer: plain English, no raw JSON, comma
 
 ## What each video gets
 
-| Reel (up to 59s) | Story (up to 30s) |
+| Reel (up to 100s, as long as the recipe needs) | Story (up to 30s) |
 | --- | --- |
 | Back sound: a track from `assets/music/`, or one the editor brings. | A voice-over read from the approved script, in the team's brand voice. |
-| Sound effects from `assets/sfx/` on the actions they match. | The same sound effects. |
-| A title per part of the recipe (from the script). | Subtitles of the voice-over, word by word. |
-| Verb + ingredient labels ("Add" / "Softened butter") on the ingredient shots. | Music only if the editor asks. |
+| Step captions (the recipe name, a one-line promise, each step, a closing line). | Subtitles of the voice-over, word by word. |
+| Ingredient labels: around the bowl's rim as the bowl fills, or one at a time near the top with a verb ("Add" / "Softened butter"). | Ingredient labels. |
+| The team's swipe into the first step and into the plate, and a clock over a long wait. | Music only if the editor asks. |
 | The end card: "For more recipes, visit our website", then COOKITREALGOOD.COM, which zooms out into place. | The same end card. |
 
 Both videos are Full HD (1080x1920), play every clip at its real speed, and get the same finish from `apply` without asking: each clip lightly colour graded (hand-held shots also steadied), and the Cook It Real Good logo in the top-right corner the whole time.
 
-Neither video keeps the raw clips' own sound: the sound effects stand in for it.
+Neither video keeps the raw clips' own sound unless the editor asks for it on a part of the reel.
 
 **Not built yet** (say so in one sentence if it comes up, and make the rest):
 
+- **Sound effects.** The team is redoing them; leave them out of both videos.
 - **Subtitles for a recorded voice-over.** Generated voice-overs get them; a recorded `voiceover.m4a` plays without subtitles.
-- **Reel without clip sound by default.** Until then, set `"sound": false` on every reel segment.
+
 The team's fonts (Montra for titles and verbs, SF Pro for ingredient names, Google Sans Flex ExtraBold for subtitles, standing in for CapCut's ZY Resolve) live in the skill's `assets/fonts/` (or `fonts/` in the work folder, which wins); any that is missing is drawn in the bundled Khula Bold (see `references/fonts.md`).
 
 ## Files
 
 | File | Use |
 | --- | --- |
-| `references/editing-rules.md` | What to keep and cut, for the reel and for the story, how to word the titles and labels, and where sound effects go. |
+| `references/editing-rules.md` | How long a reel runs, its sections, what to keep and cut, transitions, how to word the captions and labels, and the story's cut. |
+| `references/reel-examples.md` | The team's ten published reels, one per kind of recipe (air fryer, pasta, skillet, oven, salad, drink, dessert), each as a timeline with its captions. Open the one closest to the recipe before writing the script. |
 | `references/cut-plan.md` | The `cut-plan.json` format and every field. |
 | `references/fonts.md` | Which font goes on which text, and what is still open. |
-| `references/examples/` | The team's finished reel and story (the target look) with a frame sheet of each. Open the frame sheets when a rule leaves a detail open. |
+| `references/*-frames.jpg` | A frame sheet of each of the team's reels and the garlic bread story. Open the one closest to the recipe when a rule leaves a detail open. |
 | `assets/fonts/` | The team's video fonts (Montra, SF Pro Text Medium and Google Sans Flex ExtraBold) and their README. |
-| `assets/sfx/README.md` | The sound effects and when to use them. |
 | `assets/music/README.md` | The licensed back sound tracks (file names, lengths, seasonal ones). You never edit them. |
 
 ## Asking questions
 
-Ask one question per message, then stop and wait. Always ask with your question tool (for example `AskUserQuestion`): 2 to 4 clickable options with the recommended one first, marked "(Recommended)", so the editor clicks instead of typing. Typing is only for the tool's "Other" choice. Only if you have no question tool, use numbered options and say "Reply with the number." Say in one sentence why you ask. Skip any question already answered. When you are unsure what the editor wants, ask instead of guessing.
+Ask one question per message, then stop and wait. Always ask with your question tool (except the script approval in Step 3, asked in chat) (for example `AskUserQuestion`): 2 to 4 clickable options with the recommended one first, marked "(Recommended)", so the editor clicks instead of typing. Typing is only for the tool's "Other" choice. Only if you have no question tool, use numbered options and say "Reply with the number." Say in one sentence why you ask. Skip any question already answered. When you are unsure what the editor wants, ask instead of guessing.
 
 ## Step 0. Pick the mode
 
@@ -68,12 +69,12 @@ Ask "Which video do you want?" with options "Both reel and story" (Recommended),
 
 ## Step 3. Write the script and get it approved
 
-Write the script from the recipe as the recipe's steps in cooking order, in the section order of `references/editing-rules.md`. Use the recipe's own units everywhere, so the reel and the story say the same temperature. Show it as one table per video:
+Open the closest reel in `references/reel-examples.md` first, then write the script from the recipe as the recipe's steps in cooking order, in the section order of `references/editing-rules.md`, in the tone of that reel's captions. Temperatures go in both units, the recipe's unit first ("180°C (360°F)"), and the story speaks the recipe's unit. Show it as one table per video:
 
-- **Reel**: for each part, the part title (the step caption, for example "Preheating your air fryer to 180°C"), the labels on that part (verb + ingredient, for example "Add" / "Softened butter"), and about how long it lasts.
+- **Reel**: the target length (8s hero + about 3.5s per step caption + the ending, see the rules), then for each part the step captions (the recipe name, the promise, each step, the closing line), the labels on that part (with a verb where there is one, for example "Add" / "Softened butter"; where they go on the picture is decided from the footage in Step 6, so leave it out), and about how long it lasts.
 - **Story**: the voice-over text per part, as it will be spoken, and about how long it lasts. About 2.5 spoken words per second, so 30s is about 70 words. Open with a hook ("Don't miss this garlic bread"), end on a short line ("All set!") before the end card.
 
-Ask "Happy with this script?" with options "Yes, make the video" (Recommended) and "I want to change something". On the second, ask what to change, fix the script and show it again. Repeat until approved. Do not touch the footage before the script is approved.
+Send the script as a chat message that ends with "Happy with this script?" and the options as a numbered list: "1. Yes, make the video" and "2. I want to change something (tell me which lines)". Then stop and wait for the reply. This is the one question asked in chat instead of with the question tool, because the tool's window covers the script. On a change, fix those lines and show the whole script again. Repeat until approved. Do not touch the footage before the script is approved.
 
 ## Step 4. Make the voice-over and get it approved (story only)
 
@@ -88,17 +89,17 @@ Skip this step for a reel only. The story is cut to the voice-over, so it comes 
 
 Run `npm run cirg:video -- plan <folder>` (the `--` is needed so npm passes flags on to cirg). It lists every clip with its length and size, finds a voice-over, and writes `projects/<recipe>/videos/cut-plan.json`. Read `notes` and `needsInput`. If the order note says filename order and recording time differ, ask which order is the cooking order. Landscape clips are cropped to vertical without a question. If the command says a plan already exists, ask whether to change it (Edit mode) or start over (`--force`).
 
-Run `npm run cirg:video -- frames <planFile>`. For each clip it writes a contact sheet (a small picture every few seconds, 6 per row) and lists `sceneChangesAt`. Open every sheet. The tile at row `r`, column `c` (both from 0) is at second `(r * 6 + c) * secondsPerTile`. Note for each clip which script part it shows, when, where the footage is dead (waiting, no hands, repeated takes), and the actions a sound effect matches (butter hitting the pan, a knife on the board, the basket closing), each with the second it happens in the clip. Keep a list of the clips you will not use and why (a second take, blurry, the camera moving, a step the script leaves out); you report it in Step 8.
+Run `npm run cirg:video -- frames <planFile>`. For each clip it writes a contact sheet (a small picture every few seconds, 6 per row) and lists `sceneChangesAt`. Open every sheet. The tile at row `r`, column `c` (both from 0) is at second `(r * 6 + c) * secondsPerTile`. Note for each clip which script part it shows, when, which camera it is (top or side), where the footage is dead (waiting, no hands, repeated takes), and the moments the rules ask for: the timer's last seconds and "End", the empty burner or board after the cooking, the bowl's position and size in the picture, to choose its label kind (`references/editing-rules.md`, "Ingredient labels"). Keep a list of the clips you will not use and why (a second take, blurry, the camera moving, a step the script leaves out); you report it in Step 8.
 
-## Step 6. Choose the cuts and the sound effects
+## Step 6. Choose the cuts
 
-Follow `references/editing-rules.md`. Fill `outputs.reel.segments` and `outputs.story.segments` in `cut-plan.json` (format in `references/cut-plan.md`) so each part of the approved script gets its footage. The story is a separate, tighter cut timed to the approved voice-over, not the reel shortened. Keep each total under its `maxSeconds`. Write `outputs.reel.captions` from the approved script, timed to the finished reel. Place `sfx` in both outputs on the actions you noted, from `assets/sfx/README.md`. Then go straight to rendering: the script approval covers the cuts and the sound effects.
+Follow `references/editing-rules.md`. Fill `outputs.reel.segments` and `outputs.story.segments` in `cut-plan.json` (format in `references/cut-plan.md`) so each part of the approved script gets its footage, with the swipes on the first step and on the plate. The story is a separate, tighter cut timed to the approved voice-over, not the reel shortened. Keep each total under its limit: reel 100s, story 30s. A plan made before 2026-12-15 may still say `"maxSeconds": 59` for the reel; the 100s limit wins. Write `outputs.reel.captions` from the approved script, timed to the finished reel, with the clock over a long wait. Then go straight to rendering: the script approval covers the cuts.
 
 ## Step 7. Render and check
 
 1. Run `npm run cirg:video -- apply <planFile>` (add `--only=reel` or `--only=story` for one). Each render is a new version, `output/<recipe>/videos/<reel|story>/v-N/<reel|story>.mp4` (H.264, 1080x1920, 30fps), with what made it in `v-N/assets/`. If it lists `problems`, fix the plan and run again; `failed` says why an output failed. If it lists `fontsMissing`, tell the editor in one sentence which font was replaced and that the file goes in `assets/fonts/`.
 2. When `apply` returns `askUser` for music, ask which back sound the reel should have: three tracks from `assets/music/README.md` that fit the recipe (skip the Christmas and winter ones outside the season), plus "No music"; the editor may also give their own file (copy it into `assets/music/` first). The story gets music only if the editor asks. Set `outputs.<name>.music` and render that video again.
-3. Run `npm run cirg:video -- frames <planFile> --rendered` and open the sheets: the first and last pictures are the finished dish, no cut starts or ends mid-action, nothing important is cut off, the titles match the script. Fix the plan and render again if not.
+3. Run `npm run cirg:video -- frames <planFile> --rendered` and open the sheets: the first and last pictures are the finished dish, no cut starts or ends mid-action, nothing important is cut off, the captions match the script, rim labels sit on the bowl's rim. Put the sheet beside the closest reel's frame sheet in `references/`: the rhythm, caption places and ending should look alike. Fix the plan and render again if not.
 
 ## Step 8. Summary
 
@@ -108,9 +109,8 @@ Tell the editor:
 2. **Clips not used**: file name and why, one short reason each.
 3. **Description**: one or two sentences on what each video shows and its length.
 4. **The videos**: where each file is (and its version).
-5. **Sound effects**: which ones play and on which action.
-6. **Caption for posting** (only when a reel was made): a recommended post caption: one hook line, the key ingredients or time, a call to action pointing to the website, and 3 to 5 hashtags.
-7. **Cover**: if `output/<recipe>/images/` holds the TikTok cover from the image skill, ask "Use the TikTok cover as the video's cover?"; on yes, give its path to upload as the cover (it never goes inside the video). Otherwise suggest the best moment for a cover as a time in the reel.
+5. **Caption for posting** (only when a reel was made): a recommended post caption: one hook line, the key ingredients or time, a call to action pointing to the website, and 3 to 5 hashtags.
+6. **Cover**: if `output/<recipe>/images/` holds the TikTok cover from the image skill, ask "Use the TikTok cover as the video's cover?"; on yes, give its path to upload as the cover (it never goes inside the video). Otherwise suggest the best moment for a cover as a time in the reel.
 
 ## Step 9. Get the videos approved
 
@@ -129,7 +129,9 @@ The plan file holds every choice, so change only what was asked, then render onl
 | the crop cuts something off | that segment's `crop` | `apply <plan> --only=<output>` |
 | change a title or label, or its timing | `captions` of that output | `apply <plan> --only=<output>` |
 | change the back sound, or make it louder or quieter | `music`, `musicLoudness` of that output | `apply <plan> --only=<output>` |
-| add, move or remove a sound effect | `sfx` of that output | `apply <plan> --only=<output>` |
+| add or remove a swipe | `transition` of the segment after the cut | `apply <plan> --only=<output>` |
+| a label sits off the bowl | its `rim` (`x`, `y`, `radius`) | `apply <plan> --only=<output>` |
+| keep the real sound on a part | `"sound": true` on that reel segment | `apply <plan> --only=reel` |
 | change what the voice-over says | the approved lines, then a new voice-over (Step 4), then the story's cuts to match | `apply <plan> --only=story` |
 | a new voice-over recording | put the file in the footage folder and set the story's `voiceover` to its name | `apply <plan> --only=story` |
 
