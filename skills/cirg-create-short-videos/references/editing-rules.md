@@ -75,7 +75,7 @@ The story's word-by-word subtitles (capitals, key words in yellow, from the voic
 `apply` does these to every clip without being asked; nothing to set in the plan:
 
 - **Colour graded**: a little more contrast and colour, light sharpening, and a dark clip brightened towards the others. The machine stays black.
-- **Logo**: Cook It Real Good in the top-right corner for the whole video, white and orange with a soft shadow, below the app's own buttons. Keep text and labels out of that corner.
+- **Logo**: Cook It Real Good in the top-right corner for the whole video, white and orange with a soft shadow, high in the corner where the team's published reels put it (231px wide, 65px from the right, 61px from the top). Keep text and labels out of that corner.
 - **Full HD**: 1080x1920, 30fps. A video that comes out another size is refused.
 
 ## Framing

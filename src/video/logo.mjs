@@ -8,8 +8,9 @@ import { OUT } from './plan.mjs';
 
 export const LOGO_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-image-edit/assets/logo/cirg-logo.svg');
 
-// Width in px of the 1080x1920 frame; the top keeps it below the app's own buttons (search, camera) on TikTok and Reels.
-export const LOGO = { width: 210, right: 48, top: 170, shadowBlur: 6, shadowOpacity: 0.55 };
+// Size and place in px of the 1080x1920 frame, measured from the team's published Shrimp Fried Rice reel: the logo sits
+// high in the top-right corner, 65px from the right edge and 61px from the top.
+export const LOGO = { width: 231, right: 65, top: 61, shadowBlur: 6, shadowOpacity: 0.55 };
 
 /** The logo as a PNG with its shadow, and where it goes: { png, left, top }. */
 export async function renderLogo() {
