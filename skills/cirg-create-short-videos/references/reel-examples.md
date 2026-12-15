@@ -2,7 +2,7 @@
 
 The team's ten published reels, one per kind of recipe, measured from their frames. Before cutting a new recipe, open the one closest to it (same appliance, same kind of dish) and its frame sheet. Follow its sections, timings and caption wording; `editing-rules.md` holds the general rules. Times are seconds in the finished reel.
 
-The frame sheet `<recipe>-reel-frames.jpg` shows one picture every 2 seconds, 6 per row: the tile at row `r`, column `c` (both from 0) is at second `(r * 6 + c) * 2`. The videos themselves (`<recipe>-reel.mp4`) are in the skill's GitHub repo, not in an editor's install. The garlic bread story and its frame sheet are `air-fryer-garlic-bread-story*`.
+The frame sheet `<recipe>-reel-frames.jpg` shows one picture every 2 seconds, 6 per row: the tile at row `r`, column `c` (both from 0) is at second `(r * 6 + c) * 2`. The videos themselves (`<recipe>-reel.mp4`) are in the skill's GitHub repo, not in an editor's install. The team's stories are in `story-examples.md`.
 
 The garlic bread reel is the house look (fonts, logo, end card). The legacy reels are older: copy their cuts and wording, not their extras. The logo is always on, captions have no full stops, and sound effects stay out for now. The wording quoted below fixes the legacy reels' typos.
 

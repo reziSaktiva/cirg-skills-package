@@ -36,9 +36,10 @@ The team's fonts (Montra for titles and verbs, SF Pro for ingredient names, Goog
 | --- | --- |
 | `references/editing-rules.md` | How long a reel runs, its sections, what to keep and cut, transitions, how to word the captions and labels, and the story's cut. |
 | `references/reel-examples.md` | The team's ten published reels, one per kind of recipe (air fryer, pasta, skillet, oven, salad, drink, dessert), each as a timeline with its captions. Open the one closest to the recipe before writing the script. |
+| `references/story-examples.md` | The team's nine published stories, each with its script and timeline. Open the one closest to the recipe before writing the story script. |
 | `references/cut-plan.md` | The `cut-plan.json` format and every field. |
 | `references/fonts.md` | Which font goes on which text, and what is still open. |
-| `references/*-frames.jpg` | A frame sheet of each of the team's reels and the garlic bread story. Open the one closest to the recipe when a rule leaves a detail open. |
+| `references/*-frames.jpg` | A frame sheet of each of the team's reels and stories. Open the one closest to the recipe when a rule leaves a detail open. |
 | `assets/fonts/` | The team's video fonts (Montra, SF Pro Text Medium and Google Sans Flex ExtraBold) and their README. |
 | `assets/music/README.md` | The licensed back sound tracks (file names, lengths, seasonal ones). You never edit them. |
 
@@ -69,10 +70,10 @@ Ask "Which video do you want?" with options "Both reel and story" (Recommended),
 
 ## Step 3. Write the script and get it approved
 
-Open the closest reel in `references/reel-examples.md` first, then write the script from the recipe as the recipe's steps in cooking order, in the section order of `references/editing-rules.md`, in the tone of that reel's captions. Temperatures go in both units, the recipe's unit first ("180°C (360°F)"), and the story speaks the recipe's unit. Show it as one table per video:
+Open the closest reel in `references/reel-examples.md` (and for a story the closest story in `references/story-examples.md`) first, then write the script from the recipe as the recipe's steps in cooking order, in the section order of `references/editing-rules.md`, in the tone of that reel's captions. Temperatures go in both units, the recipe's unit first ("180°C (360°F)"), and the story speaks the recipe's unit. Show it as one table per video:
 
 - **Reel**: the target length (8s hero + about 3.5s per step caption + the ending, see the rules), then for each part the step captions (the recipe name, the promise, each step, the closing line), the labels on that part (with a verb where there is one, for example "Add" / "Softened butter"; where they go on the picture is decided from the footage in Step 6, so leave it out), and about how long it lasts.
-- **Story**: the voice-over text per part, as it will be spoken, and about how long it lasts. About 2.5 spoken words per second, so 30s is about 70 words. Open with a hook ("Don't miss this garlic bread"), end on a short line ("All set!") before the end card.
+- **Story**: the voice-over text per part, as it will be spoken, and about how long it lasts: the hook, one short instruction per step, a short closing line, 55 to 75 words in all (`references/editing-rules.md`, "Story", "Script"). The labels, only for ingredients the voice does not name.
 
 Send the script as a chat message that ends with "Happy with this script?" and the options as a numbered list: "1. Yes, make the video" and "2. I want to change something (tell me which lines)". Then stop and wait for the reply. This is the one question asked in chat instead of with the question tool, because the tool's window covers the script. On a change, fix those lines and show the whole script again. Repeat until approved. Do not touch the footage before the script is approved.
 
@@ -82,7 +83,7 @@ Skip this step for a reel only. The story is cut to the voice-over, so it comes 
 
 1. If there is no plan yet, run Step 5's `plan` command first. Put the approved story script, as one text, in `outputs.story.script` of the plan, then run `npm run cirg:video -- voice <planFile>`. It reads the script with ElevenLabs (the team's choice; `--tool=fish` for Fish Audio), saves `voiceover-<tool>.mp3` in the footage folder, sets the story's `voiceover` to it, and writes the word-by-word subtitles into the story's captions. Write numbers the way they should show in the subtitles ("360", "4 minutes"); the tool says them aloud. Play the file to the editor.
 2. Ask "Happy with the voice-over?" with options "Yes" (Recommended), "Make it again" and "Change the script" (back to Step 3 for the lines to change).
-3. If it runs past 29.5s, shorten the script: show only the changed lines, get them approved, and make the voice-over again. Speed it up by at most 10% to close a small gap; never more.
+3. If the voice runs past about 27s, shorten the script: show only the changed lines, get them approved, and make the voice-over again. Speed it up by at most 10% to close a small gap; never more.
 4. If making it fails (no key, no credit, the service is down), tell the editor why in one sentence (the keys go in `.env`, see `.env.example`), make the reel anyway, and offer to make the story from a recorded voice-over file instead.
 
 ## Step 5. Plan and watch the footage
@@ -93,7 +94,7 @@ Run `npm run cirg:video -- frames <planFile>`. For each clip it writes a contact
 
 ## Step 6. Choose the cuts
 
-Follow `references/editing-rules.md`. Fill `outputs.reel.segments` and `outputs.story.segments` in `cut-plan.json` (format in `references/cut-plan.md`) so each part of the approved script gets its footage, with the swipes on the first step and on the plate. The story is a separate, tighter cut timed to the approved voice-over, not the reel shortened. Keep each total under its limit: reel 100s, story 30s. A plan made before 2026-12-15 may still say `"maxSeconds": 59` for the reel; the 100s limit wins. Write `outputs.reel.captions` from the approved script, timed to the finished reel, with the clock over a long wait. Then go straight to rendering: the script approval covers the cuts.
+Follow `references/editing-rules.md`. Fill `outputs.reel.segments` and `outputs.story.segments` in `cut-plan.json` (format in `references/cut-plan.md`) so each part of the approved script gets its footage, with the swipes on the first step and on the plate. The story is a separate, tighter cut timed to the approved voice-over, not the reel shortened, ending on the hero's bite shot when there is one. Keep each total under its limit: reel 100s, story 30s. A plan made before 2026-12-15 may still say `"maxSeconds": 59` for the reel; the 100s limit wins. Write `outputs.reel.captions` from the approved script, timed to the finished reel, with the clock over a long wait. Then go straight to rendering: the script approval covers the cuts.
 
 ## Step 7. Render and check
 
