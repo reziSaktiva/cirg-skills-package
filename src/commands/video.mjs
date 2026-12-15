@@ -1,8 +1,10 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { buildPlan, findFootageFolders, planDuration, recipeSlug, strayClipFolders, validatePlan, MUSIC_DIR, SFX_DIR, OUTPUTS } from '../video/plan.mjs';
 import { probe } from '../video/ffmpeg.mjs';
-import { clipSheet, renderOutput } from '../video/render.mjs';
+import { clipSheet, partsSheet, renderOutput } from '../video/render.mjs';
+import { shakeWarnings } from '../video/shake.mjs';
 import { captionFonts, FONTS_DIR } from '../video/fonts.mjs';
 import { alignWords, scriptWords, speak, subtitleCaptions, DEFAULT_VOICE_TOOL, VOICE_TOOLS } from '../video/voice.mjs';
 import { loadEnv } from '../env.mjs';
@@ -111,13 +113,34 @@ async function frames({ args, flags, cwd }) {
         const version = path.basename(path.dirname(file));
         const sheet = path.join(path.dirname(f), 'frames', `finished-${name}-${version}.jpg`);
         const { interval } = await clipSheet(file, info, sheet, { scenes: false });
-        out.push({ clip: `${path.relative(cwd, file).split(path.sep).join('/')} (finished)`, seconds: info.duration, size: `${info.width}x${info.height}`, sheet: path.relative(cwd, sheet), secondsPerTile: interval, tilesPerRow: 6 });
+        const entry = { clip: `${path.relative(cwd, file).split(path.sep).join('/')} (finished)`, seconds: info.duration, size: `${info.width}x${info.height}`, sheet: path.relative(cwd, sheet), secondsPerTile: interval, tilesPerRow: 6 };
+        // The plan this version was made from (its assets keep a copy), for one picture per part with its subject.
+        const made = path.join(path.dirname(file), 'assets', PLAN_FILE);
+        const segs = fs.existsSync(made) ? JSON.parse(fs.readFileSync(made, 'utf8')).outputs?.[name]?.segments ?? [] : [];
+        if (segs.length) {
+          const partsFile = path.join(path.dirname(f), 'frames', `finished-${name}-${version}-parts.jpg`);
+          entry.partsSheet = path.relative(cwd, partsFile);
+          entry.parts = await partsSheet(file, segs, partsFile);
+        }
+        out.push(entry);
       }
     }
     results.push({ recipe: p.recipe, clips: out });
   }
   console.log(JSON.stringify(results, null, 2));
   return 0;
+}
+
+/** The shake warnings for one rendered output (see shake.mjs); a failed check warns about nothing rather than failing the video. */
+async function checkShake(p, name, source) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-shake-'));
+  try {
+    return await shakeWarnings(p, name, source, tmp);
+  } catch {
+    return [];
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 async function applyOne(planFile, cwd, only) {
@@ -145,7 +168,8 @@ async function applyOne(planFile, cwd, only) {
         if (style === 'label') usedRoles.add('label');
       }
       writeAssets(dir, p, name, source);
-      written.push({ output: name, version: path.basename(dir), file: path.relative(cwd, file), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0 });
+      const shake = await checkShake(p, name, source);
+      written.push({ output: name, version: path.basename(dir), file: path.relative(cwd, file), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0, ...(shake.length ? { shake } : {}) });
     } catch (e) {
       dropVersion(dir); // a failed render leaves no empty version behind
       failed.push({ output: name, error: e.message });
@@ -156,7 +180,9 @@ async function applyOne(planFile, cwd, only) {
   const fontNote = missingUsed.length
     ? { fontsMissing: `Drawn in the stand-in font, not the team's: ${missingUsed.map((m) => `${m.font} (${m.use})`).join(', ')}. Tell the editor in one sentence; the licensed font files go in skills/cirg-create-short-videos/assets/fonts/ or ${FONTS_DIR}/ in the work folder (see skills/cirg-create-short-videos/references/fonts.md), then apply again.` }
     : {};
-  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...fontNote, ...(noMusic.length ? { askUser: `No music yet on: ${noMusic.join(', ')}. Ask the editor which track each video should use (reel and story can differ; see skills/cirg-create-short-videos/assets/music/README.md), set "music" on that output in the plan, then apply again.` } : {}) };
+  const shaky = written.filter((w) => w.shake).map((w) => w.output);
+  const shakeNote = shaky.length ? { fixShake: `The camera moves or a cut jolts in: ${shaky.join(', ')} (see "shake"). Fix each in the plan (steady, another part of the clip, or one shot instead of two) and apply again, unless the move is meant.` } : {};
+  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...fontNote, ...shakeNote, ...(noMusic.length ? { askUser: `No music yet on: ${noMusic.join(', ')}. Ask the editor which track each video should use (reel and story can differ; see skills/cirg-create-short-videos/assets/music/README.md), set "music" on that output in the plan, then apply again.` } : {}) };
 }
 
 async function apply({ args, flags, cwd }) {

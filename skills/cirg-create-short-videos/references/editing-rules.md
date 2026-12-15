@@ -95,7 +95,7 @@ The voice-over is the only text that says the steps, so it is written like the s
 | Section | Length | Shots |
 | --- | --- | --- |
 | Hero | 2.5 to 5s | The finished dish from the side camera, 2 or 3 shots: a fork or spoon lifting a bite (often the reel's last shot), a close shot, the garnish going on. Tripod shots stay as filmed; `steady` only a hand-held shot. The voice says the hook over it. Swipe into the first step. |
-| Preheat | 1 to 2.5s | Only for an appliance with a display or dial: the temperature set, then the time. |
+| Preheat | 1 to 2.5s | Only for an appliance with a display or dial: the temperature set, then the time, cropped onto the dial or display. Never the empty oven: if the voice line runs longer than the dial shot, fill it with the ingredients laid out. |
 | Steps | the rest | Each step's best 1 or 2 shots, about 1s each: top camera for bowls and pans, side for the stir, the pour, the sear. Ingredients going in: empty bowl, then 0.3 to 0.6s jump cuts. |
 | Set the cook | 2.5 to 4.5s | Only for an appliance with a timer: the food in, the time set, a cut to the last seconds and "End", the food coming out. |
 | Empty beat | 0.3 to 0.8s | When the footage has one: the empty burner, board or slot. Swipe into the plate. |
@@ -121,9 +121,31 @@ The voice-over is the only text that says the steps, so it is written like the s
 
 ## Picture
 
-- **Steady only the hand-held shots**: the team steadies its hand-held hero shots of the finished dish (set `"steady": true` on those segments; it zooms in 8%) and leaves every tripod shot as filmed.
-- **Crop like the team**: tripod shots use the default centre crop. A hero shot may be cropped off-centre or tighter to frame the best part of the dish. The last plate shot may slide slowly across the plate: give it a `crop` and a `pan` (where the crop ends), about 300px over 4s.
-- **Framing**: footage that is not vertical is cropped to 9:16 around the centre. If the food or the hands would be cut off, set a `crop` on that segment around them.
+### Subject
+
+Every part of a reel or story has a **subject**: the thing the voice (story) or the step (reel) is about at that moment. It is the finished dish, an ingredient going in, how a tool or appliance is used (the dial being set, the tongs flipping), or the food at a stage (on the tray, out of the oven). Name the subject first, write it in the segment's `subject`, then pick the shot and crop that show it. `apply` refuses a segment without one.
+
+- **No empty shots**: an empty oven, pan, tray or board has no subject and stays out. The one exception is the short empty beat before the plate (0.3 to 0.8s, `"subject": "empty beat"`).
+- **No matching shot**: when no clip shows the subject (no oven dial filmed, say), use the nearest shot that shows food: the ingredients laid out, the bowl, the dish. Tell the editor in one line which line had no matching shot, so they can reshoot or accept it.
+
+### Show the subject clearly
+
+A shot is used only when its subject is:
+
+1. **Big enough**: about a third of the vertical frame or more. If it is smaller, crop tighter, but no narrower than about 480px of a 1080p clip (a tighter crop goes soft).
+2. **Sharp**: in focus and without motion blur. Use the sharp moment of the clip.
+3. **Not blocked**: not hidden behind a hand, tongs or a glove for most of the shot.
+4. **Whole**: not cut off by the frame edge, unless it is a close-up on purpose.
+5. **Clear of the text**: in the middle of the frame, not under the subtitles or step text (lower third) or the labels and logo (top).
+6. **On screen long enough**: about 0.4s or more, so a pour or a flip is seen happening.
+
+**Crop onto the subject.** Landscape footage is cropped to 9:16 around the centre by default, which keeps only the middle 606px of a 1920x1080 clip. When the subject sits off-centre (an oven's dial at the right edge, a bowl at the left), set the segment's `crop` around it. The last plate shot may slide slowly across the plate: give it a `crop` and a `pan` (where the crop ends), about 300px over 4s.
+
+### No shake
+
+- **Steady every hand-held shot**: set `"steady": true` on any shot whose camera moves (it zooms in 8%), not only the hero, or use a still part of the clip. Tripod shots stay as filmed.
+- **No jolts between shots of one view**: two shots from the same camera framed a little apart (the camera nudged between takes, or two crops 100px apart) look like the camera shook at the cut. Cut between them only when the framing is exactly the same (the bowl jump cuts, where only the food changes) or clearly different (much tighter, or another angle). Otherwise use one of the two.
+- `apply` checks both and lists what it finds in each video's `shake`. Fix each in the plan and apply again, unless the move is meant.
 
 `apply` does these to every clip without being asked; nothing to set in the plan:
 

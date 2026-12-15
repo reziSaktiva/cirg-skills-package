@@ -23,9 +23,9 @@
       "music": "lazy-river.m4a",
       "musicLoudness": -24,
       "segments": [
-        { "angle": "side", "file": "C0012.mp4", "start": 41.0, "end": 45.5 },
-        { "angle": "top", "file": "C0007.mp4", "start": 3.2, "end": 8.0, "transition": "swipe" },
-        { "angle": "side", "file": "C0010.mp4", "start": 10.0, "end": 13.0, "crop": { "left": 700, "top": 0, "width": 1215, "height": 2160 } }
+        { "angle": "side", "file": "C0012.mp4", "subject": "finished plate, fork lifting a bite", "start": 41.0, "end": 45.5 },
+        { "angle": "top", "file": "C0007.mp4", "subject": "lemon juice pouring into the bowl", "start": 3.2, "end": 8.0, "transition": "swipe" },
+        { "angle": "side", "file": "C0010.mp4", "subject": "oven dial set to 200", "start": 10.0, "end": 13.0, "crop": { "left": 700, "top": 0, "width": 1215, "height": 2160 } }
       ]
     },
     "story": { "maxSeconds": 30, "segments": [], "voiceover": "voiceover.m4a" }
@@ -38,9 +38,10 @@
 | `clips` | Every clip and its facts. Do not edit. `width` and `height` are as the picture is seen (a phone video turned on its side is already swapped). |
 | `outputs.reel`, `outputs.story` | Each has `maxSeconds` (do not change) and `segments`, played in the order written. An empty list means that video is not made. |
 | `segments[].angle`, `file` | A clip from `clips`. |
+| `segments[].subject` | Required: what the shot must show clearly, named before the shot is picked ("carrots pouring into the bowl", "oven dial and red light", "finished plate"), or `"empty beat"` for the pause before the plate. See "Subject" in `editing-rules.md`. |
 | `segments[].start`, `end` | Seconds in the clip to keep. `0 <= start < end <= clip duration`. |
 | `segments[].crop` | Optional `{ left, top, width, height }` in the clip's pixels. Default: the largest centred 9:16 area. Any shape is scaled to 1080x1920, so give it a 9:16 shape (width : height = 9 : 16) or the picture will stretch. |
-| `segments[].steady` | Optional, default `false`. `true` steadies a hand-held shot (gently, zoomed in 8%). Leave it off for tripod shots. |
+| `segments[].steady` | Optional, default `false`. `true` steadies a hand-held shot (gently, zoomed in 8%). Set it on every shot whose camera moves; leave it off for tripod shots. |
 | `segments[].pan` | Optional `{ left, top }`, only with a `crop`: where the crop ends. The crop slides there in a straight line over the segment. |
 | `segments[].transition` | Optional, only `"swipe"`: the team's whip pan from the segment before into this one (0.2s out, 0.2s in, sliding left with a sideways blur). Never on the first segment; both segments must last at least 0.4s. Left out: a hard cut. The video keeps its length. |
 | `segments[].sound` | Optional, default `false`: the clip's own sound is muted. `true` plays it under the music in the reel, only when the editor asks. The story never plays clip sound. |
@@ -53,4 +54,4 @@
 | `outputs.story.voiceover` | The voice-over file in the footage folder (`sourceDir`), like `voiceover.m4a`, `VO take 2.mov` or the generated `voiceover-elevenlabs.mp3`. `plan` fills it when it finds one; `null` means no voice-over. It plays from the start of the story; anything longer than the story is cut. Story only. |
 | `notes` | Warnings from `plan`. Do not edit. |
 
-The total of all segments of an output must not pass its `maxSeconds`; `apply` refuses to render otherwise. A segment adds `end - start` seconds: every clip plays at normal speed, and a `speed` field is refused. Output: `reel.mp4` and `story.mp4`, H.264, 1080x1920 (Full HD), 30fps, each clip colour graded (and steadied where `steady` is set), with the logo top right. Clip sound is muted unless a reel segment says `"sound": true`. Either video has a sound track only if it has `music`, a voice-over (story) or a segment with `"sound": true` (reel). Titles and verbs use Montra and ingredient labels SF Pro Text Medium, from the skill's `assets/fonts/` or `fonts/` in the work folder (see `fonts.md`); a font whose file is missing is drawn in the bundled Khula Bold, and the result's `fontsMissing` says which font is missing. A character the font lacks gives a plain error (with Khula the degree sign is drawn separately and works).
+The total of all segments of an output must not pass its `maxSeconds`; `apply` refuses to render otherwise. A segment adds `end - start` seconds: every clip plays at normal speed, and a `speed` field is refused. Output: `reel.mp4` and `story.mp4`, H.264, 1080x1920 (Full HD), 30fps, each clip colour graded (and steadied where `steady` is set), with the logo top right. After each video, `apply` checks for shake: a shot whose camera moves without `steady`, and a cut between two shots of one view framed a little apart (it looks like the camera shook). Each one is a sentence in that video's `shake`, and `fixShake` says to fix them; the video is still made. Clip sound is muted unless a reel segment says `"sound": true`. Either video has a sound track only if it has `music`, a voice-over (story) or a segment with `"sound": true` (reel). Titles and verbs use Montra and ingredient labels SF Pro Text Medium, from the skill's `assets/fonts/` or `fonts/` in the work folder (see `fonts.md`); a font whose file is missing is drawn in the bundled Khula Bold, and the result's `fontsMissing` says which font is missing. A character the font lacks gives a plain error (with Khula the degree sign is drawn separately and works).
