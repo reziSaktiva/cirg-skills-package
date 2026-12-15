@@ -44,7 +44,7 @@ The team's fonts (Montra for titles and verbs, SF Pro for ingredient names, Goog
 
 ## Asking questions
 
-Ask one question per message, then stop and wait. Always ask with your question tool (for example `AskUserQuestion`): 2 to 4 clickable options with the recommended one first, marked "(Recommended)", so the editor clicks instead of typing. Typing is only for the tool's "Other" choice. Only if you have no question tool, use numbered options and say "Reply with the number." Say in one sentence why you ask. Skip any question already answered. When you are unsure what the editor wants, ask instead of guessing.
+Ask one question per message, then stop and wait. Always ask with your question tool (except the script approval in Step 3, asked in chat) (for example `AskUserQuestion`): 2 to 4 clickable options with the recommended one first, marked "(Recommended)", so the editor clicks instead of typing. Typing is only for the tool's "Other" choice. Only if you have no question tool, use numbered options and say "Reply with the number." Say in one sentence why you ask. Skip any question already answered. When you are unsure what the editor wants, ask instead of guessing.
 
 ## Step 0. Pick the mode
 
@@ -71,10 +71,10 @@ Ask "Which video do you want?" with options "Both reel and story" (Recommended),
 
 Open the closest reel in `references/reel-examples.md` first, then write the script from the recipe as the recipe's steps in cooking order, in the section order of `references/editing-rules.md`, in the tone of that reel's captions. Temperatures go in both units, the recipe's unit first ("180°C (360°F)"), and the story speaks the recipe's unit. Show it as one table per video:
 
-- **Reel**: the target length (8s hero + about 3.5s per step caption + the ending, see the rules), then for each part the step captions (the recipe name, the promise, each step, the closing line), the labels on that part (with a verb where there is one, for example "Add" / "Softened butter", or "around the bowl" for a bowl that fills up), and about how long it lasts.
+- **Reel**: the target length (8s hero + about 3.5s per step caption + the ending, see the rules), then for each part the step captions (the recipe name, the promise, each step, the closing line), the labels on that part (with a verb where there is one, for example "Add" / "Softened butter"; where they go on the picture is decided from the footage in Step 6, so leave it out), and about how long it lasts.
 - **Story**: the voice-over text per part, as it will be spoken, and about how long it lasts. About 2.5 spoken words per second, so 30s is about 70 words. Open with a hook ("Don't miss this garlic bread"), end on a short line ("All set!") before the end card.
 
-Ask "Happy with this script?" with options "Yes, make the video" (Recommended) and "I want to change something". On the second, ask what to change, fix the script and show it again. Repeat until approved. Do not touch the footage before the script is approved.
+Send the script as a chat message that ends with "Happy with this script?" and the options as a numbered list: "1. Yes, make the video" and "2. I want to change something (tell me which lines)". Then stop and wait for the reply. This is the one question asked in chat instead of with the question tool, because the tool's window covers the script. On a change, fix those lines and show the whole script again. Repeat until approved. Do not touch the footage before the script is approved.
 
 ## Step 4. Make the voice-over and get it approved (story only)
 
@@ -89,7 +89,7 @@ Skip this step for a reel only. The story is cut to the voice-over, so it comes 
 
 Run `npm run cirg:video -- plan <folder>` (the `--` is needed so npm passes flags on to cirg). It lists every clip with its length and size, finds a voice-over, and writes `projects/<recipe>/videos/cut-plan.json`. Read `notes` and `needsInput`. If the order note says filename order and recording time differ, ask which order is the cooking order. Landscape clips are cropped to vertical without a question. If the command says a plan already exists, ask whether to change it (Edit mode) or start over (`--force`).
 
-Run `npm run cirg:video -- frames <planFile>`. For each clip it writes a contact sheet (a small picture every few seconds, 6 per row) and lists `sceneChangesAt`. Open every sheet. The tile at row `r`, column `c` (both from 0) is at second `(r * 6 + c) * secondsPerTile`. Note for each clip which script part it shows, when, which camera it is (top or side), where the footage is dead (waiting, no hands, repeated takes), and the moments the rules ask for: the timer's last seconds and "End", the empty burner or board after the cooking, the bowl's position in the picture for rim labels. Keep a list of the clips you will not use and why (a second take, blurry, the camera moving, a step the script leaves out); you report it in Step 8.
+Run `npm run cirg:video -- frames <planFile>`. For each clip it writes a contact sheet (a small picture every few seconds, 6 per row) and lists `sceneChangesAt`. Open every sheet. The tile at row `r`, column `c` (both from 0) is at second `(r * 6 + c) * secondsPerTile`. Note for each clip which script part it shows, when, which camera it is (top or side), where the footage is dead (waiting, no hands, repeated takes), and the moments the rules ask for: the timer's last seconds and "End", the empty burner or board after the cooking, the bowl's position and size in the picture, to choose its label kind (`references/editing-rules.md`, "Ingredient labels"). Keep a list of the clips you will not use and why (a second take, blurry, the camera moving, a step the script leaves out); you report it in Step 8.
 
 ## Step 6. Choose the cuts
 
