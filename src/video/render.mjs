@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { probe, runFfmpeg } from './ffmpeg.mjs';
-import { DEFAULT_MUSIC_LUFS, VOICEOVER_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUT, OUTPUTS, keepsSound } from './plan.mjs';
-import { renderCaption } from './captions.mjs';
+import { DEFAULT_MUSIC_LUFS, VOICEOVER_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUT, OUTPUTS, SWIPE_SECONDS, keepsSound } from './plan.mjs';
+import { renderCaption, renderClock } from './captions.mjs';
 import { renderLogo } from './logo.mjs';
 
 // The team's end card: the website starts this much larger and eases down to its size, as in their reel.
@@ -52,14 +52,38 @@ export function cropFilter(seg, clip) {
   return `crop=${c.width}:${c.height}:${at(c.left, Math.round(seg.pan.left))}:${at(c.top, Math.round(seg.pan.top))}`;
 }
 
+// The team's whip pan between two parts: the picture slides left with a sideways blur, the old part leaving over its
+// last SWIPE_SECONDS and the new one arriving over its first. The part is laid between two mirrored copies of itself,
+// so a sliding frame never shows an empty edge, and a 1080-wide window moves across them.
+export const SWIPE = { blur: 40 };
+
+/**
+ * The filters that slide a part in (`swipeIn`: the segment says transition "swipe") and/or out (`swipeOut`: the next
+ * segment does) over `seconds` (the part's length). Empty when it does neither.
+ */
+export function swipeFilter(seconds, { swipeIn = false, swipeOut = false } = {}) {
+  if (!swipeIn && !swipeOut) return [];
+  const W = OUT.width;
+  const D = SWIPE_SECONDS;
+  const leave = Math.round((seconds - D) * 1000) / 1000;
+  const x = [`${W}`];
+  if (swipeIn) x.push(`-if(lt(t\,${D})\,${W}*pow(1-t/${D}\,2)\,0)`);
+  if (swipeOut) x.push(`+if(gt(t\,${leave})\,${W}*pow((t-${leave})/${D}\,2)\,0)`);
+  const when = [...(swipeIn ? [`lt(t\,${D})`] : []), ...(swipeOut ? [`gt(t\,${leave})`] : [])].join('+');
+  return [`split=3[sw_a][sw_b][sw_c];[sw_b]hflip[sw_l];[sw_c]hflip[sw_r];[sw_l][sw_a][sw_r]hstack=inputs=3`,
+    `crop=${W}:${OUT.height}:'${x.join('')}':0`, `avgblur=sizeX=${SWIPE.blur}:sizeY=1:enable='${when}'`];
+}
+
 /** A path for an ffmpeg filter option: forward slashes, colons escaped. */
 const filterPath = (p) => p.replace(/\\/g, '/').replace(/:/g, '\\:');
 
 /**
  * The ffmpeg arguments that cut, steady, grade and scale one part. `look`: { gamma, trf } from measurePart() (the
- * stabiliser's motion file); without it the part is only graded.
+ * stabiliser's motion file); without it the part is only graded. `swipeOut`: the next part swipes in, so this one
+ * slides out at its end.
  */
-export function segmentArgs(seg, clip, srcFile, outFile, look = {}) {
+export function segmentArgs(seg, clip, srcFile, outFile, look = {}, { swipeOut = false } = {}) {
+  const frames = segmentFrames(seg);
   const vf = [
     cropFilter(seg, clip),
     ...(look.trf ? [`vidstabtransform=input='${filterPath(look.trf)}':smoothing=${STAB.smoothing}:maxshift=${STAB.maxshift}:maxangle=${STAB.maxangle}:optzoom=0:zoom=${STAB.zoom}:interpol=bicubic`] : []),
@@ -69,9 +93,9 @@ export function segmentArgs(seg, clip, srcFile, outFile, look = {}) {
     `cas=strength=${GRADE.sharpen}`,
     `fps=${OUT.fps}`,
     'setpts=PTS-STARTPTS',
+    ...swipeFilter(frames / OUT.fps, { swipeIn: seg.transition === 'swipe', swipeOut }),
     'format=yuv420p',
   ].join(',');
-  const frames = segmentFrames(seg);
   return ['-y', '-ss', String(seg.start), '-t', String(seg.end - seg.start), '-i', srcFile, '-an', '-vf', vf, '-frames:v', String(frames),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', String(OUT.fps), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outFile];
 }
@@ -169,7 +193,7 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
       const part = path.join(tmp, `part-${String(i).padStart(3, '0')}.mp4`);
       const src = path.join(sourceRoot, s.angle, s.file);
       const look = await measurePart(s, clip, src, path.join(tmp, `part-${String(i).padStart(3, '0')}.trf`));
-      const r = await runFfmpeg(segmentArgs(s, clip, src, part, look));
+      const r = await runFfmpeg(segmentArgs(s, clip, src, part, look, { swipeOut: segs[i + 1]?.transition === 'swipe' }));
       if (r.code !== 0) throw new Error(`ffmpeg failed on ${name} segment ${i + 1} (${s.angle}/${s.file}): ${tail(r)}`);
       parts.push(part);
     }
@@ -194,6 +218,19 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
     v = 'logo';
     inputs++;
     for (const [i, c] of captions.entries()) {
+      if (c.style === 'clock') {
+        // An animated icon: one picture per frame, shifted to its start time, shown only while it lasts.
+        const clock = await renderClock(c.end - c.start);
+        const dir = path.join(tmp, `clock-${i}`);
+        fs.mkdirSync(dir);
+        clock.frames.forEach((png, k) => fs.writeFileSync(path.join(dir, `f-${String(k).padStart(4, '0')}.png`), png));
+        args.push('-framerate', String(OUT.fps), '-start_number', '0', '-i', path.join(dir, 'f-%04d.png'));
+        graph.push(`[${inputs}:v]format=rgba,setpts=PTS+${c.start}/TB[k${i}]`);
+        graph.push(`[${v}][k${i}]overlay=${clock.left}:${clock.top}:eof_action=pass:enable='between(t,${c.start},${c.end})'[v${i}]`);
+        v = `v${i}`;
+        inputs++;
+        continue;
+      }
       const img = await renderCaption(c, fonts);
       const file = path.join(tmp, `caption-${i}.png`);
       fs.writeFileSync(file, img.png);

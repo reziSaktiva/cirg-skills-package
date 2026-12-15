@@ -1,6 +1,6 @@
 # cut-plan.json
 
-`npm run cirg:video -- plan <folder>` writes one per recipe to `projects/<recipe>/videos/cut-plan.json`. You fill the `segments`; `apply` reads it and writes each video as a new version, `output/<recipe>/videos/<output>/v-N/<output>.mp4`, with what made it in `v-N/assets/` (`clips/`, the music, `sfx/`, the voice-over, `captions.json`, `subtitles.srt`, `cut-plan.json`). Times are seconds in the original clip.
+`npm run cirg:video -- plan <folder>` writes one per recipe to `projects/<recipe>/videos/cut-plan.json`. You fill the `segments`; `apply` reads it and writes each video as a new version, `output/<recipe>/videos/<output>/v-N/<output>.mp4`, with what made it in `v-N/assets/` (`clips/`, the music, the voice-over, `captions.json`, `subtitles.srt`, `cut-plan.json`). Times are seconds in the original clip.
 
 ```json
 {
@@ -12,20 +12,23 @@
   ],
   "outputs": {
     "reel": {
-      "maxSeconds": 59,
+      "maxSeconds": 100,
       "captions": [
         { "start": 0, "end": 3, "text": "Air Fryer Garlic Bread" },
-        { "start": 14, "end": 15.5, "style": "label", "prefix": "Add", "text": "Softened butter" }
+        { "start": 14, "end": 15.5, "style": "label", "prefix": "Add", "text": "Softened butter" },
+        { "start": 20, "end": 26, "style": "label", "prefix": "Add", "text": "Paprika", "rim": { "x": 540, "y": 900, "radius": 400, "angle": -100 } },
+        { "start": 21, "end": 26, "style": "label", "text": "Salt", "rim": { "x": 540, "y": 900, "radius": 400, "angle": -50 } },
+        { "start": 30, "end": 31.2, "style": "clock" }
       ],
       "music": "lazy-river.m4a",
       "musicLoudness": -24,
       "segments": [
         { "angle": "side", "file": "C0012.mp4", "start": 41.0, "end": 45.5 },
-        { "angle": "top", "file": "C0007.mp4", "start": 3.2, "end": 8.0 },
+        { "angle": "top", "file": "C0007.mp4", "start": 3.2, "end": 8.0, "transition": "swipe" },
         { "angle": "side", "file": "C0010.mp4", "start": 10.0, "end": 13.0, "crop": { "left": 700, "top": 0, "width": 1215, "height": 2160 } }
       ]
     },
-    "story": { "maxSeconds": 30, "segments": [], "voiceover": "voiceover.m4a", "sfx": [{ "file": "whoosh.m4a", "at": 21.4 }] }
+    "story": { "maxSeconds": 30, "segments": [], "voiceover": "voiceover.m4a" }
   }
 }
 ```
@@ -39,13 +42,15 @@
 | `segments[].crop` | Optional `{ left, top, width, height }` in the clip's pixels. Default: the largest centred 9:16 area. Any shape is scaled to 1080x1920, so give it a 9:16 shape (width : height = 9 : 16) or the picture will stretch. |
 | `segments[].steady` | Optional, default `false`. `true` steadies a hand-held shot (gently, zoomed in 8%). Leave it off for tripod shots. |
 | `segments[].pan` | Optional `{ left, top }`, only with a `crop`: where the crop ends. The crop slides there in a straight line over the segment. |
-| `outputs.<name>.captions` | Optional list of captions, times in seconds of the finished video. Each: `text` (required; `\n` breaks a line, long text wraps by itself), `start` and `end` (`0 <= start < end <= video length`), `style` (`step`, the default: yellow bold in the lower third; `label`: white text curved near the top, for an ingredient; or `subtitle`: a story subtitle, written by `cirg video voice`, with `highlight` the number of the spoken word from 0), `prefix` (only with `label`: the small yellow word above it, for example `Add`), `effect` (optional, only `"zoom-out"`: the text starts 1.3x larger and shrinks into place over 1s; use it on COOKITREALGOOD.COM). Captions may overlap in time: a label and a step caption can show together. |
+| `segments[].transition` | Optional, only `"swipe"`: the team's whip pan from the segment before into this one (0.2s out, 0.2s in, sliding left with a sideways blur). Never on the first segment; both segments must last at least 0.4s. Left out: a hard cut. The video keeps its length. |
+| `segments[].sound` | Optional, default `false`: the clip's own sound is muted. `true` plays it under the music in the reel, only when the editor asks. The story never plays clip sound. |
+| `outputs.<name>.captions` | Optional list of captions, times in seconds of the finished video. Each: `text` (required; `\n` breaks a line, long text wraps by itself), `start` and `end` (`0 <= start < end <= video length`), `style` (`step`, the default: yellow bold in the lower third; `label`: white text curved near the top, for an ingredient; `subtitle`: a story subtitle, written by `cirg video voice`, with `highlight` the number of the spoken word from 0; or `clock`: the team's spinning blue clock in the middle of the picture, over a wait, 0.5 to 3s, no `text`), `prefix` (only with `label`: the yellow verb above it, for example `Add`), `rim` (only with `label`: the label runs along a bowl seen from above instead of near the top, see below), `effect` (optional, only `"zoom-out"`: the text starts 1.3x larger and shrinks into place over 1s; use it on COOKITREALGOOD.COM). Captions may overlap in time: a label and a step caption can show together, and rim labels pile up around the bowl. |
+| `captions[].rim` | `{ x, y, radius, angle }`. `x`, `y`: the bowl's centre and `radius`: the circle the letters stand on, all in pixels of the finished 1080x1920 video; set the radius about 60px inside the rim so the label sits on it. `angle`: where the middle of the label is, in degrees, 0 at the top of the bowl, negative to the left, -150 to 150. Rim labels are drawn at two thirds of the top label's size. To turn a clip's pixel into the video's: `video x = (clip x - crop.left) * 1080 / crop.width`, the same for y with `top` and `height` (without a `crop`, a landscape clip keeps its full height and a centred width of height x 9 / 16: for 1920x1080, left 657, width 606, top 0, height 1080). `apply` refuses a label whose middle is within 200px of the picture's edge (a big bowl filmed close runs past the sides: keep its labels near the top, angles closer to 0). Check the result on the rendered frame sheet and move the circle if it is off. |
 | `outputs.<name>.music` | Optional file name from `skills/cirg-create-short-videos/assets/music/` (see the README there). Left out or `null`: no music. The track is trimmed to the video, faded in (1s) and out (2s). |
-| `outputs.<name>.musicLoudness` | Optional, default -24 (LUFS), or -30 when the output has a voice-over; between -60 and -10. Higher is louder. Sound effects peak about 3 louder than the -24 music. |
-| `outputs.<name>.sfx` | Optional list of sound effects: `file` from `skills/cirg-create-short-videos/assets/sfx/` (see the README there), `at` (the second in the finished video where it starts), `volume` (optional, 0 to 2, default 1). |
+| `outputs.<name>.musicLoudness` | Optional, default -24 (LUFS), or -30 when the output has a voice-over; between -60 and -10. Higher is louder. |
+| `outputs.<name>.sfx` | Sound effects: leave empty for now (the team is redoing them). The field takes `file` from `skills/cirg-create-short-videos/assets/sfx/`, `at` (the second in the finished video) and `volume` (0 to 2). |
 | `outputs.story.script` | The approved story voice-over text, as one string. `cirg video voice` reads it aloud. Story only. |
 | `outputs.story.voiceover` | The voice-over file in the footage folder (`sourceDir`), like `voiceover.m4a`, `VO take 2.mov` or the generated `voiceover-elevenlabs.mp3`. `plan` fills it when it finds one; `null` means no voice-over. It plays from the start of the story; anything longer than the story is cut. Story only. |
-| `segments[].sound` | Optional. `false` mutes that segment's own sound in the reel. Set it to `false` on every reel segment: the team's videos use sound effects instead of clip sound (the default changes later). |
 | `notes` | Warnings from `plan`. Do not edit. |
 
-The total of all segments of an output must not pass its `maxSeconds`; `apply` refuses to render otherwise. A segment adds `end - start` seconds: every clip plays at normal speed, and a `speed` field is refused. Output: `reel.mp4` and `story.mp4`, H.264, 1080x1920 (Full HD), 30fps, each clip colour graded (and steadied where `steady` is set), with the logo top right. The reel keeps each segment's own sound unless `sound` is `false` (set it on every segment for now); the story has no clip sound. Either has a sound track only if it has `music`, sound effects, a voice-over (story) or clips with sound (reel). Titles and verbs use Montra and ingredient labels SF Pro Text Medium, from the skill's `assets/fonts/` or `fonts/` in the work folder (see `fonts.md`); a font whose file is missing is drawn in the bundled Khula Bold, and the result's `fontsMissing` says which font is missing. A character the font lacks gives a plain error (with Khula the degree sign is drawn separately and works).
+The total of all segments of an output must not pass its `maxSeconds`; `apply` refuses to render otherwise. A segment adds `end - start` seconds: every clip plays at normal speed, and a `speed` field is refused. Output: `reel.mp4` and `story.mp4`, H.264, 1080x1920 (Full HD), 30fps, each clip colour graded (and steadied where `steady` is set), with the logo top right. Clip sound is muted unless a reel segment says `"sound": true`. Either video has a sound track only if it has `music`, a voice-over (story) or a segment with `"sound": true` (reel). Titles and verbs use Montra and ingredient labels SF Pro Text Medium, from the skill's `assets/fonts/` or `fonts/` in the work folder (see `fonts.md`); a font whose file is missing is drawn in the bundled Khula Bold, and the result's `fontsMissing` says which font is missing. A character the font lacks gives a plain error (with Khula the degree sign is drawn separately and works).

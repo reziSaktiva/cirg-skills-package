@@ -8,13 +8,13 @@ Everything needed to continue `cirg-create-short-videos` on another computer. Wr
 
 1. The admin puts raw videos in a folder in their working folder: one recipe per folder, with `side/` and `top/` inside.
 2. They ask the agent to use the skill on that folder.
-3. The agent drops the parts that are not needed (the reel and story have time limits) and merges the rest into a **reel/TikTok** video (at most 59s) and a **story** video for Instagram/Facebook (at most 30s).
+3. The agent drops the parts that are not needed (the reel and story have time limits) and merges the rest into a **reel/TikTok** video (at most 100s since 2026-12-15; 59s before) and a **story** video for Instagram/Facebook (at most 30s).
 
 Examples the admin gave (Air Fryer Garlic Bread, both 1080x1920, 30fps): a 59s reel (burned-in yellow step captions, SFX and a whoosh transition, no voice) and a 30s story (voice-over, word-by-word highlighted subtitles). Both open on the finished dish, run through the steps in cooking order, and end on the dish plus "COOKITREALGOOD.COM". They are not in the repo. Their pattern is written down in `skills/cirg-create-short-videos/references/editing-rules.md`.
 
 ## Decisions (v1)
 
-- Two separate cuts of the same footage: reel (59s max) and story (30s max, tighter). Not one cut at two lengths.
+- Two separate cuts of the same footage: reel (100s max, 59s before 2026-12-15) and story (30s max, tighter). Not one cut at two lengths.
 - v1 is **silent with hard cuts**: no captions, voice-over, SFX, whoosh or end card yet.
 - The step-by-step images the admin mentioned are **not** used by the video skill. They go to WordPress later (separate piece of work).
 - The agent watches the footage (contact sheets plus scene-change times), writes a reviewable `cut-plan.json`, and `cirg video apply` renders exactly that (same plan-then-apply idea as `cirg images`, ADR 0012). Changes mean editing the plan and rendering again, never re-analysing.
@@ -96,6 +96,20 @@ Checked against the team's finished reel and story (frames at 1 per second, audi
 - `skills/cirg-create-short-videos/assets/music/`: the 28 licensed tracks the admin gave (committed, not gitignored, by the admin's decision; the repo is public, see ADR 0013), with a README of names and lengths.
 - Flow: `apply` renders without music, returns `askUser`, the agent asks which track for the reel and for the story (they can differ), sets `music`, applies again.
 - Tests in `test/video.test.mjs` (captions, music, sound, validation). Three tests in other files fail on Windows because of path handling (`C:\C:\...`); they predate this work.
+
+## Learning from the legacy reels (2026-12-15)
+
+The editor shared nine older published reels (36 to 96s: banana chips, apple salad, chicken alfredo, chicken florentine, Gigi Hadid pasta, mango pudding, oatmeal smoothies, rosemary chicken, salmon air fryer). They were studied frame by frame and the rules were rewritten for any recipe, not just the garlic bread. Decisions with the admin:
+
+- The garlic bread reel keeps setting the look (fonts, logo top right, end card); the legacy reels teach the cutting.
+- Reels may run up to 100s: about 8s of hero + 3.5s per step caption + the ending (12 to 20s for savoury mains, 5 to 9s for drinks and desserts).
+- No sound effects for now (the current ones are poor and will be redone); the reel is music only, clip sound muted unless a segment says `"sound": true`.
+- Ingredient labels either pile up around a bowl's rim (`rim`) or come one at a time near the top with an optional verb; no amounts.
+- New in the renderer: the swipe between two segments (`transition: "swipe"`) and the spinning clock over a wait (caption `style: "clock"`).
+- Temperatures in both units, the recipe's unit first. Step captions up to about 45 characters on two lines.
+- The reference videos sit flat in `references/` next to a frame sheet each, with `reel-examples.md` holding every timeline. The mp4s stay in the repo (`references/.npmignore`); editors get only the frame sheets.
+
+Not yet tested on new raw footage: the admin will send a new recipe's raw clips for the first full run with these rules.
 
 ## Next steps
 

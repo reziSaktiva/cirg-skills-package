@@ -37,7 +37,7 @@ const srtTime = (t) => {
   const p = (n, w = 2) => String(n).padStart(w, '0');
   return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`;
 };
-export const toSrt = (captions) => captions.map((c, i) => `${i + 1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n`).join('\n');
+export const toSrt = (captions) => captions.filter((c) => c.text).map((c, i) => `${i + 1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n`).join('\n');
 
 // What made one version, kept next to it so it can be checked or made again.
 function writeAssets(dir, p, name, sourceRoot) {
