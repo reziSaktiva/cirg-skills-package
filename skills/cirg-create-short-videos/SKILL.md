@@ -26,8 +26,6 @@ Neither video keeps the raw clips' own sound: the sound effects stand in for it.
 - **Voice-over generation.** It will call Fish Audio or ElevenLabs, chosen by a setting in `.env` with its API key and the brand voice. Until then the story uses a recorded voice-over file from the footage folder (`voiceover.m4a`).
 - **Word-by-word subtitles.** Timings will come from the voice tool, or from Whisper for a recorded voice-over.
 - **Reel without clip sound by default.** Until then, set `"sound": false` on every reel segment.
-- **The full sound-effect set.** `assets/sfx/` has only a whoosh and a pop; the kitchen sounds (sizzle, chopping, pouring, crunch and so on) are being added.
-
 The team's fonts (Montra for titles and verbs, SF Pro for ingredient names, Google Sans Flex ExtraBold for subtitles, standing in for CapCut's ZY Resolve) live in the skill's `assets/fonts/` (or `fonts/` in the work folder, which wins); any that is missing is drawn in the bundled Khula Bold (see `references/fonts.md`).
 
 ## Files
