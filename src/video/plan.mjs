@@ -10,7 +10,7 @@ export const OUTPUTS = { reel: { maxSeconds: 59, clipSound: true }, story: { max
 export const MUSIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/music');
 export const SFX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/sfx');
 export const MUSIC_EXT = /\.(m4a|mp3|aac|wav|mp4)$/i;
-export const DEFAULT_MUSIC_LUFS = -24; // the music bed of the team's reel, which has no clip sound or voice
+export const DEFAULT_MUSIC_LUFS = -24; // the music bed of the team's reel, under the clips' own sound
 export const VOICEOVER_MUSIC_LUFS = -30; // under a voice-over
 /** A voice-over the team recorded, kept in the recipe's footage folder next to side/ and top/. */
 export const VOICEOVER_FILE = /^(voice[- ]?over|vo)([-_ .].*)?\.(m4a|mp3|aac|wav|mov|mp4)$/i;
@@ -109,7 +109,7 @@ export function validatePlan(plan, only = null) {
       if (s.end > clip.duration + 0.05) problems.push(`${at}: end ${s.end}s is past the clip length (${clip.duration}s).`);
       if (s.speed !== undefined && s.speed !== 1) problems.push(`${at}: clips always play at normal speed (the team's rule). Remove "speed" and cut a shorter part of the clip instead.`);
       if (s.steady !== undefined && typeof s.steady !== 'boolean') problems.push(`${at}: steady must be true or false (default false).`);
-      if (s.pan !== undefined) {
+      if (s.pan != null) {
         const c = s.crop;
         if (!c) problems.push(`${at}: pan needs a crop (where the move starts).`);
         else if (!num(s.pan.left) || !num(s.pan.top) || s.pan.left < 0 || s.pan.top < 0 || s.pan.left + c.width > clip.width || s.pan.top + c.height > clip.height) {
@@ -149,7 +149,7 @@ export function validatePlan(plan, only = null) {
     }
     if (o.music !== undefined && o.music !== null) {
       if (typeof o.music !== 'string' || !listMusic().includes(o.music)) problems.push(`${name}: music "${o.music}" is not in skills/cirg-create-short-videos/assets/music/. See the README there for the list.`);
-      if (o.musicLoudness !== undefined && (!num(o.musicLoudness) || o.musicLoudness > -10 || o.musicLoudness < -60)) problems.push(`${name}: musicLoudness must be a number between -60 and -10 (default ${DEFAULT_MUSIC_LUFS}).`);
+      if (o.musicLoudness !== undefined && (!num(o.musicLoudness) || o.musicLoudness > -10 || o.musicLoudness < -60)) problems.push(`${name}: musicLoudness must be a number between -60 and -10 (default ${o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS}).`);
     }
   }
   return problems;

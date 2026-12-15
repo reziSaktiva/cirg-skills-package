@@ -96,8 +96,11 @@ const plain = (w) => w.toLowerCase().replace(/[^a-z0-9]/g, '');
  * spelled it "three hundred sixty". Walks both lists; a script word with no exact match takes the tool's words up
  * to the next one that matches.
  */
+/** The script's words as the subtitles count them: a lone ".", ",", ";", ":", "!" or "?" is not a word. */
+export const scriptWords = (script) => script.split(/\s+/).filter((w) => /[^.,;:!?]/.test(w));
+
 export function alignWords(script, spoken) {
-  const words = script.split(/\s+/).filter(Boolean);
+  const words = scriptWords(script);
   const out = [];
   let j = 0;
   for (let i = 0; i < words.length; i++) {
@@ -106,7 +109,8 @@ export function alignWords(script, spoken) {
     const next = words[i + 1] ? plain(words[i + 1]) : null;
     let k = j + 1;
     if (next) while (k < spoken.length && k < j + 8 && plain(spoken[k].text) !== next) k++;
-    if (!next || k >= spoken.length || k >= j + 8) k = j + 1;
+    if (!next) k = spoken.length; // the last script word takes the rest of what was spoken
+    else if (k >= spoken.length || k >= j + 8) k = j + 1;
     out.push({ text: words[i], start: spoken[j].start, end: spoken[k - 1].end });
     j = k;
   }

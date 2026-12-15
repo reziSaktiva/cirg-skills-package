@@ -4,7 +4,7 @@ import { buildPlan, findFootageFolders, planDuration, recipeSlug, strayClipFolde
 import { probe } from '../video/ffmpeg.mjs';
 import { clipSheet, renderOutput } from '../video/render.mjs';
 import { captionFonts, FONTS_DIR } from '../video/fonts.mjs';
-import { alignWords, speak, subtitleCaptions, DEFAULT_VOICE_TOOL, VOICE_TOOLS } from '../video/voice.mjs';
+import { alignWords, scriptWords, speak, subtitleCaptions, DEFAULT_VOICE_TOOL, VOICE_TOOLS } from '../video/voice.mjs';
 import { loadEnv } from '../env.mjs';
 import { FOOTAGE, PROJECTS, dropVersion, latestVersion, newVersion, outputPath, projectPath } from '../paths.mjs';
 
@@ -130,7 +130,7 @@ async function applyOne(planFile, cwd, only) {
   const skipped = [];
   const failed = [];
   const fonts = captionFonts(cwd);
-  let usedCaptions = false;
+  const usedRoles = new Set(); // the font roles the rendered captions drew with (subtitles always have their bundled font)
   for (const name of Object.keys(OUTPUTS)) {
     if (only && !only.includes(name)) continue;
     const o = p.outputs?.[name];
@@ -139,7 +139,11 @@ async function applyOne(planFile, cwd, only) {
     const dir = newVersion(videoTypeDir(cwd, p.recipe, name));
     try {
       const file = await renderOutput(p, name, source, path.join(dir, `${name}.mp4`), { clipsDir: path.join(dir, 'assets', 'clips'), fonts });
-      if (o.captions?.length) usedCaptions = true;
+      for (const c of o.captions ?? []) {
+        const style = c.style ?? 'step';
+        if (style === 'step' || (style === 'label' && c.prefix)) usedRoles.add('title');
+        if (style === 'label') usedRoles.add('label');
+      }
       writeAssets(dir, p, name, source);
       written.push({ output: name, version: path.basename(dir), file: path.relative(cwd, file), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0 });
     } catch (e) {
@@ -148,8 +152,9 @@ async function applyOne(planFile, cwd, only) {
     }
   }
   const noMusic = written.filter((w) => !w.music).map((w) => w.output);
-  const fontNote = usedCaptions && fonts.missing.some((m) => m.role !== 'subtitle')
-    ? { fontsMissing: `Drawn in the stand-in font, not the team's: ${fonts.missing.filter((m) => m.role !== 'subtitle').map((m) => `${m.font} (${m.use})`).join(', ')}. Tell the editor in one sentence; the licensed font files go in skills/cirg-create-short-videos/assets/fonts/ or ${FONTS_DIR}/ in the work folder (see skills/cirg-create-short-videos/references/fonts.md), then apply again.` }
+  const missingUsed = fonts.missing.filter((m) => usedRoles.has(m.role));
+  const fontNote = missingUsed.length
+    ? { fontsMissing: `Drawn in the stand-in font, not the team's: ${missingUsed.map((m) => `${m.font} (${m.use})`).join(', ')}. Tell the editor in one sentence; the licensed font files go in skills/cirg-create-short-videos/assets/fonts/ or ${FONTS_DIR}/ in the work folder (see skills/cirg-create-short-videos/references/fonts.md), then apply again.` }
     : {};
   return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...fontNote, ...(noMusic.length ? { askUser: `No music yet on: ${noMusic.join(', ')}. Ask the editor which track each video should use (reel and story can differ; see skills/cirg-create-short-videos/assets/music/README.md), set "music" on that output in the plan, then apply again.` } : {}) };
 }
@@ -191,10 +196,11 @@ async function voice({ args, flags, cwd }) {
       const timed = alignWords(script, words);
       fs.writeFileSync(path.join(path.dirname(planFile), `voiceover-${tool}.words.json`), JSON.stringify({ tool, model, spoken: words, words: timed }, null, 2) + '\n');
       const seconds = Math.round((words.at(-1)?.end ?? 0) * 100) / 100;
+      const untimed = scriptWords(script).length - timed.length;
       story.voiceover = file;
       story.captions = [...(story.captions ?? []).filter((c) => c.style !== 'subtitle'), ...subtitleCaptions(timed)];
       fs.writeFileSync(planFile, JSON.stringify(p, null, 2) + '\n');
-      results.push({ recipe: p.recipe, ok: true, tool: VOICE_TOOLS[tool].name, model, file: path.join(p.sourceDir, file), seconds, words: timed.length, ...(seconds > 29.5 ? { tooLong: `The voice-over is ${seconds}s, over 29.5s. Shorten the script.` } : {}) });
+      results.push({ recipe: p.recipe, ok: true, tool: VOICE_TOOLS[tool].name, model, file: path.join(p.sourceDir, file), seconds, words: timed.length, ...(seconds > 29.5 ? { tooLong: `The voice-over is ${seconds}s, over 29.5s. Shorten the script.` } : {}), ...(untimed > 0 ? { untimed: `The last ${untimed} word(s) of the script got no time from the voice tool, so they have no subtitle. Listen to the end of the voice-over and check the script.` } : {}) });
     } catch (e) {
       results.push({ recipe: p.recipe, ok: false, error: e.message });
     }
