@@ -32,7 +32,22 @@ Follow the section lengths above: 8 + 6 + 6 + 3 + 10 + 6 + 11 + 9 is about 59, s
 
 ## Story (up to 30s)
 
-A separate, tighter cut with the same sections: about 4.5 + 5 + 5 + 5 + 4 + 4 + 2.5 is about 30. Roughly one second per micro-step. Aim for 29.5s; never over 30s.
+A separate, tighter cut with the same sections, copied from the team's story. Aim for 29.5 to 29.95s; never over 30s.
+
+| Section | Team's story | Shots |
+| --- | --- | --- |
+| Hero | 0 to 4.5s | A hand taking a slice (crop sliding with the hand, `pan`), a close slice, then the hand-held plate shots (`steady`, cropped tight, one moving across the plate with `pan`), each 0.4 to 1.7s |
+| Preheat | 4.5 to 9s | The display, three jump cuts: temperature set, time set, the time showing |
+| Ingredients | 9 to 12.5s | Empty bowl, then one ingredient per cut, 0.5 to 0.7s each, each with its label |
+| Stir | 12.5 to 14.4s | The top camera, then a side shot of the mixture coming together |
+| Spread | 14.4 to 19s | Empty board, bare slice (label "Slices of French bread"), the spreading, the covered slice |
+| Basket | 19 to 22.4s | Four 0.5s jump cuts as the basket fills, then the basket pushed in |
+| Set the cook | 22.4 to 26.3s | The display: temperature, then the time and Start |
+| Ending | 26.3 to 30s | The plate from two or three angles, the crop sliding slowly; the end card on top |
+
+**Time each section to the voice-over.** The team starts a section a little before its words are spoken: preheat 0.5s before "Preheating", ingredients 1s before "Add", stir 0.5s before "Stir", spread 0.1s before "Spread", basket on "Place", set the cook and the ending on their words. Read the word times in `projects/<recipe>/videos/voiceover-<tool>.words.json`, move each section to start there, and stretch or shorten its shots to fill the gap to the next section (a display section keeps its shots and changes only the last one, so the beeps stay on the presses). Move the section's sound effects with it.
+
+Labels (style `label`, no `prefix`) go on the ingredient shots and the bare slice, as in the reel. No step captions: the subtitles say the steps. The end card is one step caption, "For more recipes, visit:\nCOOKITREALGOOD.COM", from 0.2s after the last spoken word (or 1s into the ending) to the end.
 
 ## Reel captions
 
@@ -62,9 +77,9 @@ Sync each effect to the real moment, not to the cut: find the second the action 
 - **Reel**: music from `assets/music/` goes under everything (see the skill's Step 7). The team's reel has one whip-pan blur just before the plated dish: put `whoosh.m4a` on it, starting about 0.2s before the cut. A label popping in may get `pop.m4a`, sparingly.
 - **Story**: the approved voice-over plays from the start, so time the cuts to the spoken steps. It speaks the recipe's own units, the same as the reel. Music only if the editor asks, quiet under the voice.
 
-## Not built yet
+## Story subtitles
 
-The story's word-by-word subtitles (capitals, key words in yellow, from the voice-over script). The story ends on the plate for its last seconds so its end card can go on top later.
+`cirg video voice` writes them from the voice tool's word times, in the team's style: white capitals with a black edge and a soft shadow, low in the picture, up to three words at a time (a new group after a sentence, a comma or a pause), and the word being spoken in yellow. Each word is one caption (`style: "subtitle"`, `highlight`: which word, from 0). Leave them as written; to change a word, change the script and make the voice-over again.
 
 ## Picture
 

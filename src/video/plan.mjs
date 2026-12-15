@@ -14,7 +14,7 @@ export const DEFAULT_MUSIC_LUFS = -24; // the music bed of the team's reel, whic
 export const VOICEOVER_MUSIC_LUFS = -30; // under a voice-over
 /** A voice-over the team recorded, kept in the recipe's footage folder next to side/ and top/. */
 export const VOICEOVER_FILE = /^(voice[- ]?over|vo)([-_ .].*)?\.(m4a|mp3|aac|wav|mov|mp4)$/i;
-export const CAPTION_STYLE_NAMES = ['step', 'label'];
+export const CAPTION_STYLE_NAMES = ['step', 'label', 'subtitle'];
 /** A segment keeps its clip's own sound unless it says `sound: false`. */
 export const keepsSound = (seg) => seg.sound !== false;
 
@@ -131,6 +131,7 @@ export function validatePlan(plan, only = null) {
       if (typeof c.text !== 'string' || !c.text.trim()) { problems.push(`${at}: text is empty.`); return; }
       if (c.style !== undefined && !CAPTION_STYLE_NAMES.includes(c.style)) problems.push(`${at}: style must be ${CAPTION_STYLE_NAMES.join(' or ')}.`);
       if (c.prefix !== undefined && (c.style ?? 'step') !== 'label') problems.push(`${at}: prefix only works with style "label".`);
+      if (c.highlight !== undefined && (c.style !== 'subtitle' || !Number.isInteger(c.highlight) || c.highlight < 0 || c.highlight >= c.text.split(/\s+/).filter(Boolean).length)) problems.push(`${at}: highlight is the number of the spoken word (from 0) and only works with style "subtitle".`);
       if (c.effect !== undefined && c.effect !== 'zoom-out') problems.push(`${at}: effect must be "zoom-out" (the website on the end card).`);
       if (!num(c.start) || !num(c.end) || c.start < 0 || c.end <= c.start) { problems.push(`${at}: start and end must be numbers with 0 <= start < end.`); return; }
       if (c.end > total + 0.05) problems.push(`${at}: ends at ${c.end}s, after the video ends (${total.toFixed(1)}s).`);
@@ -141,6 +142,7 @@ export function validatePlan(plan, only = null) {
       if (!num(x.at) || x.at < 0 || x.at >= total) problems.push(`${at}: "at" must be a time in seconds inside the video (0 to ${total.toFixed(1)}).`);
       if (x.volume !== undefined && (!num(x.volume) || x.volume < 0 || x.volume > 2)) problems.push(`${at}: volume must be between 0 and 2 (default 1).`);
     });
+    if (o.script !== undefined && (name !== 'story' || typeof o.script !== 'string')) problems.push(`${name}: script is the story's approved voice-over text (a string, story only).`);
     if (o.voiceover !== undefined && o.voiceover !== null) {
       if (name !== 'story') problems.push(`${name}: a voice-over is only for the story.`);
       else if (typeof o.voiceover !== 'string' || !VOICEOVER_FILE.test(o.voiceover)) problems.push(`story: voiceover must be the file name of the voice-over in the footage folder, like voiceover.m4a.`);

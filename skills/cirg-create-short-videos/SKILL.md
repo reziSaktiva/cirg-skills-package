@@ -25,8 +25,7 @@ Neither video keeps the raw clips' own sound: the sound effects stand in for it.
 
 **Not built yet** (say so in one sentence if it comes up, and make the rest):
 
-- **Voice-over generation.** It will call Fish Audio or ElevenLabs, chosen by a setting in `.env` with its API key and the brand voice. Until then the story uses a recorded voice-over file from the footage folder (`voiceover.m4a`).
-- **Word-by-word subtitles.** Timings will come from the voice tool, or from Whisper for a recorded voice-over.
+- **Subtitles for a recorded voice-over.** Generated voice-overs get them; a recorded `voiceover.m4a` plays without subtitles.
 - **Reel without clip sound by default.** Until then, set `"sound": false` on every reel segment.
 The team's fonts (Montra for titles and verbs, SF Pro for ingredient names, Google Sans Flex ExtraBold for subtitles, standing in for CapCut's ZY Resolve) live in the skill's `assets/fonts/` (or `fonts/` in the work folder, which wins); any that is missing is drawn in the bundled Khula Bold (see `references/fonts.md`).
 
@@ -80,10 +79,10 @@ Ask "Happy with this script?" with options "Yes, make the video" (Recommended) a
 
 Skip this step for a reel only. The story is cut to the voice-over, so it comes first.
 
-1. Make the voice-over from the approved story script in the brand voice. Until generation is built, use the recorded file the footage folder holds; if there is none, tell the editor in one sentence that the story needs a recorded `voiceover.m4a` in the footage folder, and go on with the reel only.
+1. If there is no plan yet, run Step 5's `plan` command first. Put the approved story script, as one text, in `outputs.story.script` of the plan, then run `npm run cirg:video -- voice <planFile>`. It reads the script with ElevenLabs (the team's choice; `--tool=fish` for Fish Audio), saves `voiceover-<tool>.mp3` in the footage folder, sets the story's `voiceover` to it, and writes the word-by-word subtitles into the story's captions. Write numbers the way they should show in the subtitles ("360", "4 minutes"); the tool says them aloud. Play the file to the editor.
 2. Ask "Happy with the voice-over?" with options "Yes" (Recommended), "Make it again" and "Change the script" (back to Step 3 for the lines to change).
 3. If it runs past 29.5s, shorten the script: show only the changed lines, get them approved, and make the voice-over again. Speed it up by at most 10% to close a small gap; never more.
-4. If making it fails (no key, no credit, the service is down), tell the editor why in one sentence, make the reel anyway, and offer to make the story from a recorded voice-over file instead.
+4. If making it fails (no key, no credit, the service is down), tell the editor why in one sentence (the keys go in `.env`, see `.env.example`), make the reel anyway, and offer to make the story from a recorded voice-over file instead.
 
 ## Step 5. Plan and watch the footage
 

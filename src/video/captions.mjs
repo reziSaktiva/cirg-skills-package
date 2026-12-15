@@ -13,6 +13,9 @@ export const CAPTION_STYLE = {
   yellow: '#E8F800',
   stroke: '#000000',
   step: { size: 72, letterSpacing: 0, strokeWidth: 11, letterEdge: 4, maxWidth: 880, centerY: 1430, lineHeight: 82 },
+  // Story subtitles, measured on the team's story: white capitals with a thin black edge and a soft shadow, the
+  // word being spoken in yellow, two or three words at a time, centred low in the picture.
+  subtitle: { size: 87, letterSpacing: -0.05, lineHeight: 96, centerY: 1500, maxWidth: 940, strokeWidth: 10, color: '#FFFFFF', yellow: '#FFFF00', shadowBlur: 9, shadowOpacity: 0.75 },
   label: { size: 68, strokeWidth: 11, color: '#FFFFFF', apexY: 372, radius: 1100, maxWidth: 900, tagSize: 54, tagLetterSpacing: 0, tagCenterY: 262 },
   // With the team's title font (Montra) in fonts/: fitted to the reference reel's titles and "Add" tag (sizes in px,
   // letter spacing as a share of the size, as CapCut spaces them). `bold` thickens the letters by that stroke width
@@ -31,7 +34,7 @@ const styleFor = (fonts, name) => ({
   ...(fonts.label !== FALLBACK && CAPTION_STYLE.labelFont[name]),
 });
 
-export const CAPTION_STYLES = ['step', 'label'];
+export const CAPTION_STYLES = ['step', 'label', 'subtitle'];
 
 /** Greedy line wrap at maxWidth; explicit \n in the text always breaks. */
 function wrap(font, text, size, maxWidth, letterSpacing = 0) {
@@ -132,13 +135,51 @@ function labelSvg(fonts, text, prefix) {
   return { body: strokeGroup(all, s.nameStrokeWidth ?? s.strokeWidth) + `<g fill="${s.color}"${bold}>${all}</g>` + tag, missing };
 }
 
+/** A story subtitle: the words in capitals, word number `highlight` (from 0) in yellow, the rest white. */
+function subtitleSvg(fonts, text, highlight) {
+  const s = CAPTION_STYLE.subtitle;
+  const font = fonts.subtitle ?? FALLBACK;
+  const upper = text.toUpperCase();
+  const ls = s.size * s.letterSpacing;
+  const lines = wrap(font, upper, s.size, s.maxWidth, ls);
+  const missing = new Set();
+  const edges = [];
+  const fills = [];
+  let n = 0;
+  const space = measureText({ ...font, text: 'A A', size: s.size, letterSpacing: ls }) - measureText({ ...font, text: 'AA', size: s.size, letterSpacing: ls });
+  lines.forEach((ln, i) => {
+    const words = ln.split(' ');
+    const widths = words.map((w) => measureText({ ...font, text: w, size: s.size, letterSpacing: ls }));
+    let x = OUT.width / 2 - (widths.reduce((a, w) => a + w, 0) + space * (words.length - 1)) / 2;
+    const y = s.centerY + (i - (lines.length - 1) / 2) * s.lineHeight + s.size * 0.36;
+    words.forEach((w, j) => {
+      const p = textPath({ ...font, text: w, size: s.size, x, y, anchor: 'start', letterSpacing: ls });
+      p.missing.forEach((m) => missing.add(m));
+      edges.push(`<path d="${p.d}"/>`);
+      fills.push(`<path d="${p.d}" fill="${n === highlight ? s.yellow : s.color}"/>`);
+      x += widths[j] + space;
+      n++;
+    });
+  });
+  const shadow = `<filter id="sh" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="${s.shadowBlur}"/></filter>`;
+  const edge = edges.join('');
+  return {
+    body: `<defs>${shadow}</defs><g filter="url(#sh)" opacity="${s.shadowOpacity}" fill="#000" stroke="#000" stroke-width="${s.strokeWidth * 2}" stroke-linejoin="round">${edge}</g>` +
+      strokeGroup(edge, s.strokeWidth) + fills.join(''),
+    missing,
+  };
+}
+
+/** The words of a subtitle as they are counted for `highlight`. */
+export const subtitleWords = (text) => text.split(/\s+/).filter(Boolean);
+
 /**
- * Draws one caption. fonts: { title, label } as captionFonts() gives them (default: the bundled font).
+ * Draws one caption. fonts: { title, label, subtitle } as captionFonts() gives them (default: the bundled font).
  * Returns { png, left, top, width, height } trimmed to the drawn pixels.
  */
 export async function renderCaption(c, fonts = { title: FALLBACK, label: FALLBACK }) {
   const style = c.style ?? 'step';
-  const { body, missing } = style === 'label' ? labelSvg(fonts, c.text, c.prefix) : stepSvg(fonts, c.text);
+  const { body, missing } = style === 'label' ? labelSvg(fonts, c.text, c.prefix) : style === 'subtitle' ? subtitleSvg(fonts, c.text, c.highlight) : stepSvg(fonts, c.text);
   if (missing.size) throw new Error(`The caption font has no glyph for: ${[...missing].join(' ')} (in "${c.text}"). Change that character.`);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${OUT.width}" height="${OUT.height}">${body}</svg>`;
   const { data, info } = await sharp(Buffer.from(svg)).trim().png().toBuffer({ resolveWithObject: true });

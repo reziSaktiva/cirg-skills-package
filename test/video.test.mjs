@@ -263,6 +263,10 @@ test('validatePlan checks captions and music names', () => {
   assert.match(bad, /caption 3: text is empty/);
   assert.match(bad, /caption 4: prefix only works/);
   assert.match(bad, /music "nope.m4a"/);
+  assert.deepEqual(validatePlan(base({ captions: [{ start: 0, end: 1, text: "Don't miss this", style: 'subtitle', highlight: 2 }] })), []);
+  const sub = validatePlan(base({ captions: [{ start: 0, end: 1, text: 'Two words', style: 'subtitle', highlight: 2 }, { start: 0, end: 1, text: 'Hi', highlight: 0 }] })).join(' | ');
+  assert.match(sub, /caption 1: highlight is the number/);
+  assert.match(sub, /caption 2: highlight is the number/);
 });
 
 test('every bundled music track is a readable audio file', async () => {

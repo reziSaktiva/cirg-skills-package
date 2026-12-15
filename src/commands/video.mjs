@@ -4,6 +4,8 @@ import { buildPlan, findFootageFolders, planDuration, recipeSlug, strayClipFolde
 import { probe } from '../video/ffmpeg.mjs';
 import { clipSheet, renderOutput } from '../video/render.mjs';
 import { captionFonts, FONTS_DIR } from '../video/fonts.mjs';
+import { alignWords, speak, subtitleCaptions, DEFAULT_VOICE_TOOL, VOICE_TOOLS } from '../video/voice.mjs';
+import { loadEnv } from '../env.mjs';
 import { FOOTAGE, PROJECTS, dropVersion, latestVersion, newVersion, outputPath, projectPath } from '../paths.mjs';
 
 // The cut plan and the clip contact sheets are working files: projects/<recipe>/videos/. Finished videos are
@@ -169,11 +171,44 @@ async function apply({ args, flags, cwd }) {
   return results.every((r) => r.ok) ? 0 : 1;
 }
 
+/** Reads the story's approved script with a voice tool, saves the voice-over and its word times, and writes the subtitles. */
+async function voice({ args, flags, cwd }) {
+  const target = path.resolve(cwd, args[0] ?? PROJECTS);
+  if (!fs.existsSync(target)) throw new Error(`Not found: ${args[0] ?? PROJECTS}.`);
+  const env = loadEnv(cwd);
+  const tool = typeof flags.tool === 'string' ? flags.tool : env.VOICE_TOOL || DEFAULT_VOICE_TOOL;
+  if (!tool) throw new Error(`Say which voice tool: --tool=${Object.keys(VOICE_TOOLS).join(' or --tool=')}, or set VOICE_TOOL= in .env.`);
+  const results = [];
+  for (const planFile of findPlans(target)) {
+    const p = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+    const story = p.outputs?.story;
+    const script = typeof story?.script === 'string' ? story.script.trim() : '';
+    if (!script) { results.push({ recipe: p.recipe, ok: false, error: 'The story has no "script" (the approved voice-over text) in the plan.' }); continue; }
+    try {
+      const { audio, words, model } = await speak(tool, script, env);
+      const file = `voiceover-${tool}.mp3`;
+      fs.writeFileSync(path.join(path.resolve(cwd, p.sourceDir), file), audio);
+      const timed = alignWords(script, words);
+      fs.writeFileSync(path.join(path.dirname(planFile), `voiceover-${tool}.words.json`), JSON.stringify({ tool, model, spoken: words, words: timed }, null, 2) + '\n');
+      const seconds = Math.round((words.at(-1)?.end ?? 0) * 100) / 100;
+      story.voiceover = file;
+      story.captions = [...(story.captions ?? []).filter((c) => c.style !== 'subtitle'), ...subtitleCaptions(timed)];
+      fs.writeFileSync(planFile, JSON.stringify(p, null, 2) + '\n');
+      results.push({ recipe: p.recipe, ok: true, tool: VOICE_TOOLS[tool].name, model, file: path.join(p.sourceDir, file), seconds, words: timed.length, ...(seconds > 29.5 ? { tooLong: `The voice-over is ${seconds}s, over 29.5s. Shorten the script.` } : {}) });
+    } catch (e) {
+      results.push({ recipe: p.recipe, ok: false, error: e.message });
+    }
+  }
+  console.log(JSON.stringify(results, null, 2));
+  return results.every((r) => r.ok) ? 0 : 1;
+}
+
 export default async function video(ctx) {
   const sub = ctx.args[0];
   const rest = { ...ctx, args: ctx.args.slice(1) };
   if (sub === 'plan') return plan(rest);
   if (sub === 'frames') return frames(rest);
   if (sub === 'apply') return apply(rest);
-  throw new Error('Usage: cirg video plan [footage-folder] | cirg video frames [plan.json|folder] | cirg video apply [plan.json|folder] [--only=reel,story]');
+  if (sub === 'voice') return voice(rest);
+  throw new Error('Usage: cirg video plan [footage-folder] | cirg video frames [plan.json|folder] | cirg video voice [plan.json|folder] --tool=elevenlabs|fish | cirg video apply [plan.json|folder] [--only=reel,story]');
 }
