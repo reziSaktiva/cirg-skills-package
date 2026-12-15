@@ -435,6 +435,15 @@ test('validatePlan checks rim labels and clock icons', () => {
   assert.match(bad({ start: 0, end: 3, text: 'Mix them', rim })[0], /rim only works with style "label"/);
   assert.deepEqual(bad({ start: 2, end: 3.2, style: 'clock' }), []);
   assert.match(bad({ start: 2, end: 8, style: 'clock' })[0], /clock stays/);
+  assert.match(bad({ start: 2, end: 3.2, style: 'clock', text: '10 mins later' })[0], /no text or effect/);
+  assert.match(bad({ start: 0, end: 3, style: 'label', text: 'Lemon juice', rim: { ...rim, angle: 120 } })[0], /rim needs/);
+});
+
+test('a rim label whose end leaves the picture is refused when drawn', async () => {
+  const { renderCaption } = await import('../src/video/captions.mjs');
+  await assert.rejects(renderCaption({ style: 'label', text: 'Chopped parsley', rim: { x: 980, y: 990, radius: 530, angle: 0 } }), /runs off the picture/);
+  const ok = await renderCaption({ style: 'label', text: 'Chopped parsley', rim: { x: 560, y: 990, radius: 530, angle: 0 } });
+  assert.ok(ok.width > 100);
 });
 
 test('a swipe slides the part across mirrored copies only at its start and/or end', () => {

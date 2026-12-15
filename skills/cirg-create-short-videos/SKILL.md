@@ -93,7 +93,7 @@ Run `npm run cirg:video -- frames <planFile>`. For each clip it writes a contact
 
 ## Step 6. Choose the cuts
 
-Follow `references/editing-rules.md`. Fill `outputs.reel.segments` and `outputs.story.segments` in `cut-plan.json` (format in `references/cut-plan.md`) so each part of the approved script gets its footage, with the swipes on the first step and on the plate. The story is a separate, tighter cut timed to the approved voice-over, not the reel shortened. Keep each total under its `maxSeconds`. Write `outputs.reel.captions` from the approved script, timed to the finished reel, with the clock over a long wait. Then go straight to rendering: the script approval covers the cuts.
+Follow `references/editing-rules.md`. Fill `outputs.reel.segments` and `outputs.story.segments` in `cut-plan.json` (format in `references/cut-plan.md`) so each part of the approved script gets its footage, with the swipes on the first step and on the plate. The story is a separate, tighter cut timed to the approved voice-over, not the reel shortened. Keep each total under its limit: reel 100s, story 30s. A plan made before 2026-12-15 may still say `"maxSeconds": 59` for the reel; the 100s limit wins. Write `outputs.reel.captions` from the approved script, timed to the finished reel, with the clock over a long wait. Then go straight to rendering: the script approval covers the cuts.
 
 ## Step 7. Render and check
 

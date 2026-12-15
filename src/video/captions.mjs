@@ -126,6 +126,14 @@ function labelSvg(fonts, text, prefix, rim) {
   const ls = size * spacing;
   const glyphs = [];
   const total = measureText({ ...font, text, size, letterSpacing: ls });
+  // A rim label whose ends (half its width along the arc, plus half a letter) leave the picture would be cut off.
+  const off = rim && [-1, 1].some((side) => {
+    const t = circle.a + (side * total) / 2 / circle.r;
+    const x = circle.x + circle.r * Math.sin(t);
+    const y = circle.y - circle.r * Math.cos(t);
+    const pad = size * 0.5;
+    return x < pad || x > OUT.width - pad || y < pad || y > OUT.height - pad;
+  });
   [...text].forEach((ch, i) => {
     if (!ch.trim()) return;
     const before = measureText({ ...font, text: text.slice(0, i), size, letterSpacing: ls }) + (i ? ls : 0);
@@ -145,7 +153,7 @@ function labelSvg(fonts, text, prefix, rim) {
   }
   const all = glyphs.join('');
   const bold = s.bold ? ` stroke="${s.color}" stroke-width="${s.bold}" stroke-linejoin="round"` : '';
-  return { body: strokeGroup(all, s.nameStrokeWidth ?? s.strokeWidth) + `<g fill="${s.color}"${bold}>${all}</g>` + tag, missing };
+  return { body: strokeGroup(all, s.nameStrokeWidth ?? s.strokeWidth) + `<g fill="${s.color}"${bold}>${all}</g>` + tag, missing, off };
 }
 
 /** A story subtitle: the words in capitals, word number `highlight` (from 0) in yellow, the rest white. */
@@ -220,8 +228,9 @@ export const subtitleWords = (text) => text.split(/\s+/).filter(Boolean);
  */
 export async function renderCaption(c, fonts = { title: FALLBACK, label: FALLBACK }) {
   const style = c.style ?? 'step';
-  const { body, missing } = style === 'label' ? labelSvg(fonts, c.text, c.prefix, c.rim) : style === 'subtitle' ? subtitleSvg(fonts, c.text, c.highlight) : stepSvg(fonts, c.text);
+  const { body, missing, off } = style === 'label' ? labelSvg(fonts, c.text, c.prefix, c.rim) : style === 'subtitle' ? subtitleSvg(fonts, c.text, c.highlight) : stepSvg(fonts, c.text);
   if (missing.size) throw new Error(`The caption font has no glyph for: ${[...missing].join(' ')} (in "${c.text}"). Change that character.`);
+  if (off) throw new Error(`The label "${c.text}" runs off the picture at rim angle ${c.rim.angle}. Use an angle closer to 0 or a smaller radius.`);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${OUT.width}" height="${OUT.height}">${body}</svg>`;
   const { data, info } = await sharp(Buffer.from(svg)).trim().png().toBuffer({ resolveWithObject: true });
   return { png: data, left: Math.max(0, -(info.trimOffsetLeft ?? 0)), top: Math.max(0, -(info.trimOffsetTop ?? 0)), width: info.width, height: info.height };

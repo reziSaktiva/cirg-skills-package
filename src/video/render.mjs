@@ -66,9 +66,10 @@ export function swipeFilter(seconds, { swipeIn = false, swipeOut = false } = {})
   const W = OUT.width;
   const D = SWIPE_SECONDS;
   const leave = Math.round((seconds - D) * 1000) / 1000;
+  const out = Math.round((D - 1 / OUT.fps) * 1000) / 1000; // the last frame is at seconds - 1/fps: it must be fully slid
   const x = [`${W}`];
   if (swipeIn) x.push(`-if(lt(t\,${D})\,${W}*pow(1-t/${D}\,2)\,0)`);
-  if (swipeOut) x.push(`+if(gt(t\,${leave})\,${W}*pow((t-${leave})/${D}\,2)\,0)`);
+  if (swipeOut) x.push(`+if(gt(t\,${leave})\,${W}*pow(min(1\,(t-${leave})/${out})\,2)\,0)`);
   const when = [...(swipeIn ? [`lt(t\,${D})`] : []), ...(swipeOut ? [`gt(t\,${leave})`] : [])].join('+');
   return [`split=3[sw_a][sw_b][sw_c];[sw_b]hflip[sw_l];[sw_c]hflip[sw_r];[sw_l][sw_a][sw_r]hstack=inputs=3`,
     `crop=${W}:${OUT.height}:'${x.join('')}':0`, `avgblur=sizeX=${SWIPE.blur}:sizeY=1:enable='${when}'`];

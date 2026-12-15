@@ -143,12 +143,13 @@ export function validatePlan(plan, only = null) {
       const at = `${name} caption ${i + 1}`;
       if (c.style !== undefined && !CAPTION_STYLE_NAMES.includes(c.style)) problems.push(`${at}: style must be ${CAPTION_STYLE_NAMES.join(' or ')}.`);
       if (c.style !== 'clock' && (typeof c.text !== 'string' || !c.text.trim())) { problems.push(`${at}: text is empty.`); return; }
+      if (c.style === 'clock' && (c.text !== undefined || c.effect !== undefined)) problems.push(`${at}: a clock has no text or effect, only start and end.`);
       if (c.style === 'clock' && num(c.start) && num(c.end) && (c.end - c.start < CLOCK_SECONDS.min || c.end - c.start > CLOCK_SECONDS.max)) problems.push(`${at}: a clock stays ${CLOCK_SECONDS.min} to ${CLOCK_SECONDS.max}s (the team's is about 1 to 1.5s).`);
       if (c.prefix !== undefined && (c.style ?? 'step') !== 'label') problems.push(`${at}: prefix only works with style "label".`);
       if (c.rim !== undefined) {
         const r = c.rim;
         if ((c.style ?? 'step') !== 'label') problems.push(`${at}: rim only works with style "label".`);
-        else if (!r || ![r.x, r.y, r.radius, r.angle].every(num) || r.radius < 100 || r.angle < -150 || r.angle > 150) problems.push(`${at}: rim needs x, y (the bowl's centre in the 1080x1920 video), radius (100 or more) and angle (-150 to 150 degrees, 0 = top of the bowl).`);
+        else if (!r || ![r.x, r.y, r.radius, r.angle].every(num) || r.radius < 100 || r.angle < -110 || r.angle > 110) problems.push(`${at}: rim needs x, y (the bowl's centre in the 1080x1920 video), radius (100 or more) and angle (-110 to 110 degrees, 0 = top of the bowl; further round, the label reads upside down).`);
         else {
           // The middle of the label must leave room for half a label on each side, or its end runs off the picture.
           const mx = r.x + r.radius * Math.sin((r.angle * Math.PI) / 180);

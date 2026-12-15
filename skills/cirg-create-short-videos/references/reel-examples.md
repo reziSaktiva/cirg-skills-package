@@ -32,7 +32,7 @@ The garlic bread reel is the house look (fonts, logo, end card). The legacy reel
 | Chicken Florentine | 96s | 24 | 8.2s | 16.8s | 6s |
 | Chicken Alfredo Pasta | 96s | 22 | 8.7s | 23.1s | 7s |
 
-Shots average about 3s in every reel, whatever its length.
+Shots average about 3s in every reel, whatever its length. The garlic bread reel's 8s end card is the older timing: follow the rules' 4 to 7s.
 
 ## Air Fryer Garlic Bread (59s)
 
