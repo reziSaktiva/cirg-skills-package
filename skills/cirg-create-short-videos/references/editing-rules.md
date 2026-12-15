@@ -7,10 +7,10 @@ Taken from the team's finished Air Fryer Garlic Bread videos (reel with captions
 1. **Hero**: the finished dish, from a few angles, close and slow. Reel 8s (three shots, cuts at about 1.5s, 3s and 8s); story 4 to 5s (a hand taking a slice, then a close plate shot).
 2. **Preheat**: the machine's display: set the temperature, then the preheat time and the first seconds counting down. Reel about 6s; story about 5s. Use the side camera.
 3. **Ingredients into the bowl**: one ingredient per cut, about 1 to 1.5s each: empty bowl, butter, herbs or garlic, pepper, cheese. Use the top camera.
-4. **Stir**: the mixture coming together. Reel about 3s (speed up the stirring, 2x to 3x); story about 1s.
-5. **Prepare the food**: the bare slice on the board, then spreading. Reel about 10s: the top camera for the slice, a side camera shot of the spoon covering the surface, then the top camera again (speed 2). Story about 5s.
+4. **Stir**: the mixture coming together. Reel about 3s (the liveliest 3s of stirring); story about 1s.
+5. **Prepare the food**: the bare slice on the board, then spreading. Reel about 10s: the top camera for the slice, a side camera shot of the spoon covering the surface, then the top camera again. Story about 5s.
 6. **Place in the machine**: slices going into the basket, then the basket being pushed in. Reel about 6s; story about 4s.
-7. **Set the cook**: the display: temperature, then the time counting down, sped up, ending on the finished timer ("End"). Reel about 11s; story about 4s. Use the side camera.
+7. **Set the cook**: the display: temperature, then a few seconds of the time counting down, then the finished timer ("End"). Reel about 11s; story about 4s. Use the side camera.
 8. **End on the plate**: the plated dish, then a hand taking a slice. Reel about 8 to 9s; story about 2 to 3s.
 
 The recipe changes what the steps are, not the order of the sections: preheat comes before the cooking prep, and the cook timer comes after the food is in the machine.
@@ -21,7 +21,8 @@ The recipe changes what the steps are, not the order of the sections: preheat co
 
 - **Cut every dead moment**: waiting, hands out of the picture, fumbling, a second take of the same action, the camera being moved, an empty machine drawer before the food goes in. Keep the single best take of each step.
 - **Pick the angle for each step**: top for what happens in a bowl or on a board, side for the machine's display, the basket, the plated dish and any step where a low angle looks better (for example the spoon covering a slice). Do not switch angle more than once within one step.
-- **Long waits**: skip them. Show the timer being set and counting down to the end at `speed` 2 to 4 for the last seconds.
+- **Real speed only**: every clip plays at the speed it was filmed; a sped-up clip looks fake. To make a part shorter, cut a shorter piece: the start of the action and its result, or the best 2 to 3s of it.
+- **Long waits**: skip them. Show the timer being set, cut to its last seconds and the finished timer.
 - **One idea per cut**: each segment shows one action. Cuts in the ingredient and story sections are 1 to 2.5s; the rest 2 to 6s. Do not leave a segment that starts or ends in the middle of an action.
 - **Check the first picture of every segment**: the clip's contact sheet can show the object a second later than expected (for example an empty basket before the bread goes in). Start the cut once the subject is there.
 
@@ -48,7 +49,7 @@ Taken from the team's finished reel. Sentence case, short, one idea per caption,
 | Place | Where and how (step) | "Place them in the basket", "Single layer" |
 | Cook | Setting and result (step) | "Air fry, 180°C for 4 mins", "Until golden brown and crispy" |
 | Ending | Serving line (step), about 3s | "Serve the slices warm" |
-| End card, last 8 to 9s | Two captions in turn (step): about 4s of "For more recipes,\nvisit our website", then the rest "COOKITREALGOOD.COM" | text only, no logo |
+| End card, last 8 to 9s | Two captions in turn (step): about 4s of "For more recipes,\nvisit our website", then the rest "COOKITREALGOOD.COM" with `"effect": "zoom-out"` | text only (the logo already sits top right) |
 
 Write them from the recipe, never invent amounts or temperatures: use what the editor or the recipe gives, or what the machine's display shows in the footage. Keep a line under about 35 characters (longer text wraps to two lines, never more than two). Do not put a caption on the very first or last frame only; give each at least 1.5s. A label sits near the top, so use it only where the top of the picture is free (the top camera over a bowl is; the machine's display is not: use a step caption there).
 
@@ -56,12 +57,23 @@ Write them from the recipe, never invent amounts or temperatures: use what the e
 
 Neither video keeps the raw clips' own sound (until the reel's default changes, set `"sound": false` on every reel segment). Sound effects from `assets/sfx/` stand in for it: put one on each action people expect to hear (butter hitting a hot pan, a knife on the board, the air fryer basket closing, the bite), starting on the frame the action happens. One effect at a time, from the README's list; leave quiet actions quiet.
 
+Sync each effect to the real moment, not to the cut: find the second the action happens in the clip (a frame where the button is pressed, the display changes, the basket shuts, the plate touches the table; with clip sound, the click or beep itself), then place it at `segment start in the video + (moment in clip - segment start in clip)`. A press on the machine gets `appliance-beep.m4a` on each press; the finished timer gets `timer-ding.m4a` on the frame "End" shows. An effect on a cut that shows no action (a camera move, a still plate) sounds wrong: move it to the shot where the action is, or leave it out.
+
 - **Reel**: music from `assets/music/` goes under everything (see the skill's Step 7). The team's reel has one whip-pan blur just before the plated dish: put `whoosh.m4a` on it, starting about 0.2s before the cut. A label popping in may get `pop.m4a`, sparingly.
 - **Story**: the approved voice-over plays from the start, so time the cuts to the spoken steps. It speaks the recipe's own units, the same as the reel. Music only if the editor asks, quiet under the voice.
 
 ## Not built yet
 
 The story's word-by-word subtitles (capitals, key words in yellow, from the voice-over script). The story ends on the plate for its last seconds so its end card can go on top later.
+
+## Picture
+
+`apply` does these to every clip without being asked; nothing to set in the plan:
+
+- **Steadied**: shaking is smoothed out (two passes; it may zoom in very slightly). A hand passing through the shot does not move the picture.
+- **Colour graded**: a little more contrast and colour, light sharpening, and a dark clip brightened towards the others. The machine stays black.
+- **Logo**: Cook It Real Good in the top-right corner for the whole video, white and orange with a soft shadow, below the app's own buttons. Keep text and labels out of that corner.
+- **Full HD**: 1080x1920, 30fps. A video that comes out another size is refused.
 
 ## Framing
 

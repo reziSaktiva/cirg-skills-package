@@ -406,3 +406,17 @@ test('an enlarged crop is rendered anyway and the warning says it was enlarged',
   const w = r.warnings.find((x) => x.code === 'small-photo');
   assert.match(w.message, /enlarged/);
 });
+
+test('textPath closes every contour, so an outline stroke runs all the way round each letter', async () => {
+  const { textPath } = await import('../src/images/text.mjs');
+  const { ASSET_FONTS } = await import('../src/video/fonts.mjs');
+  const fonts = [{ family: 'Khula', weight: 700 }, ...['Montra-Regular.otf', 'SF-Pro-Text-Medium.otf', 'GoogleSansFlex-ExtraBold.ttf'].map((f) => ({ family: path.join(ASSET_FONTS, f), weight: 400 }))];
+  for (const f of fonts) {
+    const p = textPath({ ...f, text: 'drf Bread 360°F', size: 80, x: 0, y: 100 });
+    for (const d of p.glyphs) {
+      const contours = d.match(/M/g).length;
+      assert.equal((d.match(/Z/g) ?? []).length, contours, `${path.basename(String(f.family))}: ${d.slice(0, 40)}`);
+      assert.ok(d.endsWith('Z'));
+    }
+  }
+});

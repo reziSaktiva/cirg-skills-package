@@ -10,12 +10,13 @@ export const OUTPUTS = { reel: { maxSeconds: 59, clipSound: true }, story: { max
 export const MUSIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/music');
 export const SFX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/sfx');
 export const MUSIC_EXT = /\.(m4a|mp3|aac|wav|mp4)$/i;
-export const DEFAULT_MUSIC_LUFS = -30;
+export const DEFAULT_MUSIC_LUFS = -24; // the music bed of the team's reel, which has no clip sound or voice
+export const VOICEOVER_MUSIC_LUFS = -30; // under a voice-over
 /** A voice-over the team recorded, kept in the recipe's footage folder next to side/ and top/. */
 export const VOICEOVER_FILE = /^(voice[- ]?over|vo)([-_ .].*)?\.(m4a|mp3|aac|wav|mov|mp4)$/i;
 export const CAPTION_STYLE_NAMES = ['step', 'label'];
-/** Sound can only be kept on a segment whose speed ffmpeg's atempo can follow cleanly. */
-export const keepsSound = (seg) => (seg.speed ?? 1) >= 0.5 && (seg.speed ?? 1) <= 2 && seg.sound !== false;
+/** A segment keeps its clip's own sound unless it says `sound: false`. */
+export const keepsSound = (seg) => seg.sound !== false;
 
 export const listMusic = () => (fs.existsSync(MUSIC_DIR) ? fs.readdirSync(MUSIC_DIR).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
 export const listSfx = () => (fs.existsSync(SFX_DIR) ? fs.readdirSync(SFX_DIR).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
@@ -106,15 +107,14 @@ export function validatePlan(plan, only = null) {
       if (!clip) { problems.push(`${at}: clip ${s.angle}/${s.file} is not in the plan.`); return; }
       if (!num(s.start) || !num(s.end) || s.start < 0 || s.end <= s.start) { problems.push(`${at}: start and end must be numbers with 0 <= start < end.`); return; }
       if (s.end > clip.duration + 0.05) problems.push(`${at}: end ${s.end}s is past the clip length (${clip.duration}s).`);
-      const speed = s.speed ?? 1;
-      if (!num(speed) || speed < 0.25 || speed > 8) problems.push(`${at}: speed must be between 0.25 and 8.`);
+      if (s.speed !== undefined && s.speed !== 1) problems.push(`${at}: clips always play at normal speed (the team's rule). Remove "speed" and cut a shorter part of the clip instead.`);
       if (s.crop) {
         const c = s.crop;
         if (![c.left, c.top, c.width, c.height].every(num) || c.left < 0 || c.top < 0 || c.width < 2 || c.height < 2 || c.left + c.width > clip.width || c.top + c.height > clip.height) {
           problems.push(`${at}: crop must be inside the ${clip.width}x${clip.height} picture.`);
         }
       }
-      total += (s.end - s.start) / (num(speed) && speed > 0 ? speed : 1);
+      total += s.end - s.start;
     });
     const max = OUTPUTS[name].maxSeconds; // the limit comes from the code, never from the plan file
     if (total > max + 0.05) problems.push(`${name}: total ${total.toFixed(1)}s is over the ${max}s limit.`);
@@ -123,6 +123,7 @@ export function validatePlan(plan, only = null) {
       if (typeof c.text !== 'string' || !c.text.trim()) { problems.push(`${at}: text is empty.`); return; }
       if (c.style !== undefined && !CAPTION_STYLE_NAMES.includes(c.style)) problems.push(`${at}: style must be ${CAPTION_STYLE_NAMES.join(' or ')}.`);
       if (c.prefix !== undefined && (c.style ?? 'step') !== 'label') problems.push(`${at}: prefix only works with style "label".`);
+      if (c.effect !== undefined && c.effect !== 'zoom-out') problems.push(`${at}: effect must be "zoom-out" (the website on the end card).`);
       if (!num(c.start) || !num(c.end) || c.start < 0 || c.end <= c.start) { problems.push(`${at}: start and end must be numbers with 0 <= start < end.`); return; }
       if (c.end > total + 0.05) problems.push(`${at}: ends at ${c.end}s, after the video ends (${total.toFixed(1)}s).`);
     });
@@ -144,4 +145,4 @@ export function validatePlan(plan, only = null) {
   return problems;
 }
 
-export const planDuration = (segments) => (segments ?? []).reduce((t, s) => t + (s.end - s.start) / (s.speed ?? 1), 0);
+export const planDuration = (segments) => (segments ?? []).reduce((t, s) => t + (s.end - s.start), 0);

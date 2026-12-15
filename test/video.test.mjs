@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
 import { buildPlan, findFootageFolders, listClips, listMusic, planDuration, recipeSlug, strayClipFolders, validatePlan } from '../src/video/plan.mjs';
-import { resolveCrop, segmentArgs } from '../src/video/render.mjs';
+import { gammaFor, resolveCrop, segmentArgs } from '../src/video/render.mjs';
 import video from '../src/commands/video.mjs';
 import { check } from '../src/commands/check.mjs';
 
@@ -110,11 +110,11 @@ test('validatePlan catches unknown clips, bad times, speed, crop and too-long vi
   assert.match(bad({ angle: 'side', file: 'a.mp4', start: 0, end: 5 })[0], /not in the plan/);
   assert.match(bad({ angle: 'top', file: 'a.mp4', start: 5, end: 5 })[0], /start and end/);
   assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 11 })[0], /past the clip length/);
-  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, speed: 20 })[0], /speed/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, speed: 2 })[0], /normal speed/);
+  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, speed: 1 }), []);
   assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, crop: { left: 0, top: 0, width: 2000, height: 100 } })[0], /crop/);
   const four = Array.from({ length: 4 }, () => ({ angle: 'top', file: 'a.mp4', start: 0, end: 10 }));
   assert.match(bad(four)[0], /over the 30s limit/);
-  assert.deepEqual(bad(four.map((s) => ({ ...s, speed: 2 }))), []);
   assert.equal(planDuration(four), 40);
 });
 
@@ -136,7 +136,7 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
   plan.outputs.reel.segments = [
     { angle: 'side', file: 'b1.mp4', start: 0, end: 2 },
     { angle: 'top', file: 'a1.mp4', start: 1, end: 3 },
-    { angle: 'top', file: 'a1.mp4', start: 0, end: 4, speed: 2 },
+    { angle: 'top', file: 'a1.mp4', start: 0, end: 2 },
   ];
   fs.writeFileSync(planFile, JSON.stringify(plan));
 
@@ -173,7 +173,7 @@ test('reel keeps clip sound, adds captions and music; story stays silent until i
   await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
   const planFile = planPath(cwd, 'r');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
-  const segs = [{ angle: 'side', file: 'a.mp4', start: 0, end: 2 }, { angle: 'top', file: 'b.mp4', start: 0, end: 2 }, { angle: 'side', file: 'a.mp4', start: 0, end: 4, speed: 4 }];
+  const segs = [{ angle: 'side', file: 'a.mp4', start: 0, end: 2 }, { angle: 'top', file: 'b.mp4', start: 0, end: 2 }, { angle: 'side', file: 'a.mp4', start: 0, end: 1 }];
   plan.outputs.reel.segments = segs;
   plan.outputs.story.segments = segs;
   plan.outputs.reel.captions = [
@@ -274,7 +274,7 @@ test('apply refuses a plan that is over the limit and renders nothing', async ()
   const planFile = planPath(cwd, 'r');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   plan.outputs.story.maxSeconds = 120; // editing the limit in the plan must not lift it
-  plan.outputs.story.segments = [0, 1].map(() => ({ angle: 'top', file: 'a.mp4', start: 0, end: 4, speed: 0.25 }));
+  plan.outputs.story.segments = Array.from({ length: 8 }, () => ({ angle: 'top', file: 'a.mp4', start: 0, end: 4 }));
   fs.writeFileSync(planFile, JSON.stringify(plan));
   const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
   assert.equal(r.code, 1);
@@ -299,8 +299,18 @@ test('each part is cut to whole frames rounded down so a video never passes its 
   const clipInfo = { width: 1080, height: 1920 };
   const args = segmentArgs({ start: 0, end: 2.01 }, clipInfo, 'in.mp4', 'out.mp4');
   assert.equal(args[args.indexOf('-frames:v') + 1], '60');
-  const fast = segmentArgs({ start: 0, end: 4, speed: 8 }, clipInfo, 'in.mp4', 'out.mp4');
-  assert.equal(fast[fast.indexOf('-frames:v') + 1], '15');
+  const vf = args[args.indexOf('-vf') + 1];
+  assert.match(vf, /eq=contrast=1.08:saturation=1.2:gamma=1,cas=/);
+  assert.doesNotMatch(vf, /vidstab/);
+  const steady = segmentArgs({ start: 0, end: 2 }, clipInfo, 'in.mp4', 'out.mp4', { gamma: 1.1, trf: 'C:\\t\\p.trf' });
+  assert.match(steady[steady.indexOf('-vf') + 1], /vidstabtransform=input='C\\:\/t\/p\.trf'.*gamma=1\.1/);
+});
+
+test('gammaFor lifts a dim part and tones down a bright one, within bounds', () => {
+  assert.equal(gammaFor(115), 1);
+  assert.equal(gammaFor(40), 1.15);
+  assert.equal(gammaFor(200), 0.95);
+  assert.ok(gammaFor(110) > 1 && gammaFor(110) < 1.15);
 });
 
 test('a placeholder recording time (1970) counts as missing', async () => {

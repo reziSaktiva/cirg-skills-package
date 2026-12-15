@@ -20,7 +20,7 @@ Short effects for reel and story videos. Neither video keeps the clips' own soun
 
 ## Source and licence
 
-All come from Pixabay under the [Pixabay Content License](https://pixabay.com/service/license-summary/): free for commercial use, no credit needed. Each was cut to one effect, faded in and out, and levelled to the same loudness (-18 LUFS).
+All come from Pixabay under the [Pixabay Content License](https://pixabay.com/service/license-summary/): free for commercial use, no credit needed. Each was cut to one effect, faded in and out, and levelled to the same peak loudness (-21 LUFS momentary), about 3 louder than the default music, so each one stands out a little from the music and none jumps out.
 
 | File | Pixabay page | By |
 | --- | --- | --- |

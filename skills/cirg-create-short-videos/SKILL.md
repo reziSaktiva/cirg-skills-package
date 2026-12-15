@@ -17,7 +17,9 @@ The user is a content editor, not a developer: plain English, no raw JSON, comma
 | Sound effects from `assets/sfx/` on the actions they match. | The same sound effects. |
 | A title per part of the recipe (from the script). | Subtitles of the voice-over, word by word. |
 | Verb + ingredient labels ("Add" / "Softened butter") on the ingredient shots. | Music only if the editor asks. |
-| The end card: "For more recipes, visit our website", then COOKITREALGOOD.COM (text only, no logo). | The same end card. |
+| The end card: "For more recipes, visit our website", then COOKITREALGOOD.COM, which zooms out into place. | The same end card. |
+
+Both videos are Full HD (1080x1920), play every clip at its real speed, and get the same finish from `apply` without asking: each clip steadied and lightly colour graded, and the Cook It Real Good logo in the top-right corner the whole time.
 
 Neither video keeps the raw clips' own sound: the sound effects stand in for it.
 
@@ -32,7 +34,7 @@ The team's fonts (Montra for titles and verbs, SF Pro for ingredient names, Goog
 
 | File | Use |
 | --- | --- |
-| `references/editing-rules.md` | What to keep, cut and speed up, for the reel and for the story, how to word the titles and labels, and where sound effects go. |
+| `references/editing-rules.md` | What to keep and cut, for the reel and for the story, how to word the titles and labels, and where sound effects go. |
 | `references/cut-plan.md` | The `cut-plan.json` format and every field. |
 | `references/fonts.md` | Which font goes on which text, and what is still open. |
 | `references/examples/` | The team's finished reel and story (the target look) with a frame sheet of each. Open the frame sheets when a rule leaves a detail open. |
@@ -87,7 +89,7 @@ Skip this step for a reel only. The story is cut to the voice-over, so it comes 
 
 Run `npm run cirg:video -- plan <folder>` (the `--` is needed so npm passes flags on to cirg). It lists every clip with its length and size, finds a voice-over, and writes `projects/<recipe>/videos/cut-plan.json`. Read `notes` and `needsInput`. If the order note says filename order and recording time differ, ask which order is the cooking order. Landscape clips are cropped to vertical without a question. If the command says a plan already exists, ask whether to change it (Edit mode) or start over (`--force`).
 
-Run `npm run cirg:video -- frames <planFile>`. For each clip it writes a contact sheet (a small picture every few seconds, 6 per row) and lists `sceneChangesAt`. Open every sheet. The tile at row `r`, column `c` (both from 0) is at second `(r * 6 + c) * secondsPerTile`. Note for each clip which script part it shows, when, where the footage is dead (waiting, no hands, repeated takes), and the actions a sound effect matches (butter hitting the pan, a knife on the board, the basket closing). Keep a list of the clips you will not use and why (a second take, blurry, the camera moving, a step the script leaves out); you report it in Step 8.
+Run `npm run cirg:video -- frames <planFile>`. For each clip it writes a contact sheet (a small picture every few seconds, 6 per row) and lists `sceneChangesAt`. Open every sheet. The tile at row `r`, column `c` (both from 0) is at second `(r * 6 + c) * secondsPerTile`. Note for each clip which script part it shows, when, where the footage is dead (waiting, no hands, repeated takes), and the actions a sound effect matches (butter hitting the pan, a knife on the board, the basket closing), each with the second it happens in the clip. Keep a list of the clips you will not use and why (a second take, blurry, the camera moving, a step the script leaves out); you report it in Step 8.
 
 ## Step 6. Choose the cuts and the sound effects
 
@@ -124,7 +126,7 @@ The plan file holds every choice, so change only what was asked, then render onl
 | make the reel or story shorter or longer | remove, trim or add that output's segments | `apply <plan> --only=<output>` |
 | use the other camera for a step | that segment's `angle` and `file` (and start and end) | `apply <plan> --only=<output>` |
 | drop or add a step | remove or add its segments (and its title) | `apply <plan> --only=<output>` |
-| speed up a slow part | that segment's `speed` | `apply <plan> --only=<output>` |
+| a part is too slow | cut a shorter or livelier piece of that segment (`start`, `end`), never a faster speed | `apply <plan> --only=<output>` |
 | the crop cuts something off | that segment's `crop` | `apply <plan> --only=<output>` |
 | change a title or label, or its timing | `captions` of that output | `apply <plan> --only=<output>` |
 | change the back sound, or make it louder or quieter | `music`, `musicLoudness` of that output | `apply <plan> --only=<output>` |
