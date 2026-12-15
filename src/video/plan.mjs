@@ -108,6 +108,14 @@ export function validatePlan(plan, only = null) {
       if (!num(s.start) || !num(s.end) || s.start < 0 || s.end <= s.start) { problems.push(`${at}: start and end must be numbers with 0 <= start < end.`); return; }
       if (s.end > clip.duration + 0.05) problems.push(`${at}: end ${s.end}s is past the clip length (${clip.duration}s).`);
       if (s.speed !== undefined && s.speed !== 1) problems.push(`${at}: clips always play at normal speed (the team's rule). Remove "speed" and cut a shorter part of the clip instead.`);
+      if (s.steady !== undefined && typeof s.steady !== 'boolean') problems.push(`${at}: steady must be true or false (default false).`);
+      if (s.pan !== undefined) {
+        const c = s.crop;
+        if (!c) problems.push(`${at}: pan needs a crop (where the move starts).`);
+        else if (!num(s.pan.left) || !num(s.pan.top) || s.pan.left < 0 || s.pan.top < 0 || s.pan.left + c.width > clip.width || s.pan.top + c.height > clip.height) {
+          problems.push(`${at}: pan must keep the crop inside the ${clip.width}x${clip.height} picture.`);
+        }
+      }
       if (s.crop) {
         const c = s.crop;
         if (![c.left, c.top, c.width, c.height].every(num) || c.left < 0 || c.top < 0 || c.width < 2 || c.height < 2 || c.left + c.width > clip.width || c.top + c.height > clip.height) {

@@ -35,9 +35,22 @@ export function gammaFor(yavg) {
   return Math.round(Math.min(GRADE.gamma.max, Math.max(GRADE.gamma.min, g)) * 1000) / 1000;
 }
 
-// Smoothing for the stabiliser: how many frames each side it averages the camera path over, and the most it may move
-// or turn a frame, so a hand moving through the shot can never swing the picture.
-const STAB = { smoothing: 15, maxshift: 24, maxangle: 0.02 };
+// The stabiliser, only on segments with `steady: true` (the team steadies its hand-held hero shots, never a tripod shot).
+// Gentle: it averages the camera path over 10 frames each side, moves or turns a frame at most a little, and zooms in a
+// fixed 8% (the team's steadied shots are about 10% in) so a moved frame never shows an edge.
+const STAB = { smoothing: 10, maxshift: 20, maxangle: 0.02, zoom: 8 };
+
+/**
+ * The crop of one part. With `pan` ({ left, top }: where the crop ends), the crop slides there in a straight line over
+ * the part, like the team's slow move across the plate at the end of the reel.
+ */
+export function cropFilter(seg, clip) {
+  const c = resolveCrop(seg.crop, clip.width, clip.height);
+  if (!seg.pan) return `crop=${c.width}:${c.height}:${c.left}:${c.top}`;
+  const d = seg.end - seg.start;
+  const at = (a, b) => (a === b ? String(a) : `'${a}+(${b - a})*min(1\\,t/${d})'`);
+  return `crop=${c.width}:${c.height}:${at(c.left, Math.round(seg.pan.left))}:${at(c.top, Math.round(seg.pan.top))}`;
+}
 
 /** A path for an ffmpeg filter option: forward slashes, colons escaped. */
 const filterPath = (p) => p.replace(/\\/g, '/').replace(/:/g, '\\:');
@@ -47,10 +60,9 @@ const filterPath = (p) => p.replace(/\\/g, '/').replace(/:/g, '\\:');
  * stabiliser's motion file); without it the part is only graded.
  */
 export function segmentArgs(seg, clip, srcFile, outFile, look = {}) {
-  const c = resolveCrop(seg.crop, clip.width, clip.height);
   const vf = [
-    `crop=${c.width}:${c.height}:${c.left}:${c.top}`,
-    ...(look.trf ? [`vidstabtransform=input='${filterPath(look.trf)}':smoothing=${STAB.smoothing}:maxshift=${STAB.maxshift}:maxangle=${STAB.maxangle}:optzoom=1:interpol=bicubic`] : []),
+    cropFilter(seg, clip),
+    ...(look.trf ? [`vidstabtransform=input='${filterPath(look.trf)}':smoothing=${STAB.smoothing}:maxshift=${STAB.maxshift}:maxangle=${STAB.maxangle}:optzoom=0:zoom=${STAB.zoom}:interpol=bicubic`] : []),
     `scale=${OUT.width}:${OUT.height}:flags=lanczos`,
     `setsar=1`,
     `eq=contrast=${GRADE.contrast}:saturation=${GRADE.saturation}:gamma=${look.gamma ?? 1}`,
@@ -64,14 +76,18 @@ export function segmentArgs(seg, clip, srcFile, outFile, look = {}) {
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', String(OUT.fps), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outFile];
 }
 
-/** Reads one part once: its average brightness (for the gamma) and its camera motion (for the stabiliser). */
+/**
+ * Reads one part once: its average brightness (for the gamma) and, only when the segment has `steady: true`, its
+ * camera motion (for the stabiliser). Most of the team's shots are on a tripod and are left as filmed.
+ */
 export async function measurePart(seg, clip, srcFile, trf) {
   const c = resolveCrop(seg.crop, clip.width, clip.height);
-  const vf = `crop=${c.width}:${c.height}:${c.left}:${c.top},vidstabdetect=shakiness=5:accuracy=15:result='${filterPath(trf)}',scale=160:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG`;
+  const detect = seg.steady ? `vidstabdetect=shakiness=5:accuracy=15:result='${filterPath(trf)}',` : '';
+  const vf = `crop=${c.width}:${c.height}:${c.left}:${c.top},${detect}scale=160:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG`;
   const r = await runFfmpeg(['-ss', String(seg.start), '-t', String(seg.end - seg.start), '-i', srcFile, '-an', '-vf', vf, '-f', 'null', '-']);
   if (r.code !== 0) return { gamma: 1 }; // grade it plainly rather than fail the video
   const ys = [...r.stderr.matchAll(/YAVG=(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
-  return { gamma: gammaFor(ys.reduce((a, b) => a + b, 0) / (ys.length || 1)), trf: fs.existsSync(trf) ? trf : undefined };
+  return { gamma: gammaFor(ys.reduce((a, b) => a + b, 0) / (ys.length || 1)), trf: seg.steady && fs.existsSync(trf) ? trf : undefined };
 }
 
 const SR = 44100;

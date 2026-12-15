@@ -19,7 +19,7 @@ The user is a content editor, not a developer: plain English, no raw JSON, comma
 | Verb + ingredient labels ("Add" / "Softened butter") on the ingredient shots. | Music only if the editor asks. |
 | The end card: "For more recipes, visit our website", then COOKITREALGOOD.COM, which zooms out into place. | The same end card. |
 
-Both videos are Full HD (1080x1920), play every clip at its real speed, and get the same finish from `apply` without asking: each clip steadied and lightly colour graded, and the Cook It Real Good logo in the top-right corner the whole time.
+Both videos are Full HD (1080x1920), play every clip at its real speed, and get the same finish from `apply` without asking: each clip lightly colour graded (hand-held shots also steadied), and the Cook It Real Good logo in the top-right corner the whole time.
 
 Neither video keeps the raw clips' own sound: the sound effects stand in for it.
 

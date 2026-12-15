@@ -112,6 +112,12 @@ test('validatePlan catches unknown clips, bad times, speed, crop and too-long vi
   assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 11 })[0], /past the clip length/);
   assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, speed: 2 })[0], /normal speed/);
   assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, speed: 1 }), []);
+  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, steady: true }), []);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, steady: 'yes' })[0], /steady/);
+  const crop = { left: 0, top: 0, width: 540, height: 960 };
+  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, crop, pan: { left: 540, top: 960 } }), []);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, pan: { left: 10, top: 0 } })[0], /pan needs a crop/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, crop, pan: { left: 600, top: 0 } })[0], /pan must keep/);
   assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, crop: { left: 0, top: 0, width: 2000, height: 100 } })[0], /crop/);
   const four = Array.from({ length: 4 }, () => ({ angle: 'top', file: 'a.mp4', start: 0, end: 10 }));
   assert.match(bad(four)[0], /over the 30s limit/);

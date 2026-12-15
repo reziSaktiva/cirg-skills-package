@@ -68,9 +68,12 @@ The story's word-by-word subtitles (capitals, key words in yellow, from the voic
 
 ## Picture
 
+- **Steady only the hand-held shots**: the team steadies its hand-held hero shots of the finished dish (set `"steady": true` on those segments; it zooms in 8%) and leaves every tripod shot as filmed. Never steady a tripod shot: it only adds a float and a zoom.
+- **Crop like the team**: tripod shots use the default centre crop. A hero shot may be cropped off-centre or tighter to frame the best slices. The last plate shot slowly slides across the plate: give it a `crop` and a `pan` (where the crop ends), about 300px over 4s.
+- **Jump cuts instead of waiting**: for a step that repeats (slices going into the basket one by one), show each result for about 0.5s, one cut per slice, with the hand already out of the picture.
+
 `apply` does these to every clip without being asked; nothing to set in the plan:
 
-- **Steadied**: shaking is smoothed out (two passes; it may zoom in very slightly). A hand passing through the shot does not move the picture.
 - **Colour graded**: a little more contrast and colour, light sharpening, and a dark clip brightened towards the others. The machine stays black.
 - **Logo**: Cook It Real Good in the top-right corner for the whole video, white and orange with a soft shadow, below the app's own buttons. Keep text and labels out of that corner.
 - **Full HD**: 1080x1920, 30fps. A video that comes out another size is refused.
