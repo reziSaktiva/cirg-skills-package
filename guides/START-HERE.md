@@ -1,6 +1,6 @@
 # Start here
 
-Four things you can ask your AI agent to do for Cook It Real Good. Open this folder in your agent (Claude Code, Cursor, Codex and so on) and type the phrase in quotes. Nothing goes live on the website until you press Publish yourself.
+Five things you can ask your AI agent to do for Cook It Real Good. Open this folder in your agent (Claude Code, Cursor, Codex and so on) and type the phrase in quotes. Nothing goes live on the website until you press Publish yourself.
 
 ## The usual order for one recipe
 
@@ -9,7 +9,8 @@ Four things you can ask your AI agent to do for Cook It Real Good. Open this fol
 | 1. Pick a keyword | "do keyword research" | Takes the keywords you give it (typed or a CSV), checks them in Ahrefs, shows the ones that are worth writing about, and adds them to Notion only if you say yes | `output/keywords-research.md` (every keyword checked) and `projects/<recipe>/` for each approved one, then Notion if you choose |
 | 2. Draft the post | "draft a post for this recipe", then send the recipe document (see `RECIPE-INPUT.md`) | Asks a few short questions, writes the article in our house style and shows it to you in chat. You approve it part by part (story, method, tips, FAQ, links, SEO) and can ask for changes in plain words. Then you choose a file type (md, doc or pdf) and whether to send it to WordPress as a **draft** | `output/<recipe>/article-draft.md` (or a doc or pdf), then a link to the WordPress draft if you said yes |
 | 3. Make the images | "make the images for this recipe", with the photos in `footage/<recipe>/` (see `PHOTO-GUIDE.md`) | Picks the best photo for each of the eight images, shows you its choices, then makes them | `output/<recipe>/images/` (every change is a new version; old ones are kept) |
-| 4. Review and publish | Work through `PUBLISH-CHECKLIST.md` in WordPress | You add photos, read the draft and press Publish | WordPress |
+| 4. Make the videos | "make the reel and story from this folder of raw videos", with the clips in `footage/<recipe>/side/` and `top/` | Reads the recipe, writes a step-by-step script for you to approve, makes a voice-over for the story, then cuts a reel (up to 100 seconds, with captions and music) and a story (up to 30 seconds, with the voice-over and subtitles) from your clips | `output/<recipe>/videos/` |
+| 5. Review and publish | Work through `PUBLISH-CHECKLIST.md` in WordPress | You add photos, read the draft and press Publish | WordPress |
 
 First time here, or something is missing? Say **"set me up"**.
 
@@ -28,6 +29,7 @@ Each recipe has one folder name, the focus keyword in lowercase with hyphens (li
 - **Keyword research:** A list of keywords, typed in chat or in a CSV file (up to 25 per run). It uses Ahrefs credit, and the agent tells you the estimate and waits for your OK first. Step by step in `KEYWORD-RESEARCH.md`.
 - **Recipe draft:** A finished, tested recipe in the team layout, the focus keyword (the search phrase the post should rank for) and the related keywords. The agent looks for them in your message, the recipe document and Notion, and asks only if none has them.
 - **Images:** Your photos in `footage/<recipe>/`, named after the focus keyword. Several recipes: one folder each in `footage/`.
+- **Videos:** Your raw clips in `footage/<recipe>/side/` and `footage/<recipe>/top/`, the final recipe, and an OK on the script before the voice-over is made. The agent asks which music track to use for the reel. The story voice-over is read by ElevenLabs, so `.env` needs the team's ElevenLabs key (`ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID`, see `.env.example`); ask the team lead for it. The setup form does not ask for it yet.
 
 ## Two ways to add your passwords
 

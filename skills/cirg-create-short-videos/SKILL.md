@@ -1,11 +1,9 @@
 ---
 name: cirg-create-short-videos
-description: UNFINISHED, still being built: do not offer it to editors yet. Turn an editor's raw side and top cooking videos (usually 10 to 30 clips) and the final recipe into a reel/TikTok video (up to 100s, cut like the team's published reels, with step captions, ingredient labels and music) and/or a story video (up to 30s, with a voice-over and its word-by-word subtitles), after the editor approves a step-by-step script. Also changes a video already made. Use when an editor sends a folder of raw videos and asks for a reel, TikTok, story or short video.
+description: Turn an editor's raw side and top cooking videos (usually 10 to 30 clips) and the final recipe into a reel/TikTok video (up to 100s, cut like the team's published reels, with step captions, ingredient labels and music) and/or a story video (up to 30s, with a voice-over and its word-by-word subtitles), after the editor approves a step-by-step script. Also changes a video already made. Use when an editor sends a folder of raw videos and asks for a reel, TikTok, story or short video.
 ---
 
 # CIRG Create Short Videos
-
-> **Unfinished skill.** This skill is still being built and finished in a later PR. If an editor asks for a reel or story, tell them in one sentence that short videos are not ready yet and that the team is finishing it, and do not run `cirg video`. Only continue if the person asks you to test or work on this skill itself.
 
 The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. You read the recipe, write the script, watch the raw footage, choose what to keep and write the cut plan. The `cirg video` command cuts, joins and exports exactly what the plan says. You never change the original videos and never upload anything. One recipe per run.
 
@@ -118,6 +116,8 @@ Tell the editor:
 ## Step 9. Get the videos approved
 
 Ask "Happy with the videos?" with options "Yes" (Recommended) and "I want to change something". On the second, go to "Editing an existing video". Repeat until the editor says yes.
+
+When the editor says yes, log it, once per video made: `npm run cirg:log -- add videos --title="<recipe name>" --type=<reel|story> --status=done --path=<the video file> --notes="<anything the editor should know, or leave out>"`. Use `--status="partly done"` if the editor stopped before approving, or `--status=failed` if it could not be made, with the reason in `--notes`. After "Editing an existing video", log again only for a video whose result changed. Never show the editor the command or its output; at most say "I added this to your log".
 
 ## Editing an existing video
 

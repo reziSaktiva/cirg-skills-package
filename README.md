@@ -4,7 +4,7 @@ One npm package with the skills and the CLI for the CIRG editorial team. Decisio
 
 ## Install and start using the skills
 
-For editors. About 15 minutes the first time. You need a Mac or Windows computer and an AI agent: Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf or OpenCode. Five skills are installed: keyword research, recipe draft, image edit, video edit (unfinished, not ready for editors yet) and setup.
+For editors. About 15 minutes the first time. You need a Mac or Windows computer and an AI agent: Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf or OpenCode. Five skills are installed: keyword research, recipe draft, image edit, video edit and setup.
 
 ### Easiest: let your AI agent install everything
 
@@ -72,7 +72,7 @@ Ask Claude in the **cirg-work** folder:
 - "do keyword research" (then send your keywords, typed or as a CSV)
 - "draft a post for this recipe" (then send the recipe document)
 - "make the images for this folder of photos"
-- "make the reel and story from this folder of raw videos" (a `side` and a `top` folder inside; silent videos for now)
+- "make the reel and story from this folder of raw videos" (a `side` and a `top` folder inside; a reel with captions and music, and a story with a voice-over and subtitles)
 
 ### Updating
 
@@ -93,8 +93,8 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | `cirg references fetch` | done (articles, link index, tag list) |
 | `cirg keywords check` / `run` / `related` / `related-save` / `related-notion` / `save` / `notion` | built, not tried against a live Ahrefs MCP key (ADR 0016, 0022) |
 | `cirg images plan <folder>` / `apply [plan] [--only=roles]` | done, tuned against the chocolate fudge cake examples; not yet tried with real source photos |
-| `cirg video plan <folder>` / `frames [plan] [--rendered]` / `apply [plan] [--only=reel,story]` | v1 done and tested on generated clips and on two real runs of the Air Fryer Garlic Bread footage (1080p); 4K or HEVC encode speed and rotated phone clips are not checked yet. See `docs/video-handoff.md` |
-| `cirg log add <skill>` / `log images <folder>` | done. Each skill writes a row to `logs/<keywords\|images\|videos\|draft-recipe>/log.md` (local to the editor, gitignored; init makes the folders). Videos are not logging yet (the skill is unfinished) |
+| `cirg video plan <folder>` / `voice <plan> [--only=story,reel] [--tool=fish]` / `frames [plan] [--rendered]` / `apply [plan] [--only=reel,story]` | done: reel and story (captions, music, voice-over, subtitles, steadying), tested on generated clips and real 1080p footage; 4K or HEVC encode speed and rotated phone clips are not checked yet. See `docs/video-handoff.md` |
+| `cirg log add <skill>` / `log images <folder>` | done. Each skill writes a row to `logs/<keywords\|images\|videos\|draft-recipe>/log.md` (local to the editor, gitignored; init makes the folders). The video skill logs one row per video (`log add videos --type=reel\|story`) |
 | `cirg wp validate` / `create-draft <file>` | done, tried live with one draft (ADR 0010, 0004) |
 
 ## Develop
@@ -105,7 +105,7 @@ node bin/cirg.mjs --help
 ```
 
 Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Runtime dependencies: `sharp` and `opentype.js` (ADR 0011) and `ffmpeg-static` (ADR 0014); Node 20+. The package bundles the brand fonts (ADR 0013).
-Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-image-edit, cirg-create-short-videos (unfinished), cirg-setup (onboarding).
+Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-image-edit, cirg-create-short-videos, cirg-setup (onboarding).
 `cirg-create-recipe-draft` rules are ported (template, block markup, output format); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.
 
 ## Release
