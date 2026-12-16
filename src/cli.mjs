@@ -14,6 +14,7 @@ Usage:
   cirg references fetch [--count N]       Save latest articles and link index to reference/
   cirg keywords check|estimate|run|related|related-save|related-notion|save|notion|lookup  Rank keywords from Ahrefs MCP results, keep them, optionally add to Notion
   cirg mcp install | ahrefs-header        Connect the Ahrefs MCP for your agent (.mcp.json; the key stays in .env)
+  cirg mcp env [--remove]                 Set AHREFS_MCP_KEY from .env for agents that cannot read .env (Cursor, Codex, Gemini CLI, OpenCode)
   cirg images plan <folder> | apply [plan] [--only=roles]
                                           Make the 8 branded images from recipe photos
   cirg video plan <folder> | frames [plan] [--rendered] | apply [plan] [--only=reel,story]

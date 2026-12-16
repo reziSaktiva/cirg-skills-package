@@ -6,6 +6,7 @@ import { ensureGitignore } from '../env.mjs';
 import { installAgentFiles } from '../agent-files.mjs';
 import { installAhrefsMcpFor } from './mcp.mjs';
 import { LOG_SKILLS, ensureLog } from './log.mjs';
+import { readAgents, writeConfig } from '../chosen.mjs';
 
 const SKILLS_DIR = fileURLToPath(new URL('../../skills', import.meta.url));
 // Every agent reads the same SKILL.md format (ADR 0024). Two folders reach them all:
@@ -234,6 +235,8 @@ export default async function init({ flags, cwd }) {
   // No menu: the agent passes --agent with its own name; without it, init uses the agents already set up here (or Claude).
   const chosen = resolveAgents(cwd, flags.agent || 'auto');
   const { names, targets, removed } = installSkills(cwd, flags.agent || 'auto');
+  // Remember every agent set up here, so the doctor checks each one's Ahrefs config.
+  writeConfig(cwd, { agents: [...new Set([...(readAgents(cwd) ?? []), ...chosen])] });
   const agentFiles = installAgentFiles(cwd, chosen);
   const denied = chosen.includes('claude') ? installEnvDeny(cwd) : null;
   const mcpDone = installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'created' || m.result === 'updated');
@@ -258,7 +261,7 @@ export default async function init({ flags, cwd }) {
   const mcpSkipped = installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'skipped');
   if (mcpSkipped.length) console.log(`Could not add the Ahrefs MCP to ${mcpSkipped.map((m) => m.file).join(', ')} (the file is not plain JSON or has its own MCP layout). Add it by hand: guides/START-HERE.md.`);
   if (mcpDone.length) console.log(`Added the Ahrefs MCP to ${mcpDone.map((m) => m.file).join(', ')}.`);
-  if (mcpDone.some((m) => m.env)) console.log('Some of these agents cannot read .env: set AHREFS_MCP_KEY as an environment variable too (guides/START-HERE.md).');
+  if (mcpDone.some((m) => m.env)) console.log('Some of these agents cannot read .env: after the Ahrefs key is saved, the agent runs npm run cirg:mcp -- env (it asks first).');
   if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');
   if (workFolders.length) console.log(`Added ${workFolders.join(' and ')} with a README (put raw photos and clips in footage/<recipe>/; finished work goes to output/).`);
   if (envCopied) console.log('Added .env.example (the credentials template; the cirg-setup skill fills .env for you).');

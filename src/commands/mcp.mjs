@@ -1,10 +1,12 @@
 // The Ahrefs MCP connection for the agent. The key stays in .env (never in a config file).
 //   cirg mcp ahrefs-header   print {"Authorization":"Bearer <key>"} from .env: Claude Code runs it as the MCP server's headersHelper
 //   cirg mcp install [agents]  add the "ahrefs" server to each agent's project MCP file (keeps every other entry)
+//   cirg mcp env [--remove]     make AHREFS_MCP_KEY from .env visible to agents that cannot read .env (src/os-env.mjs); prints only ✓ or ✗
 // Only the agent's own MCP client talks to Ahrefs. This command never calls Ahrefs: its terms do not permit scripts to use the MCP endpoint.
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadEnv } from '../env.mjs';
+import { loadEnv, parseEnv } from '../env.mjs';
+import { setAgentEnv, removeAgentEnv } from '../os-env.mjs';
 
 export const AHREFS_MCP_URL = 'https://api.ahrefs.com/mcp/mcp?tools=keywords-explorer,subscription-info';
 
@@ -74,6 +76,25 @@ export const MCP_AGENTS = {
 // `agents` also covers the shared ".agents" folder that Codex reads.
 const ALIASES = { agents: 'codex' };
 
+// Agents whose Ahrefs config needs AHREFS_MCP_KEY as an environment variable.
+export const needsEnv = (agents) => [...new Set(agents.map((a) => ALIASES[a] ?? a))].filter((a) => MCP_AGENTS[a]?.env);
+
+// Does this agent's project file have the ahrefs server? (Text check: enough to tell "added" from "missing".)
+export function hasAhrefsMcp(cwd, agent) {
+  const spec = MCP_AGENTS[ALIASES[agent] ?? agent];
+  if (!spec) return null;
+  const file = path.join(cwd, spec.file);
+  if (!fs.existsSync(file)) return false;
+  const text = fs.readFileSync(file, 'utf8');
+  return spec.file.endsWith('.toml') ? /^\s*\[mcp_servers\.ahrefs\]/m.test(text) : /"ahrefs"\s*:/.test(text);
+}
+
+// The key as saved in .env (not the shell's), to compare with what the agent sees.
+export function keyInFile(cwd) {
+  const file = path.join(cwd, '.env');
+  return fs.existsSync(file) ? parseEnv(fs.readFileSync(file, 'utf8')).AHREFS_MCP_KEY : undefined;
+}
+
 // Install for the chosen agents. Returns [{ agent, file, result, env }], where result is created|updated|unchanged|skipped.
 export function installAhrefsMcpFor(cwd, agents) {
   const names = [...new Set(agents.map((a) => ALIASES[a] ?? a))].filter((a) => MCP_AGENTS[a]);
@@ -83,7 +104,7 @@ export function installAhrefsMcpFor(cwd, agents) {
 export const installAhrefsMcp = (cwd) => MCP_AGENTS.claude.install(cwd);
 export const installAhrefsMcpCursor = (cwd) => MCP_AGENTS.cursor.install(cwd);
 
-export default async function mcp({ args, cwd }) {
+export default async function mcp({ args, flags, cwd }) {
   const [sub] = args;
   if (sub === 'ahrefs-header') {
     const key = loadEnv(cwd).AHREFS_MCP_KEY;
@@ -91,10 +112,21 @@ export default async function mcp({ args, cwd }) {
     process.stdout.write(JSON.stringify({ Authorization: `Bearer ${key}` }));
     return 0;
   }
+  if (sub === 'env') {
+    if (flags?.remove) {
+      removeAgentEnv();
+      console.log('✓ Removed AHREFS_MCP_KEY from your account. Quit and reopen your agent.');
+      return 0;
+    }
+    const r = setAgentEnv(cwd, keyInFile(cwd));
+    if (!r.ok) { console.error(`✗ ${r.reason} Say "connect ahrefs" to save the key first.`); return 1; }
+    console.log(`✓ Ahrefs key set for your agents (${r.done.join('; ')}). Quit and reopen your agent so it sees it.`);
+    return 0;
+  }
   if (sub === 'install') {
     const agents = args.slice(1).length ? args.slice(1) : Object.keys(MCP_AGENTS);
     console.log(JSON.stringify(installAhrefsMcpFor(cwd, agents), null, 2));
     return 0;
   }
-  throw new Error('Usage: cirg mcp ahrefs-header | install [claude cursor copilot codex gemini opencode]');
+  throw new Error('Usage: cirg mcp ahrefs-header | install [claude cursor copilot codex gemini opencode] | env [--remove]');
 }

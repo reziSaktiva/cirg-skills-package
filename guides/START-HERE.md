@@ -51,8 +51,8 @@ The Ahrefs MCP key comes from the team lead through the password manager. Notion
 
 - **Claude Code:** reads the key from `.env`. Nothing extra: restart Claude Code.
 - **VS Code (Copilot):** asks for the key the first time you use the Ahrefs tools and stores it itself. Paste it there.
-- **Cursor, Codex, Gemini CLI, OpenCode:** cannot read `.env`, so also set the key as an environment variable `AHREFS_MCP_KEY`, then reopen the agent. Mac: run `launchctl setenv AHREFS_MCP_KEY your-key` in Terminal (or `export AHREFS_MCP_KEY=your-key` in the terminal you start the agent from). Windows: run `setx AHREFS_MCP_KEY your-key` in a terminal.
-- **Windsurf:** has no project file, so add the server yourself: Windsurf, Settings, Cascade, MCP, add a remote server with the URL `https://api.ahrefs.com/mcp/mcp?tools=keywords-explorer,subscription-info` and the header `Authorization: Bearer ${env:AHREFS_MCP_KEY}` (set `AHREFS_MCP_KEY` as above).
+- **Cursor, Codex, Gemini CLI, OpenCode:** cannot read `.env`, so the key must also be saved on your computer. Your agent offers to do it after you save the key ("May I save the Ahrefs key for your other AI apps?"). Say yes, then quit and reopen the agent. Nothing to type: it reads the key from `.env`. To undo it later, ask your agent to remove the Ahrefs key from your computer.
+- **Windsurf:** has no project file, so add the server yourself: Windsurf, Settings, Cascade, MCP, add a remote server with the URL `https://api.ahrefs.com/mcp/mcp?tools=keywords-explorer,subscription-info` and the header `Authorization: Bearer ${env:AHREFS_MCP_KEY}` (let your agent save the key on your computer as above).
 
 ## Good to know
 
