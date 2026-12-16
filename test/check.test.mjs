@@ -90,3 +90,8 @@ test('short videos: the live check reads the voice and maps a bad key and a miss
     globalThis.fetch = real;
   }
 });
+
+test('short videos: VOICE_TOOL=fish does not need the ElevenLabs keys', async () => {
+  const r = await check('cirg-create-short-videos', { cwd: tmp(), offline: true, env: { VOICE_TOOL: 'fish' } });
+  assert.equal(r.ok, true);
+});

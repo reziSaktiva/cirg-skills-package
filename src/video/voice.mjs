@@ -1,3 +1,5 @@
+import { connectHint } from '../services.mjs';
+
 // The story's voice-over: the approved script read by a voice tool (ElevenLabs or Fish Audio), with the time of
 // every spoken word, turned into the story's word-by-word subtitles. Plain fetch, no SDK, so a vendor can be swapped
 // by adding one function here.
@@ -77,14 +79,17 @@ async function fish(text, { key, voice, model, fetchImpl = fetch }) {
 
 const CALL = { elevenlabs, fish };
 
+// ElevenLabs is connected through the setup form, so the error points there (the values are never typed by hand).
+const connectError = (what) => `No ElevenLabs ${what} (ELEVENLABS_${what === 'key' ? 'API_KEY' : 'VOICE_ID'}). ${connectHint('elevenlabs')}`;
+
 /** Reads `text` with the tool named in `tool`, using the key, voice and model from env. Returns { audio, words, model }. */
 export async function speak(tool, text, env, opts = {}) {
   const t = VOICE_TOOLS[tool];
   if (!t) throw new Error(`Unknown voice tool "${tool}". Use ${Object.keys(VOICE_TOOLS).join(' or ')}.`);
   const key = env[t.key];
-  if (!key) throw new Error(`No ${t.name} key: put ${t.key}= in .env (make one at ${t.keyPage}).`);
+  if (!key) throw new Error(tool === 'elevenlabs' ? connectError('key') : `No ${t.name} key: put ${t.key}= in .env (make one at ${t.keyPage}).`);
   const voice = env[t.voice];
-  if (!voice && tool === 'elevenlabs') throw new Error(`No ElevenLabs voice: put ${t.voice}= in .env (the voice's ID from the Voices page).`);
+  if (!voice && tool === 'elevenlabs') throw new Error(connectError('voice'));
   const model = env[t.model] || t.defaultModel;
   return { ...(await CALL[tool](text, { key, voice, model, ...opts })), model };
 }

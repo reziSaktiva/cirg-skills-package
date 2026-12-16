@@ -32,6 +32,13 @@ test('ready when project files and credentials are in place (offline)', async ()
   assert.deepEqual(r.project, []);
   const bad = r.skills.filter((s) => !s.ready).map((s) => s.skill);
   assert.deepEqual(bad.filter((s) => s !== 'cirg-image-edit' && s !== 'cirg-create-short-videos'), []);
+  const videos = (e) => doctor({ cwd: d, offline: true, env: e }).then((x) => x.skills.find((s) => s.skill === 'cirg-create-short-videos'));
+  assert.ok(!(await videos(env)).issues.some((i) => /ElevenLabs/.test(i.what)), 'the video skill has no ElevenLabs issue with both keys');
+  const { ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, ...without } = env;
+  const v = await videos(without);
+  assert.ok(v.issues.some((i) => /ElevenLabs.*ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID/.test(i.what) && /connect elevenlabs/.test(i.fix)));
+  assert.equal(v.ready, false);
+  assert.ok(!JSON.stringify(v).includes('sekret-voice-key'), 'never prints a value');
 });
 
 test('old Node is flagged', async () => {
