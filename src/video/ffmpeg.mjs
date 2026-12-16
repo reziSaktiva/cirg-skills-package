@@ -1,9 +1,32 @@
 import fs from 'node:fs';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import ffmpegPath from 'ffmpeg-static';
 
-// The bundled binary only (ADR 0014); the machine's own ffmpeg is never used.
-export const FFMPEG = ffmpegPath;
+// Where Homebrew puts ffmpeg: Apple silicon, then Intel Macs.
+export const BREW_FFMPEG = ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg'];
+
+// The bundled binary (ADR 0014), except on macOS: the bundled Mac build has no stabiliser (vidstab) and no subtitles
+// (libass), so Homebrew's ffmpeg is used there when it is installed (ADR 0028). Never any other ffmpeg on the machine.
+export function pickFfmpeg({ platform = process.platform, exists = fs.existsSync, bundled = ffmpegPath } = {}) {
+  if (platform === 'darwin') {
+    const brew = BREW_FFMPEG.find((f) => exists(f));
+    if (brew) return brew;
+  }
+  return bundled;
+}
+export const FFMPEG = pickFfmpeg();
+
+// What the video skill needs from ffmpeg beyond the basics: steadying shaky shots and burning in the story's subtitles.
+export const NEEDED_FILTERS = { steady: ['vidstabdetect', 'vidstabtransform'], subtitles: ['subtitles'] };
+
+/** Which of NEEDED_FILTERS this ffmpeg lacks, as a list of filter names (empty: all there). null when it cannot run. */
+export function missingFilters(bin = FFMPEG, run = spawnSync) {
+  if (!bin || !fs.existsSync(bin)) return null;
+  const r = run(bin, ['-hide_banner', '-filters'], { encoding: 'utf8' });
+  if (r.status !== 0 || !r.stdout) return null;
+  const has = (f) => new RegExp(`^\\s*\\S+\\s+${f}\\s`, 'm').test(r.stdout);
+  return Object.values(NEEDED_FILTERS).flat().filter((f) => !has(f));
+}
 
 /** Runs ffmpeg and resolves { code, stderr }. Never throws on a non-zero exit. */
 export function runFfmpeg(args) {

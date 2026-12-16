@@ -22,6 +22,7 @@ CI runs the unit tests on Windows, macOS and Ubuntu, and installs the release fi
 | 7 | Find related ideas for one approved keyword (spends about 420 Ahrefs units), pick one, choose "Add the new ones" | The "Related Keywords" cell has the old list plus the new idea |
 | 8 | "make the images for this folder" with a few test photos in `footage/<recipe>/` | 8 images in `output/<recipe>/images/` (or a role left out with the reason) |
 | 9 | "is everything ready?" | READY for both chosen jobs |
+| 10 | **Mac only:** "I also do videos" | The doctor asks for Homebrew's ffmpeg; the agent asks, runs `brew install ffmpeg`, and the doctor then has no video-tool issue. A reel from a few shaky phone clips comes out steadied, and the story has subtitles |
 
 Once per release, on any one agent:
 

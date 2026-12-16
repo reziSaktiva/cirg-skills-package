@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 
 const dir = path.resolve(process.argv[2] ?? '.');
 const has = (f) => fs.existsSync(path.join(dir, f));
@@ -24,8 +25,10 @@ check('pinned to an exact release, not "latest"', !/releases\/latest\//.test(JSO
 check('ffmpeg downloaded', ['ffmpeg', 'ffmpeg.exe'].some((f) => has(`node_modules/ffmpeg-static/${f}`)));
 // The filters and encoder the video skill uses. A build without one still runs, but that step is skipped or fails:
 // without vidstab a shaky shot is left unsteadied, without libass the story has no subtitles.
-const ffmpegBin = ['ffmpeg', 'ffmpeg.exe'].map((f) => path.join(dir, 'node_modules/ffmpeg-static', f)).find((f) => fs.existsSync(f));
-if (ffmpegBin) {
+// The ffmpeg the installed tool picks: the bundled one, or Homebrew's on a Mac (ADR 0028).
+const { FFMPEG: ffmpegBin } = await import(pathToFileURL(path.join(dir, 'node_modules/cirg/src/video/ffmpeg.mjs')).href);
+console.log(`ffmpeg used: ${ffmpegBin}`);
+if (ffmpegBin && fs.existsSync(ffmpegBin)) {
   const filters = spawnSync(ffmpegBin, ['-hide_banner', '-filters'], { encoding: 'utf8' }).stdout ?? '';
   const encoders = spawnSync(ffmpegBin, ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout ?? '';
   const need = ['vidstabdetect', 'vidstabtransform', 'subtitles', 'signalstats', 'loudnorm', 'sidechaincompress', 'dynaudnorm', 'alimiter', 'amix', 'afade', 'overlay', 'scale', 'crop', 'eq'];

@@ -49,7 +49,9 @@ When the command ends, run `npm run cirg:doctor` yourself: it is the live check 
 
 If you have no way to run commands at all, setup cannot be done on this platform yet: say so and point them to `guides/START-HERE.md`. Never fall back to asking for a secret in chat.
 
-## Step 4. Fonts and references
+## Step 4. Video tool, fonts and references
+
+- **Mac and short videos:** the doctor says "The video tool cannot steady shaky shots or add the story subtitles" until Homebrew's ffmpeg is installed (the one bundled for Macs lacks both). Ask with clickable options: "Short videos on a Mac need one more tool (ffmpeg, from Homebrew; a few minutes). Install it?" ("Yes, install it" / "Later"). On "Yes", say in one line what you are installing and run `brew install ffmpeg` yourself, then run the doctor again; nothing else to set, the video tool finds it. If `brew` is not found, do not install Homebrew for them: tell them videos need it (brew.sh, or ask the team lead) and carry on with the rest. If it asks for a password, they type it; never type it for them.
 
 - `fonts.missing` not empty (image skill): the install is incomplete. Say "Run the install command again in this folder; if it still fails, tell the team lead." Do not try to download fonts.
 - `references.status` is `missing` or `stale`: run `npm run cirg:references fetch` yourself.
