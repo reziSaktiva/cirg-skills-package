@@ -22,6 +22,17 @@ check('cirg scripts (doctor, update, auth)', ['cirg:doctor', 'cirg:update', 'cir
 check('ffmpeg-static allowed to run its install script', pkg.allowScripts?.['ffmpeg-static'] === true);
 check('pinned to an exact release, not "latest"', !/releases\/latest\//.test(JSON.stringify({ ...pkg.dependencies, ...pkg.devDependencies })));
 check('ffmpeg downloaded', ['ffmpeg', 'ffmpeg.exe'].some((f) => has(`node_modules/ffmpeg-static/${f}`)));
+// The filters and encoder the video skill uses. A build without one still runs, but that step is skipped or fails:
+// without vidstab a shaky shot is left unsteadied, without libass the story has no subtitles.
+const ffmpegBin = ['ffmpeg', 'ffmpeg.exe'].map((f) => path.join(dir, 'node_modules/ffmpeg-static', f)).find((f) => fs.existsSync(f));
+if (ffmpegBin) {
+  const filters = spawnSync(ffmpegBin, ['-hide_banner', '-filters'], { encoding: 'utf8' }).stdout ?? '';
+  const encoders = spawnSync(ffmpegBin, ['-hide_banner', '-encoders'], { encoding: 'utf8' }).stdout ?? '';
+  const need = ['vidstabdetect', 'vidstabtransform', 'subtitles', 'signalstats', 'loudnorm', 'sidechaincompress', 'dynaudnorm', 'alimiter', 'amix', 'afade', 'overlay', 'scale', 'crop', 'eq'];
+  const missing = need.filter((f) => !new RegExp(`^\\s*\\S+\\s+${f}\\s`, 'm').test(filters));
+  check(`ffmpeg has the video filters${missing.length ? ` (missing: ${missing.join(', ')})` : ''}`, !missing.length);
+  check('ffmpeg has the H.264 encoder (libx264)', /\blibx264\b/.test(encoders));
+}
 const refs = path.join(dir, 'node_modules/cirg/skills/cirg-create-short-videos/references');
 const videos = fs.existsSync(refs) ? fs.readdirSync(refs).filter((f) => f.endsWith('.mp4')) : [];
 check('example videos: 5 reels and 5 stories', videos.filter((f) => f.endsWith('-reel.mp4')).length === 5 && videos.filter((f) => f.endsWith('-story.mp4')).length === 5);
