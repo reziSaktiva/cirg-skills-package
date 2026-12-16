@@ -7,57 +7,39 @@ You are an AI agent opened on an empty work folder. The person talking to you is
 - Plain English, one step at a time. No jargon, no long lists.
 - Never ask the user to paste a password, token or key as plain chat text.
 - Never read, open, print or edit the `.env` file. Secrets are typed only into the keys form of the `cirg-setup` skill (a chat widget that sends nothing; the person presses Save and a background `npm run cirg:auth -- --watch` saves it). You never see the values. Never read the widget's contents, and never ask the person to run a command.
-- Do not install system software (Node, Git) without asking first. Step 1 says exactly how to ask.
+- Do not install system software (Node) without asking first. Step 1 says exactly how to ask.
 - When you ask a question with a few possible answers, offer clickable options if your platform supports it.
 - The WordPress site is fixed (`https://wp.cookitrealgood.com`). Never ask for a URL.
 
-## Step 1. Check Node and Git
+## Step 1. Check Node
 
-Run `node --version` and `git --version`.
+Run `node --version`. It must show v20 or newer. Count Node as missing if the command fails or the version is older. Git is not needed.
 
-- Node must be v20 or newer.
-- Git can be any version.
-- Count Node as missing if the command fails or the version is older than v20.
+If Node is fine, go to Step 2. If it is missing, ask the user once:
 
-If both are fine, go to Step 2.
+> "I don't see Node.js (or it is too old). It is needed to run the tools. Do you want me to install it?"
 
-If one or both are missing, ask the user once, naming only what is missing:
-
-> "I don't see Git on this computer. Do you want me to install it?"
-> "I don't see Node.js (or it is too old). Do you want me to install it?"
-> "I don't see Git or Node.js. Do you want me to install Git, Node, or both?"
-
-Offer clickable options if your platform supports it: **Both**, **Git only**, **Node only**, **No, I'll do it myself**. Install only what they pick. Never install something they did not choose.
-
-If they say no, tell them where to get it (Node: nodejs.org, LTS version. Git: git-scm.com), wait until they say it is done, then check again.
+Offer clickable options if your platform supports it: **Yes, install it**, **No, I'll do it myself**. If they say no, tell them where to get it (nodejs.org, the LTS version), wait until they say it is done, then check again.
 
 ### How to install
 
-Use the first command that works on the user's system. Tell them in one line what you are installing before you run it.
+Tell them in one line what you are installing before you run it.
 
-| System | Node (LTS) | Git |
-| --- | --- | --- |
-| Windows | `winget install -e --id OpenJS.NodeJS.LTS` | `winget install -e --id Git.Git` |
-| Mac | `brew install node` | `brew install git` (or `xcode-select --install`) |
-| Linux (apt) | `sudo apt-get install -y nodejs npm` (check it is v20 or newer) | `sudo apt-get install -y git` |
+| System | Node (LTS) |
+| --- | --- |
+| Windows | `winget install -e --id OpenJS.NodeJS.LTS` |
+| Mac | `brew install node` |
+| Linux | follow nodejs.org/en/download for their distribution (`apt` often has a version older than 20) |
 
-- If `winget` or `brew` is not available, do not install a package manager for them. Send them to nodejs.org or git-scm.com instead.
+- If `winget` or `brew` is not available, do not install a package manager for them. Send them to nodejs.org instead.
 - If the install asks for administrator rights, a password or a "Yes" in a Windows prompt, tell the user to approve it. Never type a password for them.
 - Do not run any other install script or download from a link you were not given here.
 
 ### After installing
 
-A new install is often not visible in the same session. Run the version commands again.
+A new install is often not visible in the same session. Run `node --version` again. If it still fails, ask the user to close and reopen the agent (or the terminal), then check again. Do not move on until it shows v20 or newer. If the install fails, say so in one line and give the manual steps below, one at a time.
 
-- If they now work, go on.
-- If they still fail, ask the user to close and reopen the agent (or the terminal), then check again. Do not move on until `node --version` shows v20 or newer and `git --version` works.
-- If an install fails, say in plain words which one failed (Git, Node, or both) and the one-line reason. Then give the manual guide below for only what failed, one step at a time, and wait for the user to say it is done before the next. Check again after each.
-
-### Manual install guide (when automatic install fails)
-
-Give only the part that failed. Tell the user to keep the default options in every installer screen.
-
-**Node.js (v20 or newer)**
+### Manual install (when automatic install fails)
 
 1. Open https://nodejs.org in a browser.
 2. Click the big button marked **LTS** and download the installer (Windows: `.msi`, Mac: `.pkg`).
@@ -65,31 +47,22 @@ Give only the part that failed. Tell the user to keep the default options in eve
 4. When it says finished, close and reopen the agent (or the terminal).
 5. Tell the agent "done". It runs `node --version` to check for v20 or newer.
 
-On Linux, the user follows the "Install Node.js" page for their distribution at nodejs.org/en/download, then reopens the terminal.
-
-**Git**
-
-1. Open https://git-scm.com/downloads in a browser.
-2. Pick the user's system: Windows, macOS or Linux.
-   - Windows: click **Click here to download** for the 64-bit setup, run it, and keep clicking **Next** with the defaults until **Install**, then **Finish**.
-   - Mac: open Terminal and type `xcode-select --install`, then click **Install** in the window that appears. Or follow the macOS link on the page.
-   - Linux: follow the command shown for their distribution (for example `sudo apt-get install git`).
-3. Close and reopen the agent (or the terminal).
-4. Tell the agent "done". It runs `git --version` to check.
-
 **If it still does not work**
 
 - Make sure the agent or terminal was closed fully and reopened. This fixes most cases.
-- On a work computer, the installer may be blocked. Tell the user to ask their IT person to install Node.js LTS and Git.
+- On a work computer, the installer may be blocked. Tell the user to ask their IT person to install Node.js LTS.
 - Do not try other install methods or scripts. Stop and tell the user what is still missing.
 
 ## Step 2. Install the skills
 
-Run this in the current folder. Replace `<agent>` with the agent you are:
+Run these two commands in the current folder, one after the other. Replace `<agent>` with the agent you are:
 
 ```bash
-npx -y git+https://github.com/reziSaktiva/cirg-skills-package.git init --agent <agent>
+npm install --save-dev --no-audit --no-fund https://github.com/reziSaktiva/cirg-skills-package/releases/latest/download/cirg.tgz
+npx --no-install cirg init --agent <agent>
 ```
+
+The first downloads the newest release once (about 230 MB, a few minutes on a slow connection: tell the user). The second sets up the folder from that download and pins it to that version. npm may print warnings about install scripts: they are fine, `init` handles them.
 
 | You are | Use |
 | --- | --- |
@@ -104,7 +77,7 @@ npx -y git+https://github.com/reziSaktiva/cirg-skills-package.git init --agent <
 
 Inside an app that runs agents for the user (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban), use the name of the agent you are, not the app. Another agent, or not sure: use `claude`. The skills always go into `.agents/skills` and `.claude/skills`, which every supported agent reads; the name only picks the rules file and the Ahrefs connection.
 
-If you are not sure which one you are, ask the user. The first run takes about a minute.
+If you are not sure which one you are, ask the user.
 
 ## Step 3. Read AGENTS.md
 

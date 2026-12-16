@@ -32,7 +32,8 @@ Open **Terminal** (Mac) or **PowerShell** (Windows).
 | Tool | Mac | Windows |
 | --- | --- | --- |
 | Node 20 or newer | download from nodejs.org | download from nodejs.org |
-| Git | `brew install git` | `winget install Git.Git` |
+
+Git is not needed.
 
 Close and reopen the terminal. Check: `node --version` shows v20 or higher.
 
@@ -41,10 +42,11 @@ Close and reopen the terminal. Check: `node --version` shows v20 or higher.
 ```bash
 mkdir cirg-work
 cd cirg-work
-npx -y git+https://github.com/reziSaktiva/cirg-skills-package.git init
+npm install --save-dev --no-audit --no-fund https://github.com/reziSaktiva/cirg-skills-package/releases/latest/download/cirg.tgz
+npx --no-install cirg init
 ```
 
-It installs the skills and the tool into the folder (the first time takes about a minute).
+The first line downloads the newest release once (about 230 MB: the tool, the skills, and 5 example reels and 5 example stories to watch). The second sets up the folder and pins it to that version. Later, `npm run cirg:update` (or "update cirg" to your agent) moves it to a newer release and keeps your keys and work.
 
 The skills go into `.agents/skills` (read by Codex, Cursor, Gemini CLI, Copilot, OpenCode, Amp and Windsurf) and `.claude/skills` (Claude Code). `--agent` names the agents you use, for example `init --agent cursor` or `init --agent claude,codex` (or `--agent all`): it picks the rules file and the Ahrefs connection for each. Names: `claude`, `codex`, `cursor`, `gemini`, `copilot`, `windsurf`, `opencode`, `amp`. Without `--agent`, `init` uses the agents already set up in the folder, or Claude if there are none. Copies left in older per-agent folders (`.cursor/skills`, `.gemini/skills` and so on) are removed, so no agent lists a skill twice.
 
@@ -118,6 +120,6 @@ npm test
 # a version bump PR into staging is opened for you when you open the release PR; merge it first
 ```
 
-Open a PR into `staging` and test. The version follows semantic versioning (`MAJOR.MINOR.PATCH`) and is picked from the branch types merged since `main`: `feat/` = minor (new feature), `fix/` = patch, a breaking change (`feat!/…` or `BREAKING CHANGE` in a PR title) = major, and anything else (`docs`, `chore`, `style`, `refactor`, `test`, `ci`) = no bump, so no tag and no GitHub Release. A `minor` or `major` label on the release PR can raise it. Because `staging` only takes pull requests, the bump arrives as a PR named `chore: bump version to <version>`: merge it into `staging`, then merge the release PR. Merge `staging` into `main`: the "Tag release" GitHub Action creates tag `v<version>` and a GitHub Release with generated notes (skipped if the tag exists, so a merge with no feat or fix makes neither). A tag is only a version marker in git; the Release is the page on the repo's Releases tab. The install command has no version: editors always get `main`, and tags are for rollback (`...git#v<version> init`).
+Open a PR into `staging` and test. The version follows semantic versioning (`MAJOR.MINOR.PATCH`) and is picked from the branch types merged since `main`: `feat/` = minor (new feature), `fix/` = patch, a breaking change (`feat!/…` or `BREAKING CHANGE` in a PR title) = major, and anything else (`docs`, `chore`, `style`, `refactor`, `test`, `ci`) = no bump, so no tag and no GitHub Release. A `minor` or `major` label on the release PR can raise it. Because `staging` only takes pull requests, the bump arrives as a PR named `chore: bump version to <version>`: merge it into `staging`, then merge the release PR. Merge `staging` into `main`: the "Tag release" GitHub Action creates tag `v<version>` and a GitHub Release with generated notes and the install file `cirg.tgz` (the output of `npm pack`: what `files` and the `.npmignore` files let through). It is skipped if the tag exists, so a merge with no feat or fix makes neither. Editors install only from these release files (ADR 0026): `releases/latest/download/cirg.tgz` for a new install, which `init` pins to the exact version; `cirg update` moves to a newer one; the doctor says when one exists. To roll back, install an older release file (`releases/download/v<version>/cirg.tgz`). To try unreleased work, set `CIRG_SPEC` (for example `github:reziSaktiva/cirg-skills-package#staging`) before running `init` in a test folder.
 
-Admins get it through the private GitHub repo (no npm publish): add them under Settings → Collaborators.
+The repo is public; there is no npm publish.

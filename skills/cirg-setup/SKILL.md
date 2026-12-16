@@ -13,13 +13,15 @@ Ask which jobs they do, as one multi-select question with clickable options: "Ke
 
 ## Step 2. Check everything
 
+If your list of skills shows old Cook It Real Good skills from an earlier install, such as `cirg-recipe-draft` or names with a plugin prefix like `cirg-keyword-research:cirg-keyword-research`, tell them once: "You have an older copy of these skills installed in Claude. To avoid mix-ups, remove it in Claude's settings (Customize, Skills or Plugins)." Then carry on.
+
 Run `npm run cirg:doctor` and keep the result (it prints names of problems only, never values). It gives one READY or NOT READY verdict per chosen skill and one fix per problem; skills they did not choose show as "not set up". When a chosen skill is NOT READY the command exits with an error and npm adds error lines: that is expected, read the verdict above them.
 
-If `npm` is not found, they need Node 20 or newer and Git. Install them yourself with your shell tool (Mac: `brew install node git`; Windows: `winget install OpenJS.NodeJS.LTS Git.Git`); only if that fails, point them to nodejs.org and git-scm.com, then ask them to reopen this app. Never ask them to use a terminal.
+If `npm` is not found, they need Node 20 or newer (Git is not needed). Ask first, then install it yourself with your shell tool (Mac: `brew install node`; Windows: `winget install -e --id OpenJS.NodeJS.LTS`); only if that fails, point them to nodejs.org, then ask them to reopen this app. Never ask them to use a terminal.
 
-If the command says `Missing script: "cirg:…"` or `cirg: not found`, the tool is not installed in this folder (or is too old to have that command): run the install command from the README yourself in this folder, then go back to Step 1.
+If the command says `Missing script: "cirg:…"` or `cirg: not found`, the tool is not installed in this folder (or is too old to have that command). Run the two install commands from Step 2 of `guides/AGENT-SETUP.md` yourself in this folder (`npm install … cirg.tgz`, then `npx --no-install cirg init --agent <your agent name>`), then go back to Step 1.
 
-If it starts with `READY`: skip to Step 5.
+If it starts with `READY`: skip to Step 5. If it ends with `Update available`, offer it with clickable options ("Update now" / "Later"); on "Update now", run `npm run cirg:update` yourself and tell them to quit and reopen the agent when it finishes.
 
 ## Step 3. Credentials
 
