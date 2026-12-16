@@ -43,6 +43,7 @@ export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVer
     if (r.fonts?.missing.length) issues.push({ what: `Brand fonts missing (${r.fonts.missing.join(', ')})`, fix: 'Run the install command from the README again; if it still fails, tell the team lead.' });
     if (r.references && r.references.status !== 'fresh') issues.push({ what: `Reference articles are ${r.references.status}`, fix: r.references.fix });
     const optional = (r.optional ?? []).filter((o) => o.status !== 'ready').map((o) => ({ what: `${SERVICES[o.service].label}: ${o.status === 'missing' ? `not connected (${o.vars.join(', ')})` : o.reason}`, fix: o.fix }));
+    optional.push(...(r.mcp?.advice ?? []));
     skills.push({ skill, label: SKILL_LABELS[skill], chosen: true, ready: !issues.length && !project.length, issues, optional });
   }
   const used = skills.filter((s) => s.chosen);

@@ -84,10 +84,10 @@ test('ahrefsMcpStatus: missing config, missing or old key for agents that cannot
   const d = tmp();
   fs.writeFileSync(path.join(d, '.env'), `AHREFS_MCP_KEY=${KEY}\n`);
   let s = ahrefsMcpStatus(d, { agents: ['claude', 'cursor'], seen: undefined });
-  assert.equal(s.issues.length, 2);
+  assert.equal(s.issues.length, 1);
   assert.match(s.issues[0].what, /not added for claude, cursor/);
   assert.match(s.issues[0].fix, /cirg:mcp -- install claude cursor/);
-  assert.match(s.issues[1].what, /not set for cursor/);
+  assert.match(s.advice[0].what, /not set for cursor/);
   installAhrefsMcpFor(d, ['claude', 'cursor']);
   assert.equal(hasAhrefsMcp(d, 'cursor'), true);
   s = ahrefsMcpStatus(d, { agents: ['claude', 'cursor'], seen: 'old-key' });
@@ -123,4 +123,57 @@ test('init remembers every agent it set up in cirg.json, keeping the chosen skil
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'cirg.json'), 'utf8')).skills, ['cirg-image-edit']);
   writeConfig(d, { agents: 'bad' });
   assert.equal(readAgents(d), null);
+});
+
+test('hasAhrefsMcp reads the JSON: the server must sit under the agent\'s own key; a file it cannot read is not flagged', () => {
+  const d = tmp();
+  fs.mkdirSync(path.join(d, '.cursor'));
+  fs.writeFileSync(path.join(d, '.cursor/mcp.json'), JSON.stringify({ notes: { ahrefs: 1 } }));
+  assert.equal(hasAhrefsMcp(d, 'cursor'), false, '"ahrefs" elsewhere in the file does not count');
+  fs.writeFileSync(path.join(d, '.cursor/mcp.json'), '{ // comments\n "mcpServers": {} }');
+  assert.equal(hasAhrefsMcp(d, 'cursor'), null);
+  fs.writeFileSync(path.join(d, '.env'), `AHREFS_MCP_KEY=${KEY}\n`);
+  assert.deepEqual(ahrefsMcpStatus(d, { agents: ['cursor'], seen: KEY }).issues, [], 'unreadable file: no false alarm');
+  fs.mkdirSync(path.join(d, '.codex'));
+  fs.writeFileSync(path.join(d, '.codex/config.toml'), '[mcp_servers."ahrefs"]\nurl = "x"\n');
+  assert.equal(hasAhrefsMcp(d, 'codex'), true, 'quoted TOML table name');
+});
+
+test('doctor: a key the running agent does not see is advice, not NOT READY', async () => {
+  const { doctor } = await import('../src/commands/doctor.mjs');
+  const { installAgentFiles } = await import('../src/agent-files.mjs');
+  const d = tmp();
+  fs.mkdirSync(path.join(d, '.claude/skills/cirg-setup'), { recursive: true });
+  fs.writeFileSync(path.join(d, '.claude/skills/cirg-setup/SKILL.md'), 'x');
+  installAgentFiles(d, ['cursor']);
+  fs.writeFileSync(path.join(d, '.gitignore'), '.env\n');
+  fs.writeFileSync(path.join(d, '.env'), `AHREFS_MCP_KEY=${KEY}\n`);
+  writeConfig(d, { agents: ['cursor'], skills: ['cirg-keyword-research'] });
+  installAhrefsMcpFor(d, ['cursor']);
+  const saved = process.env.AHREFS_MCP_KEY;
+  delete process.env.AHREFS_MCP_KEY;
+  try {
+    const r = await doctor({ cwd: d, offline: true, env: { AHREFS_MCP_KEY: KEY, NOTION_TOKEN: 't', NOTION_KEYWORDS_DB: 'd' } });
+    const kw = r.skills.find((s) => s.skill === 'cirg-keyword-research');
+    assert.equal(kw.ready, true);
+    assert.ok(kw.optional.some((o) => /not set for cursor/.test(o.what)));
+  } finally { if (saved !== undefined) process.env.AHREFS_MCP_KEY = saved; }
+});
+
+test('macOS loads the login item now and unloads it on remove; Linux also writes ~/.bash_profile when there is one', () => {
+  const home = tmp();
+  const calls = [];
+  const spawn = (cmd, args, opts) => { calls.push({ args, plist: opts?.env?.CIRG_PLIST }); return { status: 0 }; };
+  setAgentEnv(tmp(), KEY, { platform: 'darwin', home, spawn });
+  const boot = calls.find((c) => /launchctl bootstrap/.test(c.args.at(-1)));
+  assert.ok(boot && boot.plist.endsWith('com.cookitrealgood.cirg-env.plist'));
+  assert.ok(!JSON.stringify(calls.map((c) => c.args)).includes(KEY));
+  removeAgentEnv({ platform: 'darwin', home, spawn });
+  assert.ok(calls.some((c) => /launchctl bootout/.test(c.args.at(-1) ?? '') && c.plist));
+  const lin = tmp();
+  fs.writeFileSync(path.join(lin, '.bash_profile'), '# mine\n');
+  setAgentEnv(tmp(), KEY, { platform: 'linux', home: lin });
+  for (const f of ['.profile', '.bash_profile']) assert.match(fs.readFileSync(path.join(lin, f), 'utf8'), /cirg:begin/, f);
+  removeAgentEnv({ platform: 'linux', home: lin });
+  assert.equal(fs.readFileSync(path.join(lin, '.bash_profile'), 'utf8'), '# mine\n');
 });
