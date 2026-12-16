@@ -46,7 +46,7 @@ npx -y git+https://github.com/reziSaktiva/cirg-skills-package.git init
 
 It installs the skills and the tool into the folder (the first time takes about a minute).
 
-A menu asks which AI agents you use (arrow keys and space to select, Enter to confirm). The skills go into the folder each agent reads: `.claude/skills`, `.cursor/skills`, `.gemini/skills`, `.github/skills` (Copilot), `.windsurf/skills`, `.opencode/skills` or the shared `.agents/skills` (Codex and others). Without a terminal menu (scripts), `init` uses the agent folders already in the folder, or `.claude` if there are none. To skip the menu, add `--agent`, for example `init --agent cursor` or `init --agent claude,cursor` (or `--agent all`).
+The skills go into `.agents/skills` (read by Codex, Cursor, Gemini CLI, Copilot, OpenCode, Amp and Windsurf) and `.claude/skills` (Claude Code). `--agent` names the agents you use, for example `init --agent cursor` or `init --agent claude,codex` (or `--agent all`): it picks the rules file and the Ahrefs connection for each. Names: `claude`, `codex`, `cursor`, `gemini`, `copilot`, `windsurf`, `opencode`, `amp`. Without `--agent`, `init` uses the agents already set up in the folder, or Claude if there are none. Copies left in older per-agent folders (`.cursor/skills`, `.gemini/skills` and so on) are removed, so no agent lists a skill twice.
 
 `init` also writes `AGENTS.md` (the rules every agent reads: never read `.env`, secrets only in the form, run the doctor first) and a small file for the agents that need their own: `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.cursor/rules/cirg.mdc`, `.windsurf/rules/cirg.md`. If one of these files already exists, only a marked `cirg` block is added or refreshed; the rest of the file is kept.
 
@@ -87,7 +87,7 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 
 | Command | Status |
 | --- | --- |
-| `cirg init [--agent claude\|agents\|all]` | done |
+| `cirg init [--agent claude,codex,...\|all]` | done |
 | `npm run cirg:auth -- --widget [names] [--out=path]`, `--serve [names]`, `--watch [names]`, `--paste [names]`; flags go after `--` | done (`--widget` prints the keys form; the editor types the keys and presses Save, nothing goes to the chat; `--serve` runs the form on 127.0.0.1 and saves without the clipboard; `--watch` (or `--paste`) reads the clipboard, writes `.env`, clears the clipboard and prints only ✓/✗; the doctor then checks the keys (`--verify` checks each service first)) |
 | `cirg doctor [--offline] [--json]` | done (READY / NOT READY per skill, one fix per problem; never prints values) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |

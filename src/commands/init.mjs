@@ -8,31 +8,31 @@ import { installAhrefsMcpFor } from './mcp.mjs';
 import { LOG_SKILLS, ensureLog } from './log.mjs';
 
 const SKILLS_DIR = fileURLToPath(new URL('../../skills', import.meta.url));
-// Every agent reads the same SKILL.md format; only the folder differs.
-// `agents` is the shared folder several tools read (Codex, Gemini CLI, Copilot, Cursor, OpenCode).
-export const TARGETS = {
-  claude: '.claude/skills',
-  agents: '.agents/skills',
-  cursor: '.cursor/skills',
-  gemini: '.gemini/skills',
-  copilot: '.github/skills',
-  windsurf: '.windsurf/skills',
-  opencode: '.opencode/skills',
-};
-// Marker folders that tell us which agents the user already works with.
-const DETECT = { claude: '.claude', cursor: '.cursor', gemini: '.gemini', windsurf: '.windsurf', opencode: '.opencode', agents: '.agents', copilot: '.github/skills' };
+// Every agent reads the same SKILL.md format (ADR 0024). Two folders reach them all:
+// `.agents/skills` is read by Codex, Cursor, Gemini CLI, Copilot, OpenCode, Amp and Windsurf; Claude Code reads only `.claude/skills`.
+export const SKILL_DIRS = ['.agents/skills', '.claude/skills'];
+// Folders earlier versions also copied the skills into. `init` removes our skills from them so no agent lists a skill twice.
+export const LEGACY_SKILL_DIRS = ['.cursor/skills', '.gemini/skills', '.github/skills', '.windsurf/skills', '.opencode/skills'];
 
-// --agent accepts: auto (default), all, or a comma list such as claude,cursor.
+// The agent names --agent accepts. They no longer pick skill folders; they pick the rules file and the Ahrefs MCP config.
+export const AGENTS = ['claude', 'codex', 'cursor', 'gemini', 'copilot', 'windsurf', 'opencode', 'amp'];
+// Other names people use for the same agent. `agents` is the old name for Codex and the shared folder.
+export const AGENT_ALIASES = { agents: 'codex', 'claude-code': 'claude', vscode: 'copilot', 'github-copilot': 'copilot', devin: 'windsurf', 'gemini-cli': 'gemini' };
+// Marker files and folders that tell us which agents the user already works with.
+// Not `.claude` or `.agents` on their own: init always creates them for the skills.
+const DETECT = { claude: ['CLAUDE.md', '.claude/settings.json', '.claude/settings.local.json', '.mcp.json'], codex: ['.codex'], cursor: ['.cursor'], gemini: ['.gemini', 'GEMINI.md'], copilot: ['.github/copilot-instructions.md', '.vscode'], windsurf: ['.windsurf', '.devin'], opencode: ['.opencode', 'opencode.json'], amp: ['.amp'] };
+
+// --agent accepts: auto (default), all, or a comma list of agent names such as claude,cursor.
 export function resolveAgents(cwd, agent = 'auto') {
-  if (agent === 'all') return Object.keys(TARGETS);
+  if (agent === 'all') return [...AGENTS];
   if (agent === 'auto') {
-    const found = Object.keys(DETECT).filter((k) => fs.existsSync(path.join(cwd, DETECT[k])));
+    const found = AGENTS.filter((a) => DETECT[a].some((m) => fs.existsSync(path.join(cwd, m))));
     return found.length ? found : ['claude'];
   }
-  const list = agent.split(',').map((a) => a.trim()).filter(Boolean);
-  const bad = list.filter((a) => !TARGETS[a]);
-  if (bad.length || !list.length) throw new Error(`Unknown --agent "${bad.join(',') || agent}". Use auto, all or any of: ${Object.keys(TARGETS).join(', ')}.`);
-  return list;
+  const list = agent.split(',').map((a) => a.trim().toLowerCase()).filter(Boolean).map((a) => AGENT_ALIASES[a] ?? a);
+  const bad = list.filter((a) => !AGENTS.includes(a));
+  if (bad.length || !list.length) throw new Error(`Unknown --agent "${bad.join(',') || agent}". Use auto, all or any of: ${AGENTS.join(', ')}.`);
+  return [...new Set(list)];
 }
 // Keep Claude's Read tool away from the secrets file. A person can still open it; this only stops the agent reading it by habit.
 export function installEnvDeny(cwd) {
@@ -101,40 +101,42 @@ export function installCli(cwd, { spec = process.env.CIRG_SPEC, spawn = spawnSyn
 // Skills that were renamed or removed: an upgrade deletes their old folders so the agent never sees two skills for one job.
 export const RETIRED_SKILLS = ['cirg-recipe-draft'];
 
-// Interactive installs let the `skills` tool pick the agent folders, so look in every hidden folder for old copies.
-export function removeRetiredSkills(cwd) {
+// Remove our skills from every folder they should no longer be in: retired skills everywhere,
+// and current ones from the per-agent folders earlier versions used. Skills that are not ours are never touched.
+export function removeOldSkillCopies(cwd, names = []) {
   for (const d of fs.readdirSync(cwd, { withFileTypes: true })) {
     if (!d.isDirectory() || !d.name.startsWith('.')) continue;
     for (const old of RETIRED_SKILLS) fs.rmSync(path.join(cwd, d.name, 'skills', old), { recursive: true, force: true });
   }
+  const removed = [];
+  for (const dir of LEGACY_SKILL_DIRS) {
+    const abs = path.join(cwd, dir);
+    let found = false;
+    for (const name of names) {
+      if (!fs.existsSync(path.join(abs, name))) continue;
+      fs.rmSync(path.join(abs, name), { recursive: true, force: true });
+      found = true;
+    }
+    if (!found) continue;
+    removed.push(dir);
+    // Leave the folder if the user keeps other skills in it.
+    if (fs.existsSync(abs) && !fs.readdirSync(abs).length) fs.rmdirSync(abs);
+  }
+  return removed;
 }
 
 export function installSkills(cwd, agent = 'auto') {
-  const targets = resolveAgents(cwd, agent).map((a) => TARGETS[a]);
+  resolveAgents(cwd, agent); // fail on an unknown agent name before touching anything
   const names = fs.readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  for (const t of targets) {
-    for (const old of RETIRED_SKILLS) fs.rmSync(path.join(cwd, t, old), { recursive: true, force: true });
+  const removed = removeOldSkillCopies(cwd, names);
+  for (const t of SKILL_DIRS) {
     for (const name of names) {
       const dest = path.join(cwd, t, name);
       fs.rmSync(dest, { recursive: true, force: true });
       fs.cpSync(path.join(SKILLS_DIR, name), dest, { recursive: true });
     }
   }
-  return { names, targets };
-}
-
-// The `skills` CLI shows an interactive "which agents?" picker. Pinned to a tested version.
-const SKILLS_CLI = 'skills@1.10.1';
-// Quote a path for cmd.exe (shell:true on Windows) so folders with spaces stay one argument.
-export const shellArg = (p, platform = process.platform) => (platform === 'win32' ? `"${p}"` : p);
-
-export function installSkillsInteractive(cwd, { spawn = spawnSync, platform = process.platform } = {}) {
-  const lock = path.join(cwd, 'skills-lock.json');
-  const hadLock = fs.existsSync(lock);
-  const r = spawn('npx', ['-y', SKILLS_CLI, 'add', shellArg(PKG_DIR, platform), '--skill', '*', '--copy'], { cwd, stdio: 'inherit', shell: platform === 'win32' });
-  // The lock it writes points at this temporary package folder, so drop it if we created it.
-  if (!hadLock) fs.rmSync(lock, { force: true });
-  return r.status === 0;
+  return { names, targets: [...SKILL_DIRS], removed };
 }
 
 // True when at least one agent folder (.something/skills/cirg-setup) now has the skills.
@@ -222,31 +224,18 @@ export function createLogFolders(cwd) {
 }
 
 export default async function init({ flags, cwd }) {
-  let names, targets;
-  if (!flags.agent && process.stdin.isTTY && process.stdout.isTTY) {
-    if (!installSkillsInteractive(cwd)) {
-      console.error('\nCould not install the skills. Check your internet, then run the same install command again.');
-      return 1;
-    }
-    if (!skillsInstalled(cwd)) {
-      console.error('\nNo agent was selected, so no skills were installed. Run the same install command again and press space to select at least one agent, then Enter.');
-      return 1;
-    }
-    removeRetiredSkills(cwd);
-    names = fs.readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-    targets = ['the agent folders you chose'];
-  } else {
-    ({ names, targets } = installSkills(cwd, flags.agent || 'auto'));
+  // PKG_DIR ends with a separator, so compare resolved paths. Installing into the package's own repo would mix shipped skills with the dev ones.
+  const own = path.resolve(cwd) !== path.resolve(PKG_DIR);
+  if (!own) {
+    console.error('This is the cirg package itself. Run init in your own work folder instead.');
+    return 1;
   }
-  // Interactive picker: use the folders it installed into, not every agent folder that already exists.
-  const interactive = !flags.agent && process.stdin.isTTY && process.stdout.isTTY;
-  const chosen = interactive
-    ? Object.keys(TARGETS).filter((a) => fs.existsSync(path.join(cwd, TARGETS[a], 'cirg-setup', 'SKILL.md')))
-    : resolveAgents(cwd, flags.agent || 'auto');
+  // No menu: the agent passes --agent with its own name; without it, init uses the agents already set up here (or Claude).
+  const chosen = resolveAgents(cwd, flags.agent || 'auto');
+  const { names, targets, removed } = installSkills(cwd, flags.agent || 'auto');
   const agentFiles = installAgentFiles(cwd, chosen);
-  const denied = chosen.includes('claude') && path.resolve(cwd) !== PKG_DIR ? installEnvDeny(cwd) : null;
-  const own = path.resolve(cwd) !== PKG_DIR;
-  const mcpDone = own ? installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'created' || m.result === 'updated') : [];
+  const denied = chosen.includes('claude') ? installEnvDeny(cwd) : null;
+  const mcpDone = installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'created' || m.result === 'updated');
   const envCopied = copyEnvExample(cwd);
   const guidesCopied = copyGuides(cwd);
   const workFolders = createWorkFolders(cwd);
@@ -260,11 +249,12 @@ export default async function init({ flags, cwd }) {
       return 1;
     }
   }
-  console.log(`Installed ${names.length} skills into ${targets.join(' and ')}:`);
+  console.log(`Installed ${names.length} skills into ${targets.join(' and ')} for ${chosen.join(', ')}:`);
   for (const n of names) console.log(`  - ${n}`);
+  if (removed.length) console.log(`Removed the old copies in ${removed.join(', ')} (these agents now read .agents/skills).`);
   if (agentFiles.length) console.log(`Agent instructions: ${agentFiles.map(([f, how]) => `${f} (${how})`).join(', ')}.`);
   if (denied === 'created' || denied === 'updated') console.log('Added a Claude rule (.claude/settings.json) that stops the agent reading .env.');
-  const mcpSkipped = own ? installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'skipped') : [];
+  const mcpSkipped = installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'skipped');
   if (mcpSkipped.length) console.log(`Could not add the Ahrefs MCP to ${mcpSkipped.map((m) => m.file).join(', ')} (the file is not plain JSON or has its own MCP layout). Add it by hand: guides/START-HERE.md.`);
   if (mcpDone.length) console.log(`Added the Ahrefs MCP to ${mcpDone.map((m) => m.file).join(', ')}.`);
   if (mcpDone.some((m) => m.env)) console.log('Some of these agents cannot read .env: set AHREFS_MCP_KEY as an environment variable too (guides/START-HERE.md).');

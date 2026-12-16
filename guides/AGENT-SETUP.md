@@ -94,12 +94,15 @@ npx -y git+https://github.com/reziSaktiva/cirg-skills-package.git init --agent <
 | You are | Use |
 | --- | --- |
 | Claude Code | `claude` |
+| Codex | `codex` |
 | Cursor | `cursor` |
-| Codex (and other agents that read `.agents`) | `agents` |
 | Gemini CLI | `gemini` |
-| GitHub Copilot | `copilot` |
-| Windsurf | `windsurf` |
+| GitHub Copilot (VS Code) | `copilot` |
+| Windsurf / Devin | `windsurf` |
 | OpenCode | `opencode` |
+| Amp | `amp` |
+
+Inside an app that runs agents for the user (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban), use the name of the agent you are, not the app. Another agent, or not sure: use `claude`. The skills always go into `.agents/skills` and `.claude/skills`, which every supported agent reads; the name only picks the rules file and the Ahrefs connection.
 
 If you are not sure which one you are, ask the user. The first run takes about a minute.
 
