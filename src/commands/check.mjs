@@ -28,16 +28,18 @@ export function ahrefsMcpStatus(cwd, { agents = readAgents(cwd), seen = process.
   if (missing.length) issues.push({ what: `Ahrefs MCP not added for ${missing.join(', ')}`, fix: `npm run cirg:mcp -- install ${missing.join(' ')} (your agent runs it), then quit and reopen the agent.` });
   const envAgents = needsEnv(list);
   const key = keyInFile(cwd);
+  // `seen` is the environment of the agent running this check, which may not be one of envAgents, so a mismatch is advice, not a failure.
+  const advice = [];
   let env = 'not-needed';
   if (envAgents.length && key) {
     env = seen === key ? 'ok' : seen ? 'outdated' : 'missing';
-    if (env !== 'ok') issues.push({
+    if (env !== 'ok') advice.push({
       what: `Ahrefs key ${env === 'missing' ? 'not set' : 'out of date'} for ${envAgents.join(', ')} (they cannot read .env)`,
       fix: 'Ask your agent to set it (it runs npm run cirg:mcp -- env and asks first), then quit and reopen the agent. Already done? Quit and reopen the agent.',
     });
   }
   const manual = list.includes('windsurf') ? ['windsurf'] : [];
-  return { agents: list, env, manual, issues };
+  return { agents: list, env, manual, issues, advice };
 }
 
 export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) }) {

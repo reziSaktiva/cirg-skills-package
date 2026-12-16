@@ -82,16 +82,22 @@ export function setAgentEnv(cwd, key, { platform = process.platform, home = os.h
     done.push('apps opened from now on');
     const dir = path.join(home, 'Library', 'LaunchAgents');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, LAUNCH_AGENT), launchAgentPlist(envFile));
+    const plist = path.join(dir, LAUNCH_AGENT);
+    fs.writeFileSync(plist, launchAgentPlist(envFile));
+    // Load it now (replacing an earlier copy); a failure is fine, it still loads at the next login.
+    spawn('/bin/sh', ['-c', 'launchctl bootout "gui/$(id -u)" "$CIRG_PLIST" 2>/dev/null; launchctl bootstrap "gui/$(id -u)" "$CIRG_PLIST"'], { env: { ...childEnv, CIRG_PLIST: plist }, stdio: 'ignore' });
     done.push('after each login');
     writeProfileBlock(path.join(home, '.zprofile'), envFile);
     done.push('agents started in a terminal (~/.zprofile)');
     return { ok: true, done };
   }
-  writeProfileBlock(path.join(home, '.profile'), envFile);
-  done.push('agents started after your next login (~/.profile)');
+  for (const f of linuxProfiles(home)) writeProfileBlock(f, envFile);
+  done.push('agents started after your next login (~/.profile, and ~/.bash_profile if you have one); log out and in again');
   return { ok: true, done };
 }
+
+// bash ignores ~/.profile when ~/.bash_profile exists, so write both then.
+const linuxProfiles = (home) => [path.join(home, '.profile'), ...(fs.existsSync(path.join(home, '.bash_profile')) ? [path.join(home, '.bash_profile')] : [])];
 
 export function removeAgentEnv({ platform = process.platform, home = os.homedir(), spawn = spawnSync } = {}) {
   if (platform === 'win32') {
@@ -100,9 +106,11 @@ export function removeAgentEnv({ platform = process.platform, home = os.homedir(
   }
   if (platform === 'darwin') {
     spawn('launchctl', ['unsetenv', ENV_NAME], { stdio: 'ignore' });
-    fs.rmSync(path.join(home, 'Library', 'LaunchAgents', LAUNCH_AGENT), { force: true });
+    const plist = path.join(home, 'Library', 'LaunchAgents', LAUNCH_AGENT);
+    spawn('/bin/sh', ['-c', 'launchctl bootout "gui/$(id -u)" "$CIRG_PLIST"'], { env: { ...process.env, CIRG_PLIST: plist }, stdio: 'ignore' });
+    fs.rmSync(plist, { force: true });
     removeProfileBlock(path.join(home, '.zprofile'));
     return;
   }
-  removeProfileBlock(path.join(home, '.profile'));
+  for (const f of linuxProfiles(home)) removeProfileBlock(f);
 }

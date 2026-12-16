@@ -79,14 +79,21 @@ const ALIASES = { agents: 'codex' };
 // Agents whose Ahrefs config needs AHREFS_MCP_KEY as an environment variable.
 export const needsEnv = (agents) => [...new Set(agents.map((a) => ALIASES[a] ?? a))].filter((a) => MCP_AGENTS[a]?.env);
 
-// Does this agent's project file have the ahrefs server? (Text check: enough to tell "added" from "missing".)
+// Where each JSON agent keeps its servers (same keys as the installers above).
+const JSON_MAP_KEY = { claude: 'mcpServers', cursor: 'mcpServers', copilot: 'servers', gemini: 'mcpServers', opencode: 'mcp' };
+
+// Does this agent's project file have the ahrefs server? null when it cannot be told (not plain JSON, or no project file).
 export function hasAhrefsMcp(cwd, agent) {
   const spec = MCP_AGENTS[ALIASES[agent] ?? agent];
   if (!spec) return null;
   const file = path.join(cwd, spec.file);
   if (!fs.existsSync(file)) return false;
   const text = fs.readFileSync(file, 'utf8');
-  return spec.file.endsWith('.toml') ? /^\s*\[mcp_servers\.ahrefs\]/m.test(text) : /"ahrefs"\s*:/.test(text);
+  if (spec.file.endsWith('.toml')) return /^\s*\[mcp_servers\.("?)ahrefs\1\]/m.test(text);
+  try {
+    const servers = JSON.parse(text.replace(/^﻿/, ''))?.[JSON_MAP_KEY[ALIASES[agent] ?? agent]];
+    return !!servers && typeof servers === 'object' && 'ahrefs' in servers;
+  } catch { return null; } // not plain JSON: cannot tell, so do not flag it
 }
 
 // The key as saved in .env (not the shell's), to compare with what the agent sees.
