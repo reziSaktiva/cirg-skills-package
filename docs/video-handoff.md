@@ -31,7 +31,7 @@ Examples the admin gave (Air Fryer Garlic Bread, both 1080x1920, 30fps): a 59s r
 
 ## Assumptions checked against real raw footage
 
-Written before any real footage existed. The first and second real runs below checked most of them (1080p, no rotation); the 4K/HEVC speed and rotated phone clips are still open:
+Written before any real footage existed. The first and second real runs below checked most of them (1080p, no rotation). 4K/HEVC speed and rotated phone clips were never checked and are not planned (all footage so far is 1080p).
 
 | Assumption | If wrong |
 | --- | --- |
@@ -113,8 +113,7 @@ Not yet tested on new raw footage: the admin will send a new recipe's raw clips 
 
 ## Next steps
 
-1. **Try footage that is still unchecked**: 4K or HEVC camera files (encode speed) and a rotated phone clip. Real 1080p footage has already gone through the whole flow twice.
-2. **A full run of the finished flow on a new recipe's raw footage**, voice-over included, then fix `references/editing-rules.md` from what the editor says is wrong.
-3. **ElevenLabs key in setup.** The story voice-over needs `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` in `.env`, but the setup form and `cirg doctor` do not ask for or check them yet, so a missing key only shows when `voice` runs. `guides/START-HERE.md` tells editors to ask the team lead.
-4. **Subtitles for a recorded voice-over.** Only a generated voice-over gets subtitles; a recorded `voiceover.m4a` plays without them.
-5. Publish step-by-step images to WordPress (separate task, not part of the video skill).
+1. **A full run of the finished flow on a new recipe's raw footage**, voice-over included, then fix `references/editing-rules.md` from what the editor says is wrong.
+2. **ElevenLabs key in setup.** The story voice-over needs `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` in `.env`, but the setup form and `cirg doctor` do not ask for or check them yet, so a missing key only shows when `voice` runs. `guides/START-HERE.md` tells editors to ask the team lead.
+3. **Subtitles for a recorded voice-over.** Only a generated voice-over gets subtitles; a recorded `voiceover.m4a` plays without them.
+4. Publish step-by-step images to WordPress (separate task, not part of the video skill).
