@@ -1,6 +1,6 @@
 # Start here
 
-Five things you can ask your AI agent to do for Cook It Real Good. Open this folder in your agent (Claude Code, Cursor, Codex and so on) and type the phrase in quotes. Nothing goes live on the website until you press Publish yourself.
+Five things you can ask your AI agent to do for Cook It Real Good. Open this folder in your agent (Claude Code, Cursor, Codex and so on; in an app like T3 Code, the agent inside it) and type the phrase in quotes. Nothing goes live on the website until you press Publish yourself.
 
 ## The usual order for one recipe
 
@@ -35,7 +35,7 @@ Each recipe has one folder name, the focus keyword in lowercase with hyphens (li
 
 You need Notion, Ahrefs, WordPress and (for videos) ElevenLabs details once. Choose one way.
 
-**Way 1: the form (easiest).** Say **"set me up"** (or **"connect wp"**, **"connect notion"**, **"connect ahrefs"**, **"connect elevenlabs"**). A form opens in your agent's chat or in its browser panel. If it can't, your agent gives you a link to open in your browser. Type your keys there and press **Save**. The keys go straight to a file on your computer and are checked with each service first; you never type them in the chat, and your agent is told not to look at the form.
+**Way 1: the form (easiest).** Say **"set me up"** (or **"connect wp"**, **"connect notion"**, **"connect ahrefs"**, **"connect elevenlabs"**). A form opens in your agent's chat or in its browser panel. If it can't, your agent gives you a link to open in your browser. Type your keys there and press **Save**. The keys go straight to a file on your computer, then your agent checks them with each service; you never type them in the chat, and your agent is told not to look at the form.
 
 To see what is ready at any time, ask your agent "is everything ready?".
 
@@ -45,7 +45,7 @@ To see what is ready at any time, ask your agent "is everything ready?".
 cp .env.example .env
 ```
 
-The Ahrefs MCP key comes from the team lead through the password manager. Notion needs a connection with access to the keywords table: follow `NOTION-SETUP.md`. Your WordPress username and application password are your own; the site address is fixed, so there is nothing to type for it. `.env` stays on your computer and is never committed.
+The Ahrefs MCP key comes from the team lead through the password manager. Notion: with Claude Code, Cursor or Codex you just sign in to Notion when your agent asks (say "connect notion"); with another agent, make a connection with access to the keywords table: follow `NOTION-SETUP.md`. Your WordPress username and application password are your own; the site address is fixed, so there is nothing to type for it. `.env` stays on your computer and is never committed.
 
 **The Ahrefs MCP is added for you.** When you install, each agent you chose gets its Ahrefs connection: Claude Code `.mcp.json`, Cursor `.cursor/mcp.json`, VS Code (Copilot) `.vscode/mcp.json`, Codex `.codex/config.toml`, Gemini CLI `.gemini/settings.json`, OpenCode `opencode.json`. No key is written into these files.
 

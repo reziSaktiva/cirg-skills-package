@@ -14,7 +14,8 @@ Usage:
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)
   cirg references fetch [--count N]       Save latest articles and link index to reference/
   cirg keywords check|estimate|run|related|related-save|related-notion|save|notion|lookup  Rank keywords from Ahrefs MCP results, keep them, optionally add to Notion
-  cirg mcp install | ahrefs-header        Connect the Ahrefs MCP for your agent (.mcp.json; the key stays in .env)
+  cirg mcp install | ahrefs-header        Add the Ahrefs MCP (and the Notion MCP for Claude Code, Cursor, Codex) to each agent's MCP file; the Ahrefs key stays in .env
+  cirg notion table <link>                Save which Notion table holds the keywords (for the Notion MCP sign-in)
   cirg mcp env [--remove]                 Set AHREFS_MCP_KEY from .env for agents that cannot read .env (Cursor, Codex, Gemini CLI, OpenCode)
   cirg images plan <folder> | apply [plan] [--only=roles]
                                           Make the 8 branded images from recipe photos
@@ -39,6 +40,7 @@ const COMMANDS = {
   log: () => import('./commands/log.mjs'),
   skills: () => import('./commands/skills.mjs'),
   update: () => import('./commands/update.mjs'),
+  notion: () => import('./commands/notion.mjs'),
 };
 
 export function parseArgs(argv) {

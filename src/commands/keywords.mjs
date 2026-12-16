@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnv } from '../env.mjs';
-import { createNotion } from '../notion.mjs';
+import { createNotion, foundNotion, foundFormat, normalizeId, COLUMNS, RELATED_COLUMN } from '../notion.mjs';
 import { fromAhrefsData } from '../ahrefs-data.mjs';
 import { findChecked, readKeywordList, readResults, saveResults, saveRelatedInResults, keywordFile, RESULT_FILE } from '../keywords/results.mjs';
 import { buildRun, renderRun, splitBatch } from '../keywords/run.mjs';
@@ -12,12 +12,25 @@ import { KEYWORD_RUNS } from '../paths.mjs';
 
 const USAGE = 'Usage: cirg keywords check <list> | estimate <list> | run <list> <ahrefs.json> | related-estimate <list> | related <list> <ahrefs.json> | save <run.json> <decisions.json> | notion <run.json> <decisions.json> | related-save <picks.json> [add|replace] | related-notion <picks.json> [add|replace] | lookup <keyword>';
 
-function need(env, keys) {
-  const missing = keys.filter((k) => !env[k]);
-  if (missing.length) throw new Error(`Missing in .env: ${missing.join(', ')}. Run: npm run cirg:check cirg-keyword-research`);
+// Notion with a token (the CLI reads and writes), or through the agent's Notion MCP when there is no token: the agent
+// reads the rows into a found file, the CLI decides every change from it, and the agent makes the writes.
+function notionAccess(env) {
+  if (!env.NOTION_KEYWORDS_DB) throw new Error('No Notion keywords table yet. Ask the editor for the link of the keywords table, then save it: npm run cirg:notion -- table <link>');
+  return { token: env.NOTION_TOKEN || null, table: normalizeId(env.NOTION_KEYWORDS_DB) };
+}
+const tableUrl = (id) => `https://www.notion.so/${id}`;
+
+// Exit 5 = nothing written: read these rows with your Notion tools, save them to foundFile, then run the same command with --found=<foundFile>.
+function askToRead({ cwd, table, keywords, columns, foundFile }) {
+  out({ via: 'notion-mcp', step: 'read', table: tableUrl(table), foundFile: path.relative(cwd, foundFile).split(path.sep).join('/'), keywords, format: foundFormat({ keywords, columns }) });
+  return 5;
 }
 const readText = (cwd, f) => fs.readFileSync(path.resolve(cwd, f), 'utf8');
 const readJson = (cwd, f) => JSON.parse(readText(cwd, f));
+const readFound = (cwd, f) => {
+  if (typeof f !== 'string') throw new Error('--found needs the path of the found file, written as --found=<foundFile> (put -- before the flags: npm run cirg:keywords -- notion <runFile> <decisions file> --found=<foundFile>)');
+  return readJson(cwd, f);
+};
 const out = (o) => console.log(JSON.stringify(o, null, 2));
 const stampOf = (iso) => iso.replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 
@@ -32,16 +45,17 @@ function runDir(cwd, ahrefsFile, iso) {
   return target;
 }
 
-export default async function keywords({ args, cwd }) {
+export default async function keywords({ args, flags = {}, cwd }) {
   const [sub, file, file2] = args;
 
   // Read one keyword's row from Notion (read only, spends nothing): its numbers and its related keywords.
   if (sub === 'lookup') {
     const keyword = args.slice(1).join(' ').trim();
     if (!keyword) throw new Error(USAGE);
-    const env = loadEnv(cwd);
-    need(env, ['NOTION_TOKEN', 'NOTION_KEYWORDS_DB']);
-    const [row] = await createNotion({ token: env.NOTION_TOKEN }).findByKeyword(env.NOTION_KEYWORDS_DB, keyword);
+    const { token, table } = notionAccess(loadEnv(cwd));
+    // No token: the agent looks the row up itself with its Notion tools (exit 5, nothing read here).
+    if (!token) { out({ via: 'notion-mcp', table: tableUrl(table), keyword, read: [COLUMNS.keyword, COLUMNS.sv, COLUMNS.kd, COLUMNS.country, COLUMNS.note, RELATED_COLUMN].map(([n]) => n) }); return 5; }
+    const [row] = await createNotion({ token }).findByKeyword(table, keyword);
     if (!row) { out({ found: false, keyword }); return 3; }
     out({ found: true, keyword: row.keyword, sv: row.sv, kd: row.kd, country: row.country, note: row.note, related: row.related });
     return 0;
@@ -139,10 +153,18 @@ export default async function keywords({ args, cwd }) {
   // Put the approved keywords into Notion (create or update by Focus Keyword).
   if (sub === 'notion') {
     if (!file || !file2) throw new Error(USAGE);
-    const env = loadEnv(cwd);
-    need(env, ['NOTION_TOKEN', 'NOTION_KEYWORDS_DB']);
+    const { token, table } = notionAccess(loadEnv(cwd));
     const rows = approvedRows(readJson(cwd, file), readJson(cwd, file2));
-    const results = await pushToNotion({ notion: createNotion({ token: env.NOTION_TOKEN }), databaseId: env.NOTION_KEYWORDS_DB, rows });
+    if (!token) {
+      const foundFile = path.join(path.dirname(path.resolve(cwd, file)), 'notion-found.json');
+      if (!flags.found) return askToRead({ cwd, table, keywords: rows.map((r) => r.keyword), columns: Object.values(COLUMNS), foundFile });
+      const notion = foundNotion(readFound(cwd, flags.found));
+      const results = await pushToNotion({ notion, databaseId: table, rows });
+      // Nothing is written yet: the agent makes each write, then reports Created / Updated from `writes`.
+      out({ via: 'notion-mcp', step: 'write', table: tableUrl(table), writes: notion.writes, results: results.map((r) => ({ ...r, result: r.result.startsWith('Failed') ? r.result : `To ${r.result === 'Created' ? 'create' : 'update'}` })) });
+      return results.some((r) => r.result.startsWith('Failed')) ? 1 : 0;
+    }
+    const results = await pushToNotion({ notion: createNotion({ token }), databaseId: table, rows });
     out(results);
     return results.some((r) => r.result.startsWith('Failed')) ? 1 : 0;
   }
@@ -161,10 +183,17 @@ export default async function keywords({ args, cwd }) {
   if (sub === 'related-notion') {
     if (!file) throw new Error(USAGE);
     if (file2 && !['add', 'replace'].includes(file2)) throw new Error(USAGE);
-    const env = loadEnv(cwd);
-    need(env, ['NOTION_TOKEN', 'NOTION_KEYWORDS_DB']);
-    const res = await saveRelated({ notion: createNotion({ token: env.NOTION_TOKEN }), databaseId: env.NOTION_KEYWORDS_DB, picks: readJson(cwd, file), mode: file2 });
-    out(res);
+    const { token, table } = notionAccess(loadEnv(cwd));
+    const picks = readJson(cwd, file);
+    let notion;
+    if (token) notion = createNotion({ token });
+    else {
+      const foundFile = path.join(path.dirname(path.resolve(cwd, file)), 'notion-found-related.json');
+      if (!flags.found) return askToRead({ cwd, table, keywords: Object.keys(picks), columns: [COLUMNS.keyword, COLUMNS.note, RELATED_COLUMN], foundFile });
+      notion = foundNotion(readFound(cwd, flags.found));
+    }
+    const res = await saveRelated({ notion, databaseId: table, picks, mode: file2 });
+    out(token ? res : { via: 'notion-mcp', step: res.needsChoice.length ? 'choose' : 'write', table: tableUrl(table), writes: notion.writes, ...res });
     if (res.needsChoice.length) return 4;
     return res.results.some((r) => r.result.startsWith('Failed')) ? 1 : 0;
   }

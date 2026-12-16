@@ -95,3 +95,67 @@ export function parseRow(page) {
     related: splitRelated(plain(p[RELATED_COLUMN[0]]?.rich_text)),
   };
 }
+
+// Notion through the agent's Notion MCP (the editor signed in; no token here). The CLI cannot call Notion then, so:
+// the agent reads the table and the rows into a "found" file, this client answers from that file and records each
+// write instead of sending it, and the agent makes those writes with its Notion tools. The rules stay in one place.
+//   found = { columns: { "<column>": "title|number|multi_select|text" }, countryOptions: [..],
+//             rows: { "<keyword>": null | { page, "<column>": value, ... } } }
+const MCP_TYPES = { text: 'rich_text', rich_text: 'rich_text', title: 'title', number: 'number', multi_select: 'multi_select', select: 'select' };
+const normKey = (t) => String(t).trim().replace(/\s+/g, ' ').toLowerCase();
+
+// The columns and the keywords the agent has to read, for `foundFormat`.
+export function foundFormat({ keywords, columns }) {
+  return {
+    columns: Object.fromEntries(columns.map(([name, type]) => [name, type === 'rich_text' ? 'text' : type])),
+    countryOptions: columns.some(([n]) => n === COLUMNS.country[0]) ? ['<every option of the Country column>'] : undefined,
+    rows: Object.fromEntries(keywords.map((k) => [k, { page: '<page URL or ID>', '...': '<the columns above, as they are now>' }])),
+  };
+}
+
+export function foundNotion(found) {
+  if (!found || typeof found !== 'object' || !found.columns || !found.rows) throw new Error('The found file needs "columns" and "rows" (see the format the first run printed).');
+  for (const [k, v] of Object.entries(found.rows)) {
+    if (v !== null && (typeof v !== 'object' || !v.page)) throw new Error(`The row for "${k}" in the found file needs its "page" (URL or ID), or null when the table has no such row.`);
+  }
+  const rows = new Map(Object.entries(found.rows).map(([k, v]) => [normKey(k), v]));
+  const writes = [];
+  const plainOf = (rich) => (rich ?? []).map((t) => t.plain_text ?? t.text?.content ?? '').join('');
+  const simple = (props) => Object.fromEntries(Object.entries(props).map(([name, v]) => [name,
+    v.title ? plainOf(v.title) : v.rich_text ? plainOf(v.rich_text) : v.multi_select ? v.multi_select.map((o) => o.name) : v.number ?? null]));
+  const list = (v) => (Array.isArray(v) ? v.map(String) : v ? String(v).split(/\s*[,+]\s*/).filter(Boolean) : []);
+  const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
+  return {
+    writes,
+    async getDatabase() {
+      const properties = {};
+      for (const [name, type] of Object.entries(found.columns)) {
+        const t = MCP_TYPES[type] ?? type;
+        properties[name] = { type: t, ...(t === 'multi_select' ? { multi_select: { options: (name === COLUMNS.country[0] ? found.countryOptions ?? [] : []).map((n) => ({ name: n })) } } : {}) };
+      }
+      return { properties };
+    },
+    async findByKeyword(_db, keyword) {
+      if (!rows.has(normKey(keyword))) throw new Error(`"${keyword}" is not in the found file. Look it up in Notion and add it (null when there is no row)`);
+      const r = rows.get(normKey(keyword));
+      if (!r) return [];
+      const note = String(r[COLUMNS.note[0]] ?? '');
+      return [{
+        pageId: r.page, keyword: String(r[COLUMNS.keyword[0]] ?? keyword).trim(),
+        kd: num(r[COLUMNS.kd[0]]), sv: num(r[COLUMNS.sv[0]]), country: list(r[COLUMNS.country[0]]),
+        noteRich: note ? [{ plain_text: note }] : [], note,
+        related: splitRelated(String(r[RELATED_COLUMN[0]] ?? '')),
+      }];
+    },
+    async updatePage(page, properties) {
+      const keyword = Object.entries(found.rows).find(([, r]) => r?.page === page)?.[0];
+      writes.push({ keyword, action: 'update', page, set: simple(properties) });
+      return {};
+    },
+    async createPage(_db, properties) {
+      const set = simple(properties);
+      writes.push({ keyword: set[COLUMNS.keyword[0]], action: 'create', set });
+      return {};
+    },
+  };
+}

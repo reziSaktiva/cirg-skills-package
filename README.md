@@ -4,11 +4,11 @@ One npm package with the skills and the CLI for the CIRG editorial team. Decisio
 
 ## Install and start using the skills
 
-For editors. About 15 minutes the first time. You need a Mac or Windows computer and an AI agent: Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf or OpenCode. Five skills are installed: keyword research, recipe draft, image edit, video edit and setup.
+For editors. About 15 minutes the first time. You need a Mac or Windows computer (Linux works, best effort) and an AI agent: Claude Code, Cursor or Codex (tested every release), or Gemini CLI, GitHub Copilot, Windsurf, OpenCode or Amp. Apps that run agents for you (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban) work too: setup is for the agent inside them. Five skills are installed: keyword research, recipe draft, image edit, video edit and setup.
 
 ### Easiest: let your AI agent install everything
 
-1. Make an empty folder called `cirg-work` and open it in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode or similar).
+1. Make an empty folder called `cirg-work` and open it in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode, Amp or similar).
 2. Paste this prompt into the agent and send it:
 
 ```text
@@ -56,13 +56,13 @@ The skills go into `.agents/skills` (read by Codex, Cursor, Gemini CLI, Copilot,
 
 1. Open the **cirg-work** folder in your agent.
 2. Type **set me up** (any agent), or pick `cirg-setup` from the skills list or type `/cirg-setup` if your agent supports it.
-3. The agent asks which jobs you do, runs the doctor, then shows one form in the chat for the accounts those jobs need that are not connected. Fill in what you have, press Connect, then Send. The agent saves and checks them for you; no terminal needed.
+3. The agent asks which jobs you do, runs the doctor, then shows one form for the accounts those jobs need that are not connected. Fill in what you have and press Save. The agent then checks them for you; no terminal needed.
 4. When the doctor says **READY** for your jobs, you can use those skills (see below). Jobs you did not choose show as "not set up"; say "I also do videos" (or another job) to add one. If it says **NOT READY**, it names the one thing to fix; fix it and run `npm run cirg:doctor` again.
 
 You need:
 
 - Your own WordPress username and an application password (wp-admin, Users, your profile, Application Passwords, name it "cirg", Add; shown once). The site address is fixed to `https://wp.cookitrealgood.com`, so there is no URL to type.
-- A Notion connection with access to the keywords table, step by step in `guides/NOTION-SETUP.md`.
+- Notion: with Claude Code, Cursor or Codex, a Notion account that can open the keywords table (you sign in once when the agent asks). With other agents, a Notion connection with access to the table, step by step in `guides/NOTION-SETUP.md`.
 - The Ahrefs MCP key from the team lead, through the password manager.
 - The ElevenLabs API key and the brand voice ID from the team lead (only for the story's voice-over).
 
@@ -70,7 +70,7 @@ Without an agent: copy `.env.example` to `.env` and fill it in. Then run `npm ru
 
 ### Use them
 
-Ask Claude in the **cirg-work** folder:
+Ask your agent in the **cirg-work** folder:
 
 - "do keyword research" (then send your keywords, typed or as a CSV)
 - "draft a post for this recipe" (then send the recipe document)
@@ -79,7 +79,7 @@ Ask Claude in the **cirg-work** folder:
 
 ### Updating
 
-When the team lead announces a new version, run the command from step 2 again in the same folder. Your passwords stay.
+Say "update cirg" to your agent (or run `npm run cirg:update`). The doctor tells you when a new version exists. Your passwords and work stay; quit and reopen the agent after.
 
 ### If something goes wrong
 
@@ -93,10 +93,11 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | `npm run cirg:auth -- --widget [names] [--out=path]`, `--serve [names]`, `--watch [names]`, `--paste [names]`; flags go after `--` | done (`--widget` prints the keys form; the editor types the keys and presses Save, nothing goes to the chat; `--serve` runs the form on 127.0.0.1 and saves without the clipboard; `--watch` (or `--paste`) reads the clipboard, writes `.env`, clears the clipboard and prints only ✓/✗; the doctor then checks the keys (`--verify` checks each service first)) |
 | `cirg doctor [--offline] [--json]` | done (READY / NOT READY for each chosen skill, one fix per problem; exits 1 when a chosen skill is not ready; never prints values) |
 | `cirg skills [choose <jobs>]` | done (saves the editor's jobs, `keywords`, `recipe`, `images`, `videos` or `all`, in `cirg.json`; nothing chosen means every skill) |
-| `cirg mcp install [agents]`, `cirg mcp env [--remove]` | done (`install` adds the Ahrefs MCP to each agent's project file, never the key; `env` saves `AHREFS_MCP_KEY` from `.env` for Cursor, Codex, Gemini CLI and OpenCode: a Windows user variable, or on macOS `launchctl` plus a login item and `~/.zprofile` that read `.env`) |
+| `cirg mcp install [agents]`, `cirg mcp env [--remove]` | done (`install` adds the Ahrefs MCP to each agent's project file, never the key, and Notion's own MCP for Claude Code, Cursor and Codex; `env` saves `AHREFS_MCP_KEY` from `.env` for Cursor, Codex, Gemini CLI and OpenCode: a Windows user variable, or on macOS `launchctl` plus a login item and `~/.zprofile` that read `.env`) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |
 | `cirg keywords check` / `run` / `related` / `related-save` / `related-notion` / `save` / `notion` | built, not tried against a live Ahrefs MCP key (ADR 0016, 0022) |
+| `cirg notion table <link>`, `keywords notion` / `related-notion` / `lookup` without `NOTION_TOKEN` | built: the agent reads and writes with Notion's MCP (sign-in, no secret) and the CLI decides each value from a found file; not yet tried in a real Claude Code, Cursor or Codex sign-in |
 | `cirg images plan <folder>` / `apply [plan] [--only=roles]` | done, tuned against the chocolate fudge cake examples; not yet tried with real source photos |
 | `cirg video plan <folder>` / `voice <plan> [--only=story,reel] [--tool=fish]` / `frames [plan] [--rendered]` / `apply [plan] [--only=reel,story]` | done: reel and story (captions, music, voice-over, subtitles, steadying), tested on generated clips and real 1080p footage. See `docs/video-handoff.md` |
 | `cirg log add <skill>` / `log images <folder>` | done. Each skill writes a row to `logs/<keywords\|images\|videos\|draft-recipe>/log.md` (local to the editor, gitignored; init makes the folders). The video skill logs one row per video (`log add videos --type=reel\|story`) |
