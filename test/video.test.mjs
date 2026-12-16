@@ -6,7 +6,7 @@ import path from 'node:path';
 import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
 import { buildPlan, findFootageFolders, keepsSound, listClips, listMusic, needsMusic, planDuration, recipeSlug, strayClipFolders, validatePlan, voiceoverName } from '../src/video/plan.mjs';
 import { gammaFor, resolveCrop, segmentArgs, swipeFilter } from '../src/video/render.mjs';
-import { detectMotion, STEADY, readMotion, shakeOf, steadySettings } from '../src/video/steady.mjs';
+import { STEADY, readMotion, shakeOf, steadySettings } from '../src/video/steady.mjs';
 import { isWebsite, renderCaption } from '../src/video/captions.mjs';
 import { FALLBACK, captionFonts } from '../src/video/fonts.mjs';
 import { cameraMoves, isJolt } from '../src/video/shake.mjs';
@@ -336,21 +336,8 @@ test('a shaky shot is found on its raw clip and steadied before the join; a trip
   plan.outputs.reel.segments = [{ angle: 'side', file: 'a.mp4', subject: 'food', start: 0.5, end: 2 }, { angle: 'side', file: 'b.mp4', subject: 'food', start: 0, end: 1.5 }];
   plan.outputs.reel.music = listMusic()[0];
   fs.writeFileSync(planFile, JSON.stringify(plan));
-  // DEBUG (temporary): what the stabiliser sees on this runner.
-  {
-    const ver = await runFfmpeg(['-f', 'lavfi', '-i', 'nullsrc=s=16x16', '-frames:v', '1', '-f', 'null', '-']);
-    const vs = await runFfmpeg(['-f', 'lavfi', '-i', 'nullsrc=s=16x16', '-frames:v', '1', '-vf', 'vidstabdetect=result=dbg2.trf', '-f', 'null', '-']);
-    console.log('DBG ffmpeg:', (ver.stderr || '').split('\n')[0], '| platform', process.platform, process.arch, '| cpus', os.cpus().length, '| node', process.version);
-    console.log('DBG vidstab:', (vs.stderr || '').split('\n').slice(0, 2).join(' / '));
-    const trf = path.join(cwd, 'dbg.trf');
-    const m = await detectMotion(path.join(dir, 'a.mp4'), { width: 640, height: 360, left: 0, top: 0 }, 0.5, 1.5, trf);
-    const sc = 1080 / 640;
-    console.log('DBG motion frames:', m.steps.length, 'shake', JSON.stringify(shakeOf(m.steps, 30, { scale: sc })), 'first3', JSON.stringify(m.steps.slice(0, 3)));
-    console.log('DBG trf head:', JSON.stringify(fs.readFileSync(trf, 'utf8').split('\n').slice(0, 4)));
-  }
   const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel' }, cwd }));
   assert.equal(ap.code, 0, ap.out);
-  console.log('DBG steadied:', JSON.stringify(JSON.parse(ap.out)[0].written[0].steadied));
   const w = JSON.parse(ap.out)[0].written[0];
   assert.equal(w.steadied?.length, 1, ap.out);
   assert.equal(w.steadied[0].segment, 1, 'only the wobbly shot is steadied');
