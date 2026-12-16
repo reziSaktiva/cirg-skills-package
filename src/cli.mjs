@@ -1,7 +1,7 @@
 const HELP = `cirg: Cook It Real Good admin CLI
 
 Usage:
-  cirg init [--agent auto|all|claude,cursor,...]   Install skills into this folder
+  cirg init [--agent auto|all|claude,codex,...]    Install skills into .agents/skills and .claude/skills; --agent picks rules files and MCP config
   cirg auth --widget [names] [--file]     The keys form (HTML) for the agent to show; --file saves it as a page and prints its address (--open also opens the default browser)
   cirg auth --serve [names] [--open]      Serve the keys form on 127.0.0.1 and print a one-time link; Save writes .env directly (no clipboard)
   cirg auth --watch [names] [--verify]    Wait for the form's Save, then save like --paste (run in the background while the form is shown)

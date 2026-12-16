@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { removeRetiredSkills, installSkills, installCli, installSkillsInteractive, skillsInstalled, shellArg, copyEnvExample, copyGuides, createWorkFolders } from '../src/commands/init.mjs';
+import { removeOldSkillCopies, resolveAgents, installSkills, installCli, skillsInstalled, copyEnvExample, copyGuides, createWorkFolders } from '../src/commands/init.mjs';
 import auth, { describeServices, authFromEnv } from '../src/commands/auth.mjs';
 import { SERVICES } from '../src/services.mjs';
 
@@ -18,26 +18,43 @@ test('init copies skills to .claude/skills', () => {
   assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-image-edit/assets/fonts/Lovelo-Black.otf')));
 });
 
-test('init auto-detects agent folders and supports lists and all', () => {
+test('init always installs into .agents/skills and .claude/skills, whatever the agent', () => {
+  for (const agent of ['claude', 'cursor', 'codex', 'all']) {
+    const d = tmp();
+    const { targets } = installSkills(d, agent);
+    assert.deepEqual(targets, ['.agents/skills', '.claude/skills']);
+    for (const t of targets) assert.ok(fs.existsSync(path.join(d, t, 'cirg-setup/SKILL.md')), `${agent}: ${t}`);
+    for (const t of ['.cursor/skills', '.gemini/skills', '.github/skills', '.windsurf/skills', '.opencode/skills']) assert.ok(!fs.existsSync(path.join(d, t)), `${agent}: no ${t}`);
+  }
+});
+
+test('--agent takes real agent names and aliases; auto detects the agents already set up', () => {
+  assert.deepEqual(resolveAgents(tmp(), 'Codex, cursor'), ['codex', 'cursor']);
+  assert.deepEqual(resolveAgents(tmp(), 'agents,claude-code,vscode,devin'), ['codex', 'claude', 'copilot', 'windsurf']);
+  assert.deepEqual(resolveAgents(tmp(), 'codex,agents'), ['codex'], 'duplicates collapse');
+  assert.ok(resolveAgents(tmp(), 'all').includes('amp'));
+  assert.deepEqual(resolveAgents(tmp()), ['claude'], 'nothing found: Claude');
   const d = tmp();
   fs.mkdirSync(path.join(d, '.cursor'));
-  installSkills(d);
-  assert.ok(fs.existsSync(path.join(d, '.cursor/skills/cirg-setup/SKILL.md')));
-  assert.ok(!fs.existsSync(path.join(d, '.claude/skills')));
-  const e = tmp();
-  installSkills(e);
-  assert.ok(fs.existsSync(path.join(e, '.claude/skills/cirg-setup/SKILL.md')));
-  assert.ok(!fs.existsSync(path.join(e, '.agents')));
-  const h = tmp();
-  fs.mkdirSync(path.join(h, '.github/skills'), { recursive: true });
-  installSkills(h);
-  assert.ok(fs.existsSync(path.join(h, '.github/skills/cirg-setup/SKILL.md')));
-  const f = tmp();
-  installSkills(f, 'claude,gemini');
-  assert.ok(fs.existsSync(path.join(f, '.gemini/skills/cirg-setup/SKILL.md')));
-  const g = tmp();
-  installSkills(g, 'all');
-  for (const t of ['.github/skills', '.windsurf/skills', '.opencode/skills']) assert.ok(fs.existsSync(path.join(g, t, 'cirg-setup/SKILL.md')));
+  fs.mkdirSync(path.join(d, '.codex'));
+  assert.deepEqual(resolveAgents(d), ['codex', 'cursor']);
+  installSkills(d, 'cursor');
+  assert.deepEqual(resolveAgents(d), ['codex', 'cursor'], 'the .claude and .agents folders init makes do not count as agents');
+});
+
+test('init removes our skills from the old per-agent folders and keeps the user\'s own skills', () => {
+  const d = tmp();
+  for (const dir of ['.cursor/skills', '.gemini/skills']) {
+    fs.mkdirSync(path.join(d, dir, 'cirg-setup'), { recursive: true });
+    fs.writeFileSync(path.join(d, dir, 'cirg-setup/SKILL.md'), 'old');
+  }
+  fs.mkdirSync(path.join(d, '.cursor/skills/my-skill'), { recursive: true });
+  const { removed } = installSkills(d, 'cursor');
+  assert.deepEqual(removed, ['.cursor/skills', '.gemini/skills']);
+  assert.ok(!fs.existsSync(path.join(d, '.cursor/skills/cirg-setup')));
+  assert.ok(fs.existsSync(path.join(d, '.cursor/skills/my-skill')), 'not ours: kept');
+  assert.ok(!fs.existsSync(path.join(d, '.gemini/skills')), 'empty folder removed');
+  assert.deepEqual(removeOldSkillCopies(d, ['cirg-setup']), [], 'nothing left to remove');
 });
 
 test('init rejects unknown agent', () => {
@@ -146,18 +163,9 @@ test('only cirg skills ship: no third-party skills in skills/ or the install', (
   assert.deepEqual(installed.sort(), names.sort());
 });
 
-test('interactive install: pinned args, quoted path on Windows, lock cleanup, failure and cancel detection', () => {
+test('skillsInstalled sees the skills in an agent folder', () => {
   const d = tmp();
-  let call;
-  const spawn = (cmd, args, opts) => { call = { cmd, args, opts }; fs.writeFileSync(path.join(opts.cwd, 'skills-lock.json'), '{}'); return { status: 0 }; };
-  assert.equal(installSkillsInteractive(d, { spawn, platform: 'win32' }), true);
-  assert.match(call.args[1], /^skills@\d+\.\d+\.\d+$/);
-  assert.match(call.args[3], /^".*"$/);
-  assert.equal(call.opts.shell, true);
-  assert.ok(!fs.existsSync(path.join(d, 'skills-lock.json')), 'lock created by the run is removed');
-  assert.equal(installSkillsInteractive(tmp(), { spawn: () => ({ status: 1 }) }), false);
-  assert.equal(shellArg('/a b', 'darwin'), '/a b');
-  assert.equal(skillsInstalled(tmp()), false);
+  assert.equal(skillsInstalled(d), false);
   installSkills(d, 'cursor');
   assert.equal(skillsInstalled(d), true);
 });
@@ -221,14 +229,13 @@ test('installCli: invalid package.json gives a clear failure and keeps the file;
 
 test('an upgrade removes the old cirg-recipe-draft folder in every agent folder', () => {
   const d = tmp();
-  for (const dir of ['.claude/skills', '.agents/skills']) {
+  for (const dir of ['.claude/skills', '.agents/skills', '.windsurf/skills']) {
     fs.mkdirSync(path.join(d, dir, 'cirg-recipe-draft'), { recursive: true });
     fs.writeFileSync(path.join(d, dir, 'cirg-recipe-draft/SKILL.md'), 'old');
   }
   installSkills(d, 'claude');
   assert.ok(!fs.existsSync(path.join(d, '.claude/skills/cirg-recipe-draft')));
   assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-create-recipe-draft/SKILL.md')));
-  assert.ok(fs.existsSync(path.join(d, '.agents/skills/cirg-recipe-draft')), 'only the chosen agent is touched by installSkills');
-  removeRetiredSkills(d);
   assert.ok(!fs.existsSync(path.join(d, '.agents/skills/cirg-recipe-draft')));
+  assert.ok(!fs.existsSync(path.join(d, '.windsurf/skills/cirg-recipe-draft')));
 });

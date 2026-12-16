@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { doctor, format } from '../src/commands/doctor.mjs';
 import { installAgentFiles, writeManaged } from '../src/agent-files.mjs';
 import init from '../src/commands/init.mjs';
@@ -85,6 +86,15 @@ test('an existing Cursor rule without front matter gets always-on front matter',
   const t = fs.readFileSync(path.join(d, '.cursor/rules/cirg.mdc'), 'utf8');
   assert.match(t, /^---\n[\s\S]*alwaysApply: true/);
   assert.match(t, /my rule/);
+});
+
+test('init refuses to run inside the package itself and changes nothing there', async () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const err = console.error;
+  console.error = () => {};
+  try { assert.equal(await init({ flags: { agent: 'codex', 'no-install': true }, cwd: root }), 1); } finally { console.error = err; }
+  assert.ok(!fs.existsSync(path.join(root, '.codex')));
+  assert.ok(!fs.existsSync(path.join(root, '.agents/skills/cirg-setup')));
 });
 
 test('init --agent writes AGENTS.md and only the chosen pointer files, and keeps user content on re-run', async () => {
