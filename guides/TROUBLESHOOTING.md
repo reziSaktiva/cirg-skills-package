@@ -13,7 +13,8 @@ Find what you see, do the fix. For anything else, tell your agent **"set me up"*
 | Not sure what is wrong | Run `npm run cirg:doctor`. It says READY or NOT READY for each job you chose and what to do |
 | Doctor says "Ahrefs key not set" or "out of date" for Cursor, Codex, Gemini CLI or OpenCode | Say "save my Ahrefs key for my agents": the agent runs `npm run cirg:mcp -- env`. Then quit and reopen the agent. Already done? Quit and reopen the agent (it only sees the key after a restart) |
 | A skill shows "not set up (not chosen)" | You did not pick that job in setup. Say "I also do <job>" and the agent adds it and connects what it needs |
-| Notion says it cannot see the table | Add the connection to the table: `NOTION-SETUP.md`, step 3 |
+| Notion says it cannot see the table | Add the connection to the table: `NOTION-SETUP.md`, step 3. Signed in to Notion in your agent instead? Your own Notion account must be able to open the table: ask the team lead to share it with you |
+| The agent cannot use Notion after you signed in | Quit and reopen the agent, then say "connect notion" again. Codex: the agent runs `codex mcp login notion`. Claude Code: type `/mcp`, pick `notion`, Authenticate |
 | `Missing script: "cirg:check"` (or any `cirg:` script) or `cirg: not found` when a skill runs | Run the install command again in this folder |
 | The skills menu closed and nothing was installed | Run the install command again and press space to select your agent, then Enter |
 | The agent does not list the cirg skills | Make sure you opened the work folder in the agent and picked that agent in the menu. Run the install command again if unsure |

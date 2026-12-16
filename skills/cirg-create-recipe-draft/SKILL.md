@@ -52,7 +52,7 @@ The editor gives, in the message or in the final recipe package (a md, docx or p
 | Input | Required | Where to look, in this order |
 | --- | --- | --- |
 | Final recipe | yes | The message or the attached file (`references/example-input.md` shows the layout). |
-| Focus keyword | yes | 1. the message, 2. the recipe document, 3. the keyword research files (an `approved` line for the dish in `output/keywords-research.md`, with its full row in `projects/<recipe>/keyword.md`), 4. Notion: run `npm run cirg:keywords lookup "<dish name>"` (read-only; exit code 3 and `found: false` mean no row; skip when Notion is not `ready`), 5. ask. |
+| Focus keyword | yes | 1. the message, 2. the recipe document, 3. the keyword research files (an `approved` line for the dish in `output/keywords-research.md`, with its full row in `projects/<recipe>/keyword.md`), 4. Notion: run `npm run cirg:keywords lookup "<dish name>"` (read-only; exit code 3 and `found: false` mean no row; skip when Notion is not `ready`; exit code 5 with `"via": "notion-mcp"` means look the row up yourself in its `table` with your Notion tools, reading only the columns in `read`), 5. ask. |
 | Related keywords | yes | Same order. `projects/<recipe>/keyword.md` keeps them in its "related keywords" row, and the `lookup` result has `related` (the Notion column "Related Keywords"). Both come from the keyword research skill, where the editor picked them. If both are empty, none are stored: ask. |
 | Recommended internal links | no | The message or document. |
 | Recommended external links | no | The message or document. |

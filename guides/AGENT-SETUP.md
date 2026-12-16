@@ -91,7 +91,7 @@ Ask which jobs the user does (clickable, more than one allowed): keyword researc
 
 Use the `cirg-setup` skill. It walks through only the accounts the chosen jobs use (Notion, Ahrefs, WordPress, ElevenLabs), one at a time.
 
-- For Notion, point the user to `guides/NOTION-SETUP.md` (create a connection and share the keywords table with it).
+- For Notion, Claude Code, Cursor and Codex use Notion's own MCP sign-in (no secret): ask for the keywords table's link, save it with `npm run cirg:notion -- table <link>`, and have the user sign in once (the `cirg-setup` skill has the steps). Other agents: point the user to `guides/NOTION-SETUP.md` (create a connection and share the keywords table with it).
 - Secrets go only through the keys form (one platform, or all at once). The form sends nothing to the chat: the person types the keys, presses **Save**, and a local command writes `.env`. Use the first way your app supports, and go down only when one does not work:
   1. **Widget tool** (Claude apps `show_widget`; call its `read_me` first): start `npm run cirg:auth -- --watch <services>` in the background (for example `wp notion`; no name means every account the chosen jobs use), run `npm run cirg:auth -- --widget <services>` and show the printed HTML unchanged.
   2. **HTML file in the chat** (Cursor and Grok Build visualizations): the same `--watch`, then `npm run cirg:auth -- --widget <services> --out=visualizations/connect-accounts.html` (it creates the folder; never retype the HTML) and point your reply at that file.

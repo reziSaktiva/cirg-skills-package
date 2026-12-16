@@ -1,5 +1,7 @@
 # Connect Notion (about 5 minutes)
 
+**Using Claude Code, Cursor or Codex? You can skip this page.** Say "connect notion": your agent asks for the link of the keywords table and has you sign in to Notion once (click **Allow** in the browser). Nothing to create or share, as long as your own Notion account can open the table. Use the steps below only with another agent, or if the sign-in does not work.
+
 The keyword research skill reads and updates the keywords table in Notion. Notion only lets a tool see a table when you create a **connection** (an "integration") and add it to that table. Do the three steps below. Your agent does not need to see any of these values: you type them into the form your agent shows (say "connect notion").
 
 If your team lead already gave you a Notion secret through the password manager, skip step 1 and 2, but still do step 3 and 4 (the table must have the connection added).

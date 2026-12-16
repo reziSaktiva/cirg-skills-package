@@ -62,7 +62,7 @@ The skills go into `.agents/skills` (read by Codex, Cursor, Gemini CLI, Copilot,
 You need:
 
 - Your own WordPress username and an application password (wp-admin, Users, your profile, Application Passwords, name it "cirg", Add; shown once). The site address is fixed to `https://wp.cookitrealgood.com`, so there is no URL to type.
-- A Notion connection with access to the keywords table, step by step in `guides/NOTION-SETUP.md`.
+- Notion: with Claude Code, Cursor or Codex, a Notion account that can open the keywords table (you sign in once when the agent asks). With other agents, a Notion connection with access to the table, step by step in `guides/NOTION-SETUP.md`.
 - The Ahrefs MCP key from the team lead, through the password manager.
 - The ElevenLabs API key and the brand voice ID from the team lead (only for the story's voice-over).
 
@@ -93,10 +93,11 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | `npm run cirg:auth -- --widget [names] [--out=path]`, `--serve [names]`, `--watch [names]`, `--paste [names]`; flags go after `--` | done (`--widget` prints the keys form; the editor types the keys and presses Save, nothing goes to the chat; `--serve` runs the form on 127.0.0.1 and saves without the clipboard; `--watch` (or `--paste`) reads the clipboard, writes `.env`, clears the clipboard and prints only ✓/✗; the doctor then checks the keys (`--verify` checks each service first)) |
 | `cirg doctor [--offline] [--json]` | done (READY / NOT READY for each chosen skill, one fix per problem; exits 1 when a chosen skill is not ready; never prints values) |
 | `cirg skills [choose <jobs>]` | done (saves the editor's jobs, `keywords`, `recipe`, `images`, `videos` or `all`, in `cirg.json`; nothing chosen means every skill) |
-| `cirg mcp install [agents]`, `cirg mcp env [--remove]` | done (`install` adds the Ahrefs MCP to each agent's project file, never the key; `env` saves `AHREFS_MCP_KEY` from `.env` for Cursor, Codex, Gemini CLI and OpenCode: a Windows user variable, or on macOS `launchctl` plus a login item and `~/.zprofile` that read `.env`) |
+| `cirg mcp install [agents]`, `cirg mcp env [--remove]` | done (`install` adds the Ahrefs MCP to each agent's project file, never the key, and Notion's own MCP for Claude Code, Cursor and Codex; `env` saves `AHREFS_MCP_KEY` from `.env` for Cursor, Codex, Gemini CLI and OpenCode: a Windows user variable, or on macOS `launchctl` plus a login item and `~/.zprofile` that read `.env`) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |
 | `cirg keywords check` / `run` / `related` / `related-save` / `related-notion` / `save` / `notion` | built, not tried against a live Ahrefs MCP key (ADR 0016, 0022) |
+| `cirg notion table <link>`, `keywords notion` / `related-notion` / `lookup` without `NOTION_TOKEN` | built: the agent reads and writes with Notion's MCP (sign-in, no secret) and the CLI decides each value from a found file; not yet tried in a real Claude Code, Cursor or Codex sign-in |
 | `cirg images plan <folder>` / `apply [plan] [--only=roles]` | done, tuned against the chocolate fudge cake examples; not yet tried with real source photos |
 | `cirg video plan <folder>` / `voice <plan> [--only=story,reel] [--tool=fish]` / `frames [plan] [--rendered]` / `apply [plan] [--only=reel,story]` | done: reel and story (captions, music, voice-over, subtitles, steadying), tested on generated clips and real 1080p footage. See `docs/video-handoff.md` |
 | `cirg log add <skill>` / `log images <folder>` | done. Each skill writes a row to `logs/<keywords\|images\|videos\|draft-recipe>/log.md` (local to the editor, gitignored; init makes the folders). The video skill logs one row per video (`log add videos --type=reel\|story`) |

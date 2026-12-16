@@ -45,7 +45,7 @@ To see what is ready at any time, ask your agent "is everything ready?".
 cp .env.example .env
 ```
 
-The Ahrefs MCP key comes from the team lead through the password manager. Notion needs a connection with access to the keywords table: follow `NOTION-SETUP.md`. Your WordPress username and application password are your own; the site address is fixed, so there is nothing to type for it. `.env` stays on your computer and is never committed.
+The Ahrefs MCP key comes from the team lead through the password manager. Notion: with Claude Code, Cursor or Codex you just sign in to Notion when your agent asks (say "connect notion"); with another agent, make a connection with access to the keywords table: follow `NOTION-SETUP.md`. Your WordPress username and application password are your own; the site address is fixed, so there is nothing to type for it. `.env` stays on your computer and is never committed.
 
 **The Ahrefs MCP is added for you.** When you install, each agent you chose gets its Ahrefs connection: Claude Code `.mcp.json`, Cursor `.cursor/mcp.json`, VS Code (Copilot) `.vscode/mcp.json`, Codex `.codex/config.toml`, Gemini CLI `.gemini/settings.json`, OpenCode `opencode.json`. No key is written into these files.
 

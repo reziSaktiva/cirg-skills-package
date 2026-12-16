@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ensureGitignore } from '../env.mjs';
 import { installAgentFiles } from '../agent-files.mjs';
-import { installAhrefsMcpFor } from './mcp.mjs';
+import { installAhrefsMcpFor, installNotionMcpFor } from './mcp.mjs';
 import { LOG_SKILLS, ensureLog } from './log.mjs';
 import { readAgents, writeConfig } from '../chosen.mjs';
 import { releaseUrl, LATEST_URL, ownVersion } from '../release.mjs';
@@ -67,6 +67,7 @@ export const CIRG_SCRIPTS = {
   'cirg:references': 'cirg references',
   'cirg:keywords': 'cirg keywords',
   'cirg:mcp': 'cirg mcp',
+  'cirg:notion': 'cirg notion',
   'cirg:images': 'cirg images',
   'cirg:video': 'cirg video',
   'cirg:wp': 'cirg wp',
@@ -261,6 +262,7 @@ export default async function init({ flags, cwd }) {
   const agentFiles = installAgentFiles(cwd, chosen);
   const denied = chosen.includes('claude') ? installEnvDeny(cwd) : null;
   const mcpDone = installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'created' || m.result === 'updated');
+  const notionDone = installNotionMcpFor(cwd, chosen).filter((m) => m.result === 'created' || m.result === 'updated');
   const envCopied = copyEnvExample(cwd);
   const guidesCopied = copyGuides(cwd);
   const workFolders = createWorkFolders(cwd);
@@ -282,6 +284,7 @@ export default async function init({ flags, cwd }) {
   if (mcpSkipped.length) console.log(`Could not add the Ahrefs MCP to ${mcpSkipped.map((m) => m.file).join(', ')} (the file is not plain JSON or has its own MCP layout). Add it by hand: guides/START-HERE.md.`);
   if (mcpDone.length) console.log(`Added the Ahrefs MCP to ${mcpDone.map((m) => m.file).join(', ')}.`);
   if (mcpDone.some((m) => m.env)) console.log('Some of these agents cannot read .env: after the Ahrefs key is saved, the agent runs npm run cirg:mcp -- env (it asks first).');
+  if (notionDone.length) console.log(`Added the Notion MCP to ${notionDone.map((m) => m.file).join(', ')} (the editor signs in to Notion once in the agent; no secret).`);
   if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');
   if (workFolders.length) console.log(`Added ${workFolders.join(' and ')} with a README (put raw photos and clips in footage/<recipe>/; finished work goes to output/).`);
   if (envCopied) console.log('Added .env.example (the credentials template; the cirg-setup skill fills .env for you).');

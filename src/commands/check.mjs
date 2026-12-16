@@ -4,7 +4,7 @@ import { loadEnv } from '../env.mjs';
 import { SERVICES, SKILL_SERVICES, SKILL_OPTIONAL_SERVICES, connectHint } from '../services.mjs';
 import { missingFonts } from '../images/text.mjs';
 import { readAgents } from '../chosen.mjs';
-import { MCP_AGENTS, hasAhrefsMcp, needsEnv, keyInFile } from './mcp.mjs';
+import { MCP_AGENTS, hasAhrefsMcp, needsEnv, keyInFile, notionMcpAgents } from './mcp.mjs';
 
 const REFERENCE_MAX_AGE_DAYS = 7;
 
@@ -42,6 +42,22 @@ export function ahrefsMcpStatus(cwd, { agents = readAgents(cwd), seen = process.
   return { agents: list, env, manual, issues, advice };
 }
 
+// How this folder reaches Notion: 'token' (an integration secret in .env; the CLI calls Notion), 'mcp' (no secret, and
+// Claude Code, Cursor or Codex here has Notion's own MCP: the editor signs in there), or null (not connected yet).
+export function notionRoute(cwd, env, agents = readAgents(cwd)) {
+  if (env.NOTION_TOKEN) return 'token';
+  return notionMcpAgents(cwd, agents).length ? 'mcp' : null;
+}
+const TABLE_FIX = 'Send your agent the link of the Notion keywords table (open it as a full page, Share, Copy link); it saves it with npm run cirg:notion -- table <link>.';
+
+// Status of one service, or null when the normal key check applies. Notion through the MCP has no key to test here:
+// the agent confirms the sign-in with its own Notion tools.
+function mcpStatus(name, cwd, env) {
+  if (name !== 'notion' || notionRoute(cwd, env) !== 'mcp') return null;
+  if (!env.NOTION_KEYWORDS_DB) return { missing: { service: name, vars: ['NOTION_KEYWORDS_DB'], fix: TABLE_FIX } };
+  return { warning: 'Uses the Notion MCP sign-in in your agent; the agent confirms it with its Notion tools.' };
+}
+
 export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) }) {
   // Fish Audio users (VOICE_TOOL=fish) do not need ElevenLabs.
   const services = SKILL_SERVICES[skill]?.filter((s) => !(s === 'elevenlabs' && env.VOICE_TOOL === 'fish'));
@@ -51,6 +67,12 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
   const notes = []; // services that passed but could not be fully confirmed
   for (const name of services) {
     const svc = SERVICES[name];
+    const viaMcp = mcpStatus(name, cwd, env);
+    if (viaMcp) {
+      if (viaMcp.missing) missing.push(viaMcp.missing);
+      else notes.push({ service: name, warning: viaMcp.warning });
+      continue;
+    }
     const absent = svc.fields.filter((f) => !env[f.key]).map((f) => f.key);
     if (absent.length) {
       missing.push({ service: name, vars: absent, fix: connectHint(name) });
@@ -69,6 +91,11 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
     out.optional = [];
     for (const name of SKILL_OPTIONAL_SERVICES[skill]) {
       const svc = SERVICES[name];
+      const viaMcp = mcpStatus(name, cwd, env);
+      if (viaMcp) {
+        out.optional.push(viaMcp.missing ? { service: name, status: 'missing', vars: viaMcp.missing.vars, fix: viaMcp.missing.fix } : { service: name, status: 'ready', via: 'mcp' });
+        continue;
+      }
       const absent = svc.fields.filter((f) => !env[f.key]).map((f) => f.key);
       const fix = connectHint(name);
       if (absent.length) { out.optional.push({ service: name, status: 'missing', vars: absent, fix }); continue; }
@@ -76,6 +103,8 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
       out.optional.push(r.ok ? { service: name, status: 'ready' } : { service: name, status: 'invalid', reason: r.reason ?? 'Check failed.', fix });
     }
   }
+  // Which way the skill reaches Notion: 'token' (the CLI does it) or 'mcp' (the agent reads and writes with its Notion tools).
+  if (services.includes('notion') || SKILL_OPTIONAL_SERVICES[skill]?.includes('notion')) out.notion = notionRoute(cwd, env);
   if (skill === 'cirg-keyword-research') {
     out.mcp = ahrefsMcpStatus(cwd);
     out.ok = out.ok && !out.mcp.issues.length;
