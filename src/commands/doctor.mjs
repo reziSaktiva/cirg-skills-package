@@ -7,6 +7,7 @@ import { loadEnv } from '../env.mjs';
 import { SERVICES, SKILL_SERVICES } from '../services.mjs';
 import { FFMPEG } from '../video/ffmpeg.mjs';
 import { readChosen } from '../chosen.mjs';
+import { latestRelease, ownVersion, compareVersions } from '../release.mjs';
 
 const SKILL_LABELS = {
   'cirg-keyword-research': 'Keyword research',
@@ -16,7 +17,7 @@ const SKILL_LABELS = {
 };
 
 // Names only, never values. Each problem carries the one thing to do about it.
-export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVersion = process.versions.node } = {}) {
+export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVersion = process.versions.node, latest, version = ownVersion() } = {}) {
   const base = [];
   const major = Number(nodeVersion.split('.')[0]);
   base.push({ id: 'node', ok: major >= 20, what: `Node ${nodeVersion}`, fix: 'Install Node 20 or newer from nodejs.org, then reopen the terminal.' });
@@ -46,7 +47,10 @@ export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVer
     skills.push({ skill, label: SKILL_LABELS[skill], chosen: true, ready: !issues.length && !project.length, issues, optional });
   }
   const used = skills.filter((s) => s.chosen);
-  return { ready: !project.length && used.every((s) => s.ready), chosen: picked, project, skills, base: base.map(({ id, ok, what }) => ({ id, ok, what })), offline };
+  // A newer release is advice, never a failure. Offline or GitHub unreachable: say nothing.
+  const rel = latest !== undefined ? latest : offline ? null : await latestRelease();
+  const update = rel && compareVersions(rel.version, version) > 0 ? { version: rel.version, current: version, fix: 'Say "update cirg" and your agent runs npm run cirg:update (keeps your keys and work).' } : null;
+  return { ready: !project.length && used.every((s) => s.ready), chosen: picked, update, project, skills, base: base.map(({ id, ok, what }) => ({ id, ok, what })), offline };
 }
 
 export function format(report) {
@@ -64,6 +68,7 @@ export function format(report) {
     for (const i of s.issues) lines.push(`    - ${i.what}\n      Fix: ${i.fix}`);
     for (const i of s.optional ?? []) lines.push(`    - (optional) ${i.what}\n      Fix: ${i.fix}`);
   }
+  if (report.update) lines.push(`\nUpdate available: v${report.update.version} (you have v${report.update.current}).\n    ${report.update.fix}`);
   if (report.offline) lines.push('\n(Offline check: accounts were not tested live.)');
   return lines.join('\n');
 }

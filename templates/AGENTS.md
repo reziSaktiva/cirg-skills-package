@@ -4,7 +4,7 @@ This folder holds the CIRG editorial skills (keyword research, recipe draft, ima
 
 ## First thing, every new session
 
-Run `npm run cirg:doctor`. It says in plain words whether the skills for the person's jobs are ready and what to fix (skills they did not choose show as "not set up"; a NOT READY verdict also exits with an error). If the person says "set me up", "get started" or "install", use the `cirg-setup` skill.
+Run `npm run cirg:doctor`. It says in plain words whether the skills for the person's jobs are ready and what to fix (skills they did not choose show as "not set up"; a NOT READY verdict also exits with an error). If the person says "set me up", "get started" or "install", use the `cirg-setup` skill. If they say "update cirg" (or the doctor says an update is available and they want it), run `npm run cirg:update`; it keeps `.env` and their work, then they quit and reopen the agent.
 
 ## Secrets
 

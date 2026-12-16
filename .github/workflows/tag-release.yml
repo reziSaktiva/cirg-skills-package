@@ -2,7 +2,7 @@ name: Tag release
 
 # Runs when staging is merged into main (or anything lands on main).
 # Tags v<version> from package.json if that tag doesn't exist yet, and publishes a GitHub Release
-# (with generated notes) for the new tag. A release with no feat or fix is not bumped, so it gets neither.
+# (with generated notes and the cirg.tgz install file) for the new tag. A release with no feat or fix is not bumped, so it gets neither.
 on:
   push:
     branches: [main]
@@ -31,4 +31,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$TAG" -m "Release $TAG"
           git push origin "$TAG"
-          gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+          # The install file editors download (ADR 0026): exactly what `files` and .npmignore let through, under a fixed name
+          # so releases/latest/download/cirg.tgz always points at the newest one.
+          npm pack --silent
+          mv "cirg-$VERSION.tgz" cirg.tgz
+          gh release create "$TAG" cirg.tgz --verify-tag --title "$TAG" --generate-notes

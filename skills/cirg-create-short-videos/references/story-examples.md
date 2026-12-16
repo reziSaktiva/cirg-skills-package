@@ -2,7 +2,7 @@
 
 The team's nine published stories, measured from their frames and sound. Before writing a story script, open the one closest to the recipe (same appliance, same kind of dish) and its frame sheet. Follow its sections and the shape of its script; `editing-rules.md` ("Story") holds the general rules. Times are seconds in the finished story.
 
-The frame sheet `<recipe>-story-frames.jpg` shows one picture every second, 6 per row: the tile at row `r`, column `c` (both from 0) is at second `r * 6 + c`. The videos themselves (`<recipe>-story.mp4`) are in the skill's GitHub repo, not in an editor's install.
+The frame sheet `<recipe>-story-frames.jpg` shows one picture every second, 6 per row: the tile at row `r`, column `c` (both from 0) is at second `r * 6 + c`. Five of the videos themselves (`<recipe>-story.mp4`) are in an editor's install, for the editor to watch: mango-pudding, gigi-hadid-pasta, chicken-alfredo-pasta, apple-salad and air-fryer-baked-banana-chips. The others are only in the skill's GitHub repo. You cannot watch a video: always use the frame sheets.
 
 The garlic bread story is the house look (logo, subtitles, end card). The eight legacy stories are older: copy their cuts and scripts, not their extras. Where they disagree with the rules (stories over 30s, music, no logo, phrase subtitles, a lowercase end card), the rules win. The scripts below are as spoken, typos fixed.
 

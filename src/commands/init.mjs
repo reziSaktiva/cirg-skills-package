@@ -7,6 +7,7 @@ import { installAgentFiles } from '../agent-files.mjs';
 import { installAhrefsMcpFor } from './mcp.mjs';
 import { LOG_SKILLS, ensureLog } from './log.mjs';
 import { readAgents, writeConfig } from '../chosen.mjs';
+import { releaseUrl, LATEST_URL, ownVersion } from '../release.mjs';
 
 const SKILLS_DIR = fileURLToPath(new URL('../../skills', import.meta.url));
 // Every agent reads the same SKILL.md format (ADR 0024). Two folders reach them all:
@@ -71,15 +72,21 @@ export const CIRG_SCRIPTS = {
   'cirg:wp': 'cirg wp',
   'cirg:log': 'cirg log',
   'cirg:skills': 'cirg skills',
+  'cirg:update': 'cirg update',
 };
 
-const REPO = 'git+https://github.com/reziSaktiva/cirg-skills-package.git';
+export const ALLOWED_SCRIPTS = { 'ffmpeg-static': true };
+// ffmpeg-static writes ffmpeg (ffmpeg.exe on Windows) next to its index.js.
+export const ffmpegPresent = (cwd) => ['ffmpeg', 'ffmpeg.exe'].some((f) => fs.existsSync(path.join(cwd, 'node_modules', 'ffmpeg-static', f)));
 
-// Install this CLI into the working folder and add the `cirg:*` scripts, so skills run `npm run cirg:<command>` instantly,
-// without npx re-resolving the git tag on every call.
-export function installCli(cwd, { spec = process.env.CIRG_SPEC, spawn = spawnSync } = {}) {
-  if (path.resolve(cwd) === path.resolve(PKG_DIR)) return { skipped: true };
-  const target = spec || REPO; // default branch = latest release, same as the install command
+// Install this CLI into the working folder and add the `cirg:*` scripts, so skills run `npm run cirg:<command>` instantly.
+// The setup guide installs the release file first and runs this local copy, so there is one download (ADR 0026): then this only
+// pins package.json to the exact release. Run any other way (npx, an older guide), it installs this version's release file.
+// CIRG_SPEC (a git URL, branch or path) overrides the source, for testing unreleased work.
+export function installCli(cwd, { spec = process.env.CIRG_SPEC, spawn = spawnSync, pkgDir = PKG_DIR, version = ownVersion() } = {}) {
+  if (path.resolve(cwd) === path.resolve(pkgDir)) return { skipped: true };
+  const local = path.resolve(pkgDir) === path.resolve(cwd, 'node_modules', 'cirg');
+  const target = spec || releaseUrl(version);
   const pkgFile = path.join(cwd, 'package.json');
   let pkg = { name: 'cirg-work', private: true };
   let indent = 2;
@@ -95,9 +102,23 @@ export function installCli(cwd, { spec = process.env.CIRG_SPEC, spawn = spawnSyn
   }
   // Admins and skills run `npm run cirg:<command>`; never replace a script the folder already has.
   pkg.scripts = { ...CIRG_SCRIPTS, ...pkg.scripts };
+  // npm 11 is moving to blocking dependency install scripts unless package.json allows them. ffmpeg-static's script downloads
+  // the video tool, so allow it by name (any version). An entry the folder already has, even a denial, is kept.
+  pkg.allowScripts = { ...ALLOWED_SCRIPTS, ...pkg.allowScripts };
+  if (local && !spec) {
+    // Already installed here: replace "latest" with the version actually installed, so the folder stays on it until `cirg update`.
+    for (const field of ['dependencies', 'devDependencies']) if (pkg[field]?.cirg === LATEST_URL) pkg[field].cirg = target;
+  }
   fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, indent) + '\n');
+  if (local && !spec) {
+    // The first install may have skipped the download (scripts not yet allowed): run it again now that they are.
+    if (!fs.existsSync(path.join(cwd, 'node_modules', 'ffmpeg-static')) || ffmpegPresent(cwd)) return { ok: true, target, local };
+    spawn('npm', ['rebuild', 'ffmpeg-static'], { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
+    return { ok: true, target, local, rebuilt: true };
+  }
+  console.log('\nInstalling the cirg tool into this folder (one time, can take a minute)...');
   const r = spawn('npm', ['install', '--save-dev', '--no-audit', '--no-fund', target], { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
-  return { ok: r.status === 0, target };
+  return { ok: r.status === 0, target, local };
 }
 
 // Skills that were renamed or removed: an upgrade deletes their old folders so the agent never sees two skills for one job.
@@ -246,10 +267,9 @@ export default async function init({ flags, cwd }) {
   createLogFolders(cwd);
   const added = ensureGitignore(cwd, IGNORED);
   if (!flags['no-install']) {
-    console.log('\nInstalling the cirg tool into this folder (one time, can take a minute)...');
     const r = installCli(cwd);
     if (r.ok === false) {
-      console.error('\nCould not install the cirg tool. Check your internet connection and that Git is installed, then run the same install command again.');
+      console.error('\nCould not install the cirg tool. Check your internet connection, then run the same install command again.');
       return 1;
     }
   }
