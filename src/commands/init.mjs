@@ -69,6 +69,7 @@ export const CIRG_SCRIPTS = {
   'cirg:video': 'cirg video',
   'cirg:wp': 'cirg wp',
   'cirg:log': 'cirg log',
+  'cirg:skills': 'cirg skills',
 };
 
 const REPO = 'git+https://github.com/reziSaktiva/cirg-skills-package.git';

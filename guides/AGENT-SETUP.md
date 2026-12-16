@@ -110,17 +110,17 @@ If you are not sure which one you are, ask the user. The first run takes about a
 
 The install creates `AGENTS.md` in this folder. Read it and follow it from now on.
 
-## Step 4. Check what is ready
+## Step 4. Choose the jobs and check what is ready
 
-Run `npm run cirg:doctor`. Tell the user in plain words which skills are ready and which are not.
+Ask which jobs the user does (clickable, more than one allowed): keyword research, recipe drafts, images from photos, short videos. Save it with `npm run cirg:skills -- choose <jobs>` (`keywords`, `recipe`, `images`, `videos`). Then run `npm run cirg:doctor` and tell the user in plain words which of their skills are ready and which are not. Skills they did not choose show as "not set up"; that is fine. When a chosen skill is NOT READY the command exits with an error: expected, read the verdict.
 
 ## Step 5. Connect the accounts
 
-Use the `cirg-setup` skill. It walks through Notion, Ahrefs, WordPress and ElevenLabs one at a time.
+Use the `cirg-setup` skill. It walks through only the accounts the chosen jobs use (Notion, Ahrefs, WordPress, ElevenLabs), one at a time.
 
 - For Notion, point the user to `guides/NOTION-SETUP.md` (create a connection and share the keywords table with it).
 - Secrets go only through the keys form (one platform, or all at once). The form sends nothing to the chat: the person types the keys, presses **Save**, and a local command writes `.env`. Use the first way your app supports, and go down only when one does not work:
-  1. **Widget tool** (Claude apps `show_widget`; call its `read_me` first): start `npm run cirg:auth -- --watch <services>` in the background (for example `wp notion`; no name means all four), run `npm run cirg:auth -- --widget <services>` and show the printed HTML unchanged.
+  1. **Widget tool** (Claude apps `show_widget`; call its `read_me` first): start `npm run cirg:auth -- --watch <services>` in the background (for example `wp notion`; no name means every account the chosen jobs use), run `npm run cirg:auth -- --widget <services>` and show the printed HTML unchanged.
   2. **HTML file in the chat** (Cursor and Grok Build visualizations): the same `--watch`, then `npm run cirg:auth -- --widget <services> --out=visualizations/connect-accounts.html` (it creates the folder; never retype the HTML) and point your reply at that file.
   3. **A local page**: run `npm run cirg:auth -- --serve <services>` in the background instead of `--watch`. It prints a one-time `http://127.0.0.1:…` link and saves on Save. Open the link in your app's own browser pane, or give it to the user if there is none. Add `--open` only if they ask for their normal browser. If it prints `✗ Could not start a local form here`, your sandbox blocks local servers: go to 4.
   4. **Their own terminal**: tell them to run `npm run cirg:auth -- --serve <services> --open` themselves.
@@ -129,13 +129,13 @@ Use the `cirg-setup` skill. It walks through Notion, Ahrefs, WordPress and Eleve
 
 ## Step 6. Confirm and hand over
 
-Run `npm run cirg:doctor` again. Summarize in plain words whether the project is ready to use, one line per skill. If something is not ready, name the one thing left and what to do.
+Run `npm run cirg:doctor` again. Setup is done when every chosen skill is READY. Summarize in plain words, one line per chosen job. If something is not ready, name the one thing left and what to do.
 
-Then show what the user can ask for next:
+Then show what the user can ask for next (only the lines for their jobs):
 
 - "do keyword research"
 - "draft a post for this recipe"
 - "make the images for this folder of photos"
 - "make the reel and story from this folder of raw videos"
 
-Tell them they can run `npm run cirg:doctor` any time, and that `guides/START-HERE.md` has the full flow.
+Tell them they can ask "is everything ready?" any time, say "I also do videos" (or another job) to add one, and that `guides/START-HERE.md` has the full flow.
