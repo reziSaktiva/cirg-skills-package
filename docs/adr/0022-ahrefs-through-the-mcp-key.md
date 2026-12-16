@@ -11,15 +11,3 @@ The Ahrefs API key (`AHREFS_API_KEY`, API v3 called from the CLI) is replaced by
 - The CLI no longer verifies the key (a ping would be a scripted call). The skill has the agent call the free `subscription-info` tool instead.
 
 MCP calls use the same API units as the API (50 units minimum per call); the estimates stay estimates. Not verified against a live key or a running agent (formats are from each agent's docs): whether Gemini CLI expands `$VAR` in `headers`, whether OpenCode's `{env:VAR}` works in headers for this server, whether Codex trusts a project `.codex/config.toml` for the editor, and the exact MCP tool names and result shape, and whether `headersHelper` works in the editor's Claude Code version.
-
-## Addendum (December 2026): no local bridge; the key as an environment variable
-
-We considered a local `cirg mcp ahrefs` bridge, a small server in the CLI that reads the key from `.env` and forwards each agent's requests to Ahrefs, so that no agent needs an environment variable. We dropped it: a script calling the Ahrefs MCP endpoint is exactly what Ahrefs' terms do not permit. Each agent's own MCP client stays the only thing that talks to Ahrefs.
-
-- Agents that cannot read `.env` (Cursor, Codex, Gemini CLI, OpenCode) get `AHREFS_MCP_KEY` as an environment variable. The agent asks first, then runs `cirg mcp env` (`src/os-env.mjs`). The key goes from `.env` to the system without passing through the agent or any command line. The value is copied at that moment, so the editor runs it again after changing the key.
-  - Windows: a user variable.
-  - macOS: `launchctl setenv`, plus a login item and a `~/.zprofile` block that read `.env` at login.
-  - Linux: a `~/.profile` block, plus `~/.bash_profile` when that file exists.
-
-  `cirg mcp env --remove` undoes it.
-- The doctor checks what the CLI can see: each set-up agent's MCP file has the `ahrefs` server (parsed as JSON under the agent's own key), and the key this process sees matches `.env`. A mismatch is advice, not a failure, because the doctor runs inside one agent and cannot see the others' environment. The key itself is confirmed by the agent's free `subscription-info` call.
