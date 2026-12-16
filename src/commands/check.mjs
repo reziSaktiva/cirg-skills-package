@@ -3,6 +3,8 @@ import path from 'node:path';
 import { loadEnv } from '../env.mjs';
 import { SERVICES, SKILL_SERVICES, SKILL_OPTIONAL_SERVICES, connectHint } from '../services.mjs';
 import { missingFonts } from '../images/text.mjs';
+import { readAgents } from '../chosen.mjs';
+import { MCP_AGENTS, hasAhrefsMcp, needsEnv, keyInFile, notionMcpAgents } from './mcp.mjs';
 
 const REFERENCE_MAX_AGE_DAYS = 7;
 
@@ -15,14 +17,62 @@ export function referencesStatus(cwd, now = Date.now()) {
   return now - newest > REFERENCE_MAX_AGE_DAYS * 86400000 ? 'stale' : 'fresh';
 }
 
+// Is the Ahrefs MCP wired up for each agent set up here? The CLI may not call Ahrefs (ADR 0022), so the key itself is
+// confirmed by the agent's own subscription-info call; this checks what the CLI can see: the config files, and whether
+// agents that cannot read .env see the same key as .env. `seen` is the key this process got from its agent.
+export function ahrefsMcpStatus(cwd, { agents = readAgents(cwd), seen = process.env.AHREFS_MCP_KEY } = {}) {
+  // Installs older than cirg.json's `agents`: check the files that exist.
+  const list = agents ?? Object.keys(MCP_AGENTS).filter((a) => hasAhrefsMcp(cwd, a));
+  const issues = [];
+  const missing = list.filter((a) => hasAhrefsMcp(cwd, a) === false);
+  if (missing.length) issues.push({ what: `Ahrefs MCP not added for ${missing.join(', ')}`, fix: `npm run cirg:mcp -- install ${missing.join(' ')} (your agent runs it), then quit and reopen the agent.` });
+  const envAgents = needsEnv(list);
+  const key = keyInFile(cwd);
+  // `seen` is the environment of the agent running this check, which may not be one of envAgents, so a mismatch is advice, not a failure.
+  const advice = [];
+  let env = 'not-needed';
+  if (envAgents.length && key) {
+    env = seen === key ? 'ok' : seen ? 'outdated' : 'missing';
+    if (env !== 'ok') advice.push({
+      what: `Ahrefs key ${env === 'missing' ? 'not set' : 'out of date'} for ${envAgents.join(', ')} (they cannot read .env)`,
+      fix: 'Ask your agent to set it (it runs npm run cirg:mcp -- env and asks first), then quit and reopen the agent. Already done? Quit and reopen the agent.',
+    });
+  }
+  const manual = list.includes('windsurf') ? ['windsurf'] : [];
+  return { agents: list, env, manual, issues, advice };
+}
+
+// How this folder reaches Notion: 'token' (an integration secret in .env; the CLI calls Notion), 'mcp' (no secret, and
+// Claude Code, Cursor or Codex here has Notion's own MCP: the editor signs in there), or null (not connected yet).
+export function notionRoute(cwd, env, agents = readAgents(cwd)) {
+  if (env.NOTION_TOKEN) return 'token';
+  return notionMcpAgents(cwd, agents).length ? 'mcp' : null;
+}
+const TABLE_FIX = 'Send your agent the link of the Notion keywords table (open it as a full page, Share, Copy link); it saves it with npm run cirg:notion -- table <link>.';
+
+// Status of one service, or null when the normal key check applies. Notion through the MCP has no key to test here:
+// the agent confirms the sign-in with its own Notion tools.
+function mcpStatus(name, cwd, env) {
+  if (name !== 'notion' || notionRoute(cwd, env) !== 'mcp') return null;
+  if (!env.NOTION_KEYWORDS_DB) return { missing: { service: name, vars: ['NOTION_KEYWORDS_DB'], fix: TABLE_FIX } };
+  return { warning: 'Not confirmed: uses the Notion MCP sign-in, which only works in Claude Code, Cursor or Codex (the agent you are in now must be one of them). The agent confirms the sign-in by fetching the table with its Notion tools.' };
+}
+
 export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) }) {
-  const services = SKILL_SERVICES[skill];
+  // Fish Audio users (VOICE_TOOL=fish) do not need ElevenLabs.
+  const services = SKILL_SERVICES[skill]?.filter((s) => !(s === 'elevenlabs' && env.VOICE_TOOL === 'fish'));
   if (!services) throw new Error(`Unknown skill "${skill}". Known: ${Object.keys(SKILL_SERVICES).join(', ')}`);
   const missing = [];
   const invalid = [];
   const notes = []; // services that passed but could not be fully confirmed
   for (const name of services) {
     const svc = SERVICES[name];
+    const viaMcp = mcpStatus(name, cwd, env);
+    if (viaMcp) {
+      if (viaMcp.missing) missing.push(viaMcp.missing);
+      else notes.push({ service: name, warning: viaMcp.warning });
+      continue;
+    }
     const absent = svc.fields.filter((f) => !env[f.key]).map((f) => f.key);
     if (absent.length) {
       missing.push({ service: name, vars: absent, fix: connectHint(name) });
@@ -41,12 +91,23 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
     out.optional = [];
     for (const name of SKILL_OPTIONAL_SERVICES[skill]) {
       const svc = SERVICES[name];
+      const viaMcp = mcpStatus(name, cwd, env);
+      if (viaMcp) {
+        out.optional.push(viaMcp.missing ? { service: name, status: 'missing', vars: viaMcp.missing.vars, fix: viaMcp.missing.fix } : { service: name, status: 'ready', via: 'mcp', confirmed: false });
+        continue;
+      }
       const absent = svc.fields.filter((f) => !env[f.key]).map((f) => f.key);
       const fix = connectHint(name);
       if (absent.length) { out.optional.push({ service: name, status: 'missing', vars: absent, fix }); continue; }
       const r = offline ? { ok: true } : await svc.verify(env);
       out.optional.push(r.ok ? { service: name, status: 'ready' } : { service: name, status: 'invalid', reason: r.reason ?? 'Check failed.', fix });
     }
+  }
+  // Which way the skill reaches Notion: 'token' (the CLI does it) or 'mcp' (the agent reads and writes with its Notion tools).
+  if (services.includes('notion') || SKILL_OPTIONAL_SERVICES[skill]?.includes('notion')) out.notion = notionRoute(cwd, env);
+  if (skill === 'cirg-keyword-research') {
+    out.mcp = ahrefsMcpStatus(cwd);
+    out.ok = out.ok && !out.mcp.issues.length;
   }
   if (skill === 'cirg-create-recipe-draft') {
     const status = referencesStatus(cwd);

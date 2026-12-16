@@ -1,29 +1,41 @@
 # Start here
 
-Four things you can ask your AI agent to do for Cook It Real Good. Open this folder in your agent (Claude Code, Cursor, Codex and so on) and type the phrase in quotes. Nothing goes live on the website until you press Publish yourself.
+Five things you can ask your AI agent to do for Cook It Real Good. Open this folder in your agent (Claude Code, Cursor, Codex and so on; in an app like T3 Code, the agent inside it) and type the phrase in quotes. Nothing goes live on the website until you press Publish yourself.
 
 ## The usual order for one recipe
 
 | Step | You say | What happens | Where the result lands |
 | --- | --- | --- | --- |
-| 1. Pick a keyword | "do keyword research" | Takes the keywords you give it (typed or a CSV), checks them in Ahrefs, shows the ones that are worth writing about, and adds them to Notion only if you say yes | `results/keywords/` (a table you can read and a results file), then Notion if you choose |
-| 2. Draft the post | "draft a post for this recipe", then send the recipe document (see `RECIPE-INPUT.md`) | Asks a few short questions, writes the article in our house style and shows it to you in chat. You approve it part by part (story, method, tips, FAQ, links, SEO) and can ask for changes in plain words. Then you choose a file type (md, doc or pdf) and whether to send it to WordPress as a **draft** | `results/drafts/<slug>.md` (or a doc or pdf), then a link to the WordPress draft if you said yes |
-| 3. Make the images | "make the images for this folder of photos" (see `PHOTO-GUIDE.md`) | Picks the best photo for each of the eight images, shows you its choices, then makes them | `results/images/<recipe>/` |
-| 4. Review and publish | Work through `PUBLISH-CHECKLIST.md` in WordPress | You add photos, read the draft and press Publish | WordPress |
+| 1. Pick a keyword | "do keyword research" | Takes the keywords you give it (typed or a CSV), checks them in Ahrefs, shows the ones that are worth writing about, and adds them to Notion only if you say yes | `output/keywords-research.md` (every keyword checked) and `projects/<recipe>/` for each approved one, then Notion if you choose |
+| 2. Draft the post | "draft a post for this recipe", then send the recipe document (see `RECIPE-INPUT.md`) | Asks a few short questions, writes the article in our house style and shows it to you in chat. You approve it part by part (story, method, tips, FAQ, links, SEO) and can ask for changes in plain words. Then you choose a file type (md, doc or pdf) and whether to send it to WordPress as a **draft** | `output/<recipe>/article-draft.md` (or a doc or pdf), then a link to the WordPress draft if you said yes |
+| 3. Make the images | "make the images for this recipe", with the photos in `footage/<recipe>/` (see `PHOTO-GUIDE.md`) | Picks the best photo for each of the eight images, shows you its choices, then makes them | `output/<recipe>/images/` (every change is a new version; old ones are kept) |
+| 4. Make the videos | "make the reel and story from this folder of raw videos", with the clips in `footage/<recipe>/side/` and `top/` | Reads the recipe, writes a step-by-step script for you to approve, makes a voice-over for the story, then cuts a reel (up to 100 seconds, with captions and music) and a story (up to 30 seconds, with the voice-over and subtitles) from your clips | `output/<recipe>/videos/` |
+| 5. Review and publish | Work through `PUBLISH-CHECKLIST.md` in WordPress | You add photos, read the draft and press Publish | WordPress |
 
 First time here, or something is missing? Say **"set me up"**.
+
+## Where your work lives
+
+Each recipe has one folder name, the focus keyword in lowercase with hyphens (like `air-fryer-garlic-bread`), used in three places:
+
+- `footage/<recipe>/`: your raw photos, clips (`side/`, `top/`) and voice-over. The agent only reads them.
+- `projects/<recipe>/`: the agent's working files (the keyword, the draft, the plans for images and videos).
+- `output/<recipe>/`: the finished work. Images and videos keep every version in `v-1`, `v-2`, ... folders, so an older one is never lost.
+
+`output/README.md` explains every file.
 
 ## What each step needs from you
 
 - **Keyword research:** A list of keywords, typed in chat or in a CSV file (up to 25 per run). It uses Ahrefs credit, and the agent tells you the estimate and waits for your OK first. Step by step in `KEYWORD-RESEARCH.md`.
 - **Recipe draft:** A finished, tested recipe in the team layout, the focus keyword (the search phrase the post should rank for) and the related keywords. The agent looks for them in your message, the recipe document and Notion, and asks only if none has them.
-- **Images:** A folder of your photos. One recipe: photos directly inside. Several recipes: one subfolder per recipe, named after the recipe.
+- **Images:** Your photos in `footage/<recipe>/`, named after the focus keyword. Several recipes: one folder each in `footage/`.
+- **Videos:** Your raw clips in `footage/<recipe>/side/` and `footage/<recipe>/top/`, the final recipe, and an OK on the script before the voice-over is made. The agent asks which music track to use for the reel. The story voice-over is read by ElevenLabs, so setup also asks for the team's ElevenLabs API key and the brand voice ID (ask the team lead for them).
 
 ## Two ways to add your passwords
 
-You need Notion, Ahrefs and WordPress details once. Choose one way.
+You need Notion, Ahrefs, WordPress and (for videos) ElevenLabs details once. Choose one way.
 
-**Way 1: the form (easiest).** Say **"set me up"** (or **"connect wp"**, **"connect notion"**, **"connect ahrefs"**). A form opens in your agent's chat or in its browser panel. If it can't, your agent gives you a link to open in your browser. Type your keys there and press **Save**. The keys go straight to a file on your computer and are checked with each service first; you never type them in the chat, and your agent is told not to look at the form.
+**Way 1: the form (easiest).** Say **"set me up"** (or **"connect wp"**, **"connect notion"**, **"connect ahrefs"**, **"connect elevenlabs"**). A form opens in your agent's chat or in its browser panel. If it can't, your agent gives you a link to open in your browser. Type your keys there and press **Save**. The keys go straight to a file on your computer, then your agent checks them with each service; you never type them in the chat, and your agent is told not to look at the form.
 
 To see what is ready at any time, ask your agent "is everything ready?".
 
@@ -33,14 +45,14 @@ To see what is ready at any time, ask your agent "is everything ready?".
 cp .env.example .env
 ```
 
-The Ahrefs MCP key comes from the team lead through the password manager. Notion needs a connection with access to the keywords table: follow `NOTION-SETUP.md`. Your WordPress username and application password are your own; the site address is fixed, so there is nothing to type for it. `.env` stays on your computer and is never committed.
+The Ahrefs MCP key comes from the team lead through the password manager. Notion: with Claude Code, Cursor or Codex you just sign in to Notion when your agent asks (say "connect notion"); with another agent, make a connection with access to the keywords table: follow `NOTION-SETUP.md`. Your WordPress username and application password are your own; the site address is fixed, so there is nothing to type for it. `.env` stays on your computer and is never committed.
 
 **The Ahrefs MCP is added for you.** When you install, each agent you chose gets its Ahrefs connection: Claude Code `.mcp.json`, Cursor `.cursor/mcp.json`, VS Code (Copilot) `.vscode/mcp.json`, Codex `.codex/config.toml`, Gemini CLI `.gemini/settings.json`, OpenCode `opencode.json`. No key is written into these files.
 
 - **Claude Code:** reads the key from `.env`. Nothing extra: restart Claude Code.
 - **VS Code (Copilot):** asks for the key the first time you use the Ahrefs tools and stores it itself. Paste it there.
-- **Cursor, Codex, Gemini CLI, OpenCode:** cannot read `.env`, so also set the key as an environment variable `AHREFS_MCP_KEY`, then reopen the agent. Mac: run `launchctl setenv AHREFS_MCP_KEY your-key` in Terminal (or `export AHREFS_MCP_KEY=your-key` in the terminal you start the agent from). Windows: run `setx AHREFS_MCP_KEY your-key` in a terminal.
-- **Windsurf:** has no project file, so add the server yourself: Windsurf, Settings, Cascade, MCP, add a remote server with the URL `https://api.ahrefs.com/mcp/mcp?tools=keywords-explorer,subscription-info` and the header `Authorization: Bearer ${env:AHREFS_MCP_KEY}` (set `AHREFS_MCP_KEY` as above).
+- **Cursor, Codex, Gemini CLI, OpenCode:** cannot read `.env`, so the key must also be saved on your computer. Your agent offers to do it after you save the key ("May I save the Ahrefs key for your other AI apps?"). Say yes, then quit and reopen the agent. Nothing to type: it reads the key from `.env`. To undo it later, ask your agent to remove the Ahrefs key from your computer.
+- **Windsurf:** has no project file, so add the server yourself: Windsurf, Settings, Cascade, MCP, add a remote server with the URL `https://api.ahrefs.com/mcp/mcp?tools=keywords-explorer,subscription-info` and the header `Authorization: Bearer ${env:AHREFS_MCP_KEY}` (let your agent save the key on your computer as above).
 
 ## Good to know
 

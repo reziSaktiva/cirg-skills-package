@@ -1,0 +1,49 @@
+# Tier 1 smoke checklist (before each release to `main`)
+
+CI runs the unit tests on Windows, macOS and Ubuntu, and installs the release file into an empty folder on each (`.github/workflows/test.yml`). It cannot open an agent, sign in to Notion, or call Ahrefs. This checklist covers that part by hand, on the Tier 1 agents (ADR 0024). Run it on `staging` just before merging `staging` into `main`. It takes about an hour.
+
+## Before you start
+
+- Use a test copy of the Notion keywords table (ADR 0006), never the real one, and a WordPress draft that you delete afterwards.
+- The release file does not exist yet for an unreleased version, so make it: in this repo on an up-to-date `staging`, run `npm pack` and rename the file to `cirg.tgz`. In step 1, add one line to the prompt: "Install the file <full path to cirg.tgz> instead of the release link." Everything after the install is the same as for editors.
+- Each row below is one empty folder (`cirg-smoke-<agent>`). Act as an editor: click, paste the prompt, and never type a command unless the step says so.
+- Cover both systems: at least one Tier 1 agent on Windows and one on macOS each release. Rotate which.
+
+## Steps (each agent)
+
+| # | Do | Pass when |
+| --- | --- | --- |
+| 1 | Paste the README prompt into the agent | It checks Node, runs the two install commands itself, tells you about the download size, and asks nothing you would need a terminal for |
+| 2 | Choose "Keyword research" and "Images from photos" | `cirg.json` lists those two; the doctor shows the other jobs as "not set up" |
+| 3 | Let it show the keys form; type a test Ahrefs MCP key and press Save | The form shows in the chat, as a file or as a local page (whichever this agent supports); the agent prints only ✓ lines and never opens `.env` (look through the transcript) |
+| 4 | Ahrefs | **Claude Code:** after a restart, `subscription-info` works. **Codex and Cursor:** the agent asks "May I save the Ahrefs key…", runs `npm run cirg:mcp -- env`; after a restart `subscription-info` works. Codex: it loaded the project `.codex/config.toml` (note if it asked to trust the folder) |
+| 5 | Notion sign-in: paste the test table's link | The agent runs `npm run cirg:notion -- table <link>`, walks you through the sign-in (Codex: it runs `codex mcp login notion`; Claude Code: `/mcp`, notion, Authenticate; Cursor: Settings, MCP), then fetches the table and names its columns |
+| 6 | "do keyword research" with 2 keywords (one already in the test table, one new); approve both; "Yes" to Notion | Exit 5 then `--found` round trip; the existing row is updated (KD, SV, Country, a "Previous values" line in Note), the new row is created with the Country multi-select set; no other page or column changed |
+| 7 | Find related ideas for one approved keyword (spends about 420 Ahrefs units), pick one, choose "Add the new ones" | The "Related Keywords" cell has the old list plus the new idea |
+| 8 | "make the images for this folder" with a few test photos in `footage/<recipe>/` | 8 images in `output/<recipe>/images/` (or a role left out with the reason) |
+| 9 | "is everything ready?" | READY for both chosen jobs |
+| 10 | **Mac only:** "I also do videos" | The doctor asks for Homebrew's ffmpeg-full; the agent asks, runs `brew install ffmpeg-full`, and the doctor then has no video-tool issue. A reel from a few shaky phone clips comes out steadied, and the story has subtitles |
+
+Once per release, on any one agent:
+
+- **Token fallback:** in a folder with no Notion sign-in, connect Notion with an integration secret through the form (`guides/NOTION-SETUP.md`); step 6 writes the rows from the CLI, with no exit 5.
+- **Update:** in a folder installed from the previous release, the doctor says "Update available"; "update cirg" installs the new one, keeps `.env` and `output/`, and the notice is gone.
+- **Recipe draft:** "draft a post for this recipe" with a test recipe; send it to WordPress as a draft, check it, then delete the draft.
+
+## Host app
+
+In T3 Code, run Claude Code or Codex in an empty folder and do steps 1, 2, 4 and 9. Pass when the agent tells you to start a new session after the install, and the skills and the Ahrefs tools are there in that new session.
+
+## Record the result
+
+Add a row to the release PR (`staging` into `main`) description, and do not merge with a fail unless the fix is a known, documented limit:
+
+| Agent | System | Version | Steps passed | Notes |
+| --- | --- | --- | --- | --- |
+| Claude Code (desktop) | | | | |
+| Claude Code (CLI) | | | | |
+| Codex | | | | |
+| Cursor | | | | |
+| T3 Code + Claude Code or Codex | | | | |
+
+A failure that only shows in one agent goes into that agent's notes in `guides/TROUBLESHOOTING.md` or the ADR's "not yet verified" list, so the next run knows.

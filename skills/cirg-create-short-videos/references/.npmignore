@@ -1,0 +1,14 @@
+# Editors get every frame sheet (the agent reads those; it cannot watch a video) and the 5 smallest reels and
+# 5 smallest stories, so they can watch examples. The other videos stay in the repo only. Keep in step with
+# SHIPPED_VIDEOS in test/release.test.mjs and the lists in reel-examples.md and story-examples.md.
+*.mp4
+!oatmeal-smoothies-reel.mp4
+!apple-salad-reel.mp4
+!air-fryer-garlic-bread-reel.mp4
+!air-fryer-baked-banana-chips-reel.mp4
+!salmon-air-fryer-reel.mp4
+!mango-pudding-story.mp4
+!gigi-hadid-pasta-story.mp4
+!chicken-alfredo-pasta-story.mp4
+!apple-salad-story.mp4
+!air-fryer-baked-banana-chips-story.mp4

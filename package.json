@@ -1,6 +1,6 @@
 {
   "name": "cirg",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Cook It Real Good admin skills and CLI for Claude Code, Cursor, Codex and other AI agents",
   "type": "module",
   "bin": {
@@ -18,7 +18,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test --import ./scripts/tests-temp-dir.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {

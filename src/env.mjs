@@ -17,7 +17,7 @@ export function loadEnv(cwd) {
   const file = path.join(cwd, '.env');
   const fromFile = fs.existsSync(file) ? parseEnv(fs.readFileSync(file, 'utf8')) : {};
   // Real environment variables win over the file.
-  return { ...fromFile, ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k in fromFile || /^(NOTION|AHREFS|WP)_/.test(k))) };
+  return { ...fromFile, ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k in fromFile || /^(NOTION|AHREFS|WP|ELEVENLABS|FISH_AUDIO)_|^VOICE_TOOL$/.test(k))) };
 }
 
 function format(v) {

@@ -92,7 +92,7 @@ import { saveRelatedInResults, readResults, saveResults } from '../src/keywords/
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-rel-'));
 const approved = (keyword) => ({ keyword, outcome: 'approved', checked_on: '2026-12-09', sv: 5000, kd: 10 });
 
-test('results file: related keywords are saved on the focus keyword row and read back', () => {
+test('keyword record: related keywords are saved on the focus keyword row and read back', () => {
   const d = folder();
   saveResults(d, [approved('beef stew'), approved('chicken soup')]);
   const res = saveRelatedInResults(d, { 'beef stew': ['Slow Cooker Beef Stew', 'easy beef stew', 'beef stew'] });
@@ -100,7 +100,8 @@ test('results file: related keywords are saved on the focus keyword row and read
   const rows = readResults(d);
   assert.equal(rows.find((r) => r.keyword === 'beef stew').related_keywords, 'slow cooker beef stew, easy beef stew');
   assert.equal(rows.find((r) => r.keyword === 'chicken soup').related_keywords, '');
-  assert.match(fs.readFileSync(path.join(d, 'results/keywords/keyword-results.csv'), 'utf8'), /"slow cooker beef stew, easy beef stew"/);
+  assert.match(fs.readFileSync(path.join(d, 'projects/beef-stew/keyword.md'), 'utf8'), /\| related keywords \| slow cooker beef stew, easy beef stew \|/);
+  assert.equal(res.results[0].file, 'projects/beef-stew/keyword.md');
 });
 
 test('results file: existing related keywords wait for add or replace, then follow it', () => {
@@ -124,18 +125,17 @@ test('results file: a re-check of the keyword keeps its related keywords; an unk
   assert.equal(readResults(d)[0].related_keywords, 'slow cooker beef stew');
   assert.equal(readResults(d)[0].sv, '7000');
   const res = saveRelatedInResults(d, { 'fish pie': ['easy fish pie'] });
-  assert.match(res.results[0].result, /^Not in the results file/);
+  assert.match(res.results[0].result, /^Not in the keyword research file/);
 });
 
-test('results file: an old file without the column still reads and gains it on the next save', () => {
+test('keyword record: related keywords are only kept for approved keywords', () => {
   const d = folder();
-  fs.mkdirSync(path.join(d, 'results/keywords'), { recursive: true });
-  fs.writeFileSync(path.join(d, 'results/keywords/keyword-results.csv'), 'keyword,outcome,checked_on,country,sv,kd,passing_countries,trending_month\nbeef stew,approved,2026-12-01,USA,5000,10,USA,March\n');
-  assert.equal(readResults(d)[0].keyword, 'beef stew');
-  saveRelatedInResults(d, { 'beef stew': ['easy beef stew'] });
-  assert.equal(readResults(d)[0].related_keywords, 'easy beef stew');
-  assert.match(fs.readFileSync(path.join(d, 'results/keywords/keyword-results.csv'), 'utf8').split('\n')[0], /,related_keywords$/);
+  saveResults(d, [{ ...approved('fish pie'), outcome: 'rejected' }]);
+  const res = saveRelatedInResults(d, { 'fish pie': ['easy fish pie'] });
+  assert.match(res.results[0].result, /^Not approved \(rejected\)/);
+  assert.equal(fs.existsSync(path.join(d, 'projects')), false);
 });
+
 
 import { mergeRelated } from '../src/keywords/rules.mjs';
 import keywordsCommand from '../src/commands/keywords.mjs';

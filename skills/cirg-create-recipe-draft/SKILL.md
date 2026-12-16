@@ -19,7 +19,7 @@ Read before writing; never work from memory of other food blogs. The first block
 | `references/recipe-post-template.md` | Voice, the 16-block structure, domain facts, SEO fields, linking rules, guardrails. |
 | `references/keyword-usage.md` | Where the focus keyword and the related keywords go in the article. |
 | `references/block-markup.md` | Exact WordPress block patterns. |
-| `references/output-format.md` | The `results/drafts/<slug>.json` format and every field. |
+| `references/output-format.md` | The `draft.json` format and every field. |
 | `references/example-input.md` | What the editor's recipe document looks like and how to read it. |
 | `reference/articles/` (working folder) | The 10 latest published posts: current voice and format. Copy the pattern, never the sentences. |
 | `reference/links.md` (working folder) | The only allowed source of internal links. |
@@ -52,8 +52,8 @@ The editor gives, in the message or in the final recipe package (a md, docx or p
 | Input | Required | Where to look, in this order |
 | --- | --- | --- |
 | Final recipe | yes | The message or the attached file (`references/example-input.md` shows the layout). |
-| Focus keyword | yes | 1. the message, 2. the recipe document, 3. the keyword results file (`results/keywords/keyword-results.csv`, an `approved` row for the dish), 4. Notion: run `npm run cirg:keywords lookup "<dish name>"` (read-only; exit code 3 and `found: false` mean no row; skip when Notion is not `ready`), 5. ask. |
-| Related keywords | yes | Same order. The results file keeps them in the `related_keywords` column of the focus keyword's row, and the `lookup` result has `related` (the Notion column "Related Keywords"). Both come from the keyword research skill, where the editor picked them. If both are empty, none are stored: ask. |
+| Focus keyword | yes | 1. the message, 2. the recipe document, 3. the keyword research files (an `approved` line for the dish in `output/keywords-research.md`, with its full row in `projects/<recipe>/keyword.md`), 4. Notion: run `npm run cirg:keywords lookup "<dish name>"` (read-only; exit code 3 and `found: false` mean no row; skip when Notion is not `ready`; exit code 5 with `"via": "notion-mcp"` means look the row up yourself in its `table` with your Notion tools, reading only the columns in `read`), 5. ask. |
+| Related keywords | yes | Same order. `projects/<recipe>/keyword.md` keeps them in its "related keywords" row, and the `lookup` result has `related` (the Notion column "Related Keywords"). Both come from the keyword research skill, where the editor picked them. If both are empty, none are stored: ask. |
 | Recommended internal links | no | The message or document. |
 | Recommended external links | no | The message or document. |
 
@@ -106,7 +106,7 @@ Write the article following the 16 blocks of the template, `references/block-mar
 - **Outside facts:** one named source at most, only a page you read, with its exact URL; otherwise leave it out or write `[SOURCE NEEDED: claim]`.
 - **Closer:** write only the "Before you go" paragraph; the reusable block supplies the social links and the "📋 RECIPE" heading.
 
-Save it to `results/drafts/<slug>.json` now. That JSON is the single source of truth: the approval below, the result file and the WordPress draft are all made from it, and the editor never sees it. Do not paste JSON or block markup in chat. Then go straight to Step 6 and show the draft there, part by part, instead of pasting it whole.
+Save it to `projects/<recipe>/draft/draft.json` now. `<recipe>` is the **recipe folder**: the focus keyword in lowercase with hyphens (`air fryer garlic bread` → `air-fryer-garlic-bread`), the same name the keyword, image and video skills use, so the image skill finds the title, category and ingredients here. That JSON is the single source of truth: the approval below, the result file and the WordPress draft are all made from it, and the editor never sees it. Do not paste JSON or block markup in chat. Then go straight to Step 6 and show the draft there, part by part, instead of pasting it whole.
 
 Terms: the editor says "focus keyword"; the JSON, the validator and the template call the same thing the "focus keyphrase" (`seo.focus_keyphrase`, lower case).
 
@@ -123,15 +123,15 @@ Show and approve the parts in this order, one part per message, each with the qu
 
 On "Change something", ask nothing more: wait for the editor's correction in their own words (a sentence, a word, "make it less formal"), apply only that, re-show that part and ask again. Keep the correction loop going until "Approved". A correction never silently changes another part; if it forces one (a new keyword needs a new H2), say so and re-show that part too. Never change recipe quantities, times or steps because the editor asked for different wording.
 
-After every approved correction, update `results/drafts/<slug>.json` before you move on, so the JSON never differs from what the editor approved. Do not wait until the end.
+After every approved correction, update `draft.json` before you move on, so the JSON never differs from what the editor approved. Do not wait until the end.
 
 When every part is approved, re-read the JSON once against the approved parts, then say: "All parts approved."
 
 ## Step 7. Validate and write the result file
 
-1. Run `npm run cirg:wp validate results/drafts/<slug>.json` and fix every error silently. Also check by hand what the validator cannot: the focus keyword placements in `references/keyword-usage.md`, no invented anecdote, quantity, time or source, spelling and units.
-2. Ask which file type they want ("Markdown (.md) (Recommended)", "Word/Google-style doc", "PDF"). Build it from `results/drafts/<slug>.json` (never retype it from the chat): the article, the recipe card, the SEO fields and the Please check list:
-   - `.md`: `results/drafts/<slug>.md`.
+1. Run `npm run cirg:wp validate projects/<recipe>/draft/draft.json` and fix every error silently. Also check by hand what the validator cannot: the focus keyword placements in `references/keyword-usage.md`, no invented anecdote, quantity, time or source, spelling and units.
+2. Ask which file type they want ("Markdown (.md) (Recommended)", "Word/Google-style doc", "PDF"). Build it from `draft.json` (never retype it from the chat) as `output/<recipe>/article-draft.<ext>`; a revision overwrites it: the article, the recipe card, the SEO fields and the Please check list:
+   - `.md`: `output/<recipe>/article-draft.md`.
    - Doc: create it with your docs tool or a `.docx` through the `docx` skill if available; otherwise write `.md` and say so.
    - PDF: through the `pdf` skill if available; otherwise write `.md` and say so.
 3. Give the editor the file path or link.
@@ -140,7 +140,7 @@ When every part is approved, re-read the JSON once against the approved parts, t
 
 Ask: "Do you want me to create this as a draft on WordPress?" ("Yes, create the draft" / "No, not now").
 
-- **Yes:** run `npm run cirg:wp create-draft results/drafts/<slug>.json`. It saves the article, title, slug, meta description, categories and tags, and tries the focus keyphrase.
+- **Yes:** run `npm run cirg:wp create-draft projects/<recipe>/draft/draft.json`. It saves the article, title, slug, meta description, categories and tags, and tries the focus keyphrase.
   - Slug already exists: offer a variant title and a new slug.
   - Any other error: tell the editor in one sentence that the site needs the site admin's help, quote the error text, and stop. Do not retry with changed content.
   - Site not ready for drafts: "The website is not ready for automatic drafts yet. Please ask whoever manages the website to install the draft plugin, then try again." Stop.

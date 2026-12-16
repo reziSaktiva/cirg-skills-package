@@ -4,7 +4,7 @@ This folder holds the CIRG editorial skills (keyword research, recipe draft, ima
 
 ## First thing, every new session
 
-Run `npm run cirg:doctor`. It says in plain words whether the project is ready to use and what to fix. If the person says "set me up", "get started" or "install", use the `cirg-setup` skill.
+Run `npm run cirg:doctor`. It says in plain words whether the skills for the person's jobs are ready and what to fix (skills they did not choose show as "not set up"; a NOT READY verdict also exits with an error). If the person says "set me up", "get started" or "install", use the `cirg-setup` skill. If they say "update cirg" (or the doctor says an update is available and they want it), run `npm run cirg:update`; it keeps `.env` and their work, then they quit and reopen the agent.
 
 ## Secrets
 
@@ -19,12 +19,12 @@ The site is fixed to `https://wp.cookitrealgood.com`. There is no URL to set. Do
 
 ## Skills
 
-Skills are in the agent's skills folder (for example `.claude/skills`). Say what you will do, then use the matching skill:
+Skills are in `.agents/skills` (and the same copy in `.claude/skills` for Claude Code). Say what you will do, then use the matching skill:
 
 - "do keyword research" -> `cirg-keyword-research`
 - "draft a post for this recipe" -> `cirg-create-recipe-draft`
 - "make the images for this folder" -> `cirg-image-edit`
-- "make the reel and story" -> `cirg-video-edit` is unfinished: tell the editor video editing is not ready yet and do not run it
+- "make the reel and story" -> `cirg-create-short-videos`
 
 Guides for the editor are in `guides/` (start with `guides/START-HERE.md`).
 

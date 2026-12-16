@@ -5,20 +5,46 @@ import { probe } from './ffmpeg.mjs';
 
 export const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|webm|avi)$/i;
 export const ANGLES = ['side', 'top'];
-// clipSound: keep the raw clips' own sound (the reel does; the story will get a voice-over instead).
-export const OUTPUTS = { reel: { maxSeconds: 59, clipSound: true }, story: { maxSeconds: 30, clipSound: false } };
-export const MUSIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-video-edit/assets/music');
+// clipSound: the reel may play a segment's own sound when it says `sound: true`; the story never does (it has a voice-over).
+// The reel limit comes from the team's legacy reels (36s to 96s, longer for recipes with more steps).
+export const OUTPUTS = { reel: { maxSeconds: 100, clipSound: true }, story: { maxSeconds: 30, clipSound: false } };
+export const MUSIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/music');
+export const SFX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/sfx');
 export const MUSIC_EXT = /\.(m4a|mp3|aac|wav|mp4)$/i;
-export const DEFAULT_MUSIC_LUFS = -30;
-export const CAPTION_STYLE_NAMES = ['step', 'label'];
-/** Sound can only be kept on a segment whose speed ffmpeg's atempo can follow cleanly. */
-export const keepsSound = (seg) => (seg.speed ?? 1) >= 0.5 && (seg.speed ?? 1) <= 2 && seg.sound !== false;
+export const DEFAULT_MUSIC_LUFS = -24; // the music bed of the team's reels
+export const VOICEOVER_MUSIC_LUFS = -28; // under a voice-over, and it dips further while the voice speaks
+export const VOICE_LUFS = -16; // every voice-over is levelled to this (the usual loudness of phone video)
+export const CLIP_SOUND_LUFS = -24; // a reel the editor wants without music plays its clips' own sound, low and even
+/** A voice-over the team recorded, kept in the recipe's footage folder next to side/ and top/. */
+export const VOICEOVER_FILE = /^(voice[- ]?over|vo)([-_ .].*)?\.(m4a|mp3|aac|wav|mov|mp4)$/i;
+export const CAPTION_STYLE_NAMES = ['step', 'label', 'subtitle', 'clock'];
+/**
+ * Whether a reel segment plays its clip's own sound. With music (the team's reels are music only) only when it says
+ * `sound: true`; on a reel the editor asked to have no music (`music: false`), every segment unless it says `sound: false`.
+ */
+export const keepsSound = (seg, output = {}) => (output.music === false ? seg.sound !== false : seg.sound === true);
+/**
+ * The defaults: the reel always has music and no voice-over, the story always has a voice-over and no music. Either is
+ * changed only when the editor asks. A video without a voice-over needs music, unless the editor said no music (reel).
+ */
+export const needsMusic = (name, o) => o.music == null && (name === 'reel' || !o.voiceover);
+/** The voice-over file `cirg video voice` writes for an output: the story keeps the old name. */
+export const voiceoverName = (name, tool) => (name === 'story' ? `voiceover-${tool}.mp3` : `voiceover-${name}-${tool}.mp3`);
+/** How long each half of a swipe lasts: the old part leaves over its last SWIPE_SECONDS, the new one arrives over its first. */
+export const SWIPE_SECONDS = 0.2;
+/** How far the middle of a rim label must stay from the picture's edges, so the whole label shows. */
+export const RIM_MARGIN = 200;
+/** Seconds a clock icon (the team's time-skip mark over a wait) may stay on screen. */
+export const CLOCK_SECONDS = { min: 0.5, max: 3 };
 
 export const listMusic = () => (fs.existsSync(MUSIC_DIR) ? fs.readdirSync(MUSIC_DIR).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
+export const listSfx = () => (fs.existsSync(SFX_DIR) ? fs.readdirSync(SFX_DIR).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
+export const findVoiceovers = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => VOICEOVER_FILE.test(f)).sort(natural) : []);
 export const OUT = { width: 1080, height: 1920, fps: 30 };
 
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
-export const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export { slugify } from '../paths.mjs';
+import { slugify } from '../paths.mjs';
 
 export const listClips = (dir) =>
   fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => VIDEO_EXT.test(f) && !f.startsWith('.')).sort(natural) : [];
@@ -72,9 +98,13 @@ export async function buildPlan(folder, cwd, slug = recipeSlug(folder)) {
   }
   const missingAngle = ANGLES.filter((a) => !clips.some((c) => c.angle === a));
   if (missingAngle.length) notes.push(`No clips in ${missingAngle.join(' and ')}/. Cuts can only use the other angle.`);
-  if (clips.some((c) => c.hasAudio)) notes.push('Some clips have sound. The reel keeps it (segments sped up more than 2x are muted); the story drops it.');
+  if (clips.some((c) => c.hasAudio)) notes.push('Some clips have sound. It is muted: the reel plays music only unless a segment says "sound": true, and the story never plays it.');
   const outputs = {};
-  for (const [name, o] of Object.entries(OUTPUTS)) outputs[name] = { maxSeconds: o.maxSeconds, segments: [], captions: [], music: null };
+  for (const [name, o] of Object.entries(OUTPUTS)) outputs[name] = { maxSeconds: o.maxSeconds, segments: [], captions: [], music: null, sfx: [] };
+  const vo = findVoiceovers(folder).filter((f) => !/reel/i.test(f)); // a reel's voice-over is never the story's
+  outputs.story.voiceover = vo[0] ?? null;
+  if (vo.length > 1) notes.push(`More than one voice-over file: ${vo.join(', ')}. The story uses ${vo[0]}; change "voiceover" if that is wrong.`);
+  if (!vo.length) notes.push('No voice-over file (like voiceover.m4a) in the footage folder. The story is made without one until it is added.');
   return { recipe: slug, sourceDir: path.relative(cwd, folder) || '.', notes, clips, outputs };
 }
 
@@ -96,32 +126,73 @@ export function validatePlan(plan, only = null) {
       if (!clip) { problems.push(`${at}: clip ${s.angle}/${s.file} is not in the plan.`); return; }
       if (!num(s.start) || !num(s.end) || s.start < 0 || s.end <= s.start) { problems.push(`${at}: start and end must be numbers with 0 <= start < end.`); return; }
       if (s.end > clip.duration + 0.05) problems.push(`${at}: end ${s.end}s is past the clip length (${clip.duration}s).`);
-      const speed = s.speed ?? 1;
-      if (!num(speed) || speed < 0.25 || speed > 8) problems.push(`${at}: speed must be between 0.25 and 8.`);
+      if (typeof s.subject !== 'string' || !s.subject.trim()) problems.push(`${at}: name its subject first, the thing the shot must show clearly (for example "carrots pouring into the bowl", "oven dial and red light", "finished plate"), or "empty beat" for the pause before the plate.`);
+      if (s.speed !== undefined && s.speed !== 1) problems.push(`${at}: clips always play at normal speed (the team's rule). Remove "speed" and cut a shorter part of the clip instead.`);
+      if (s.steady !== undefined && typeof s.steady !== 'boolean') problems.push(`${at}: steady must be true or false (default false).`);
+      if (s.sound !== undefined && typeof s.sound !== 'boolean') problems.push(`${at}: sound must be true or false (default false: the clip's own sound is muted).`);
+      if (s.transition !== undefined) {
+        if (s.transition !== 'swipe') problems.push(`${at}: transition must be "swipe" (or left out for a hard cut).`);
+        else if (i === 0) problems.push(`${at}: the first segment cannot swipe in; put the swipe on the segment after the cut.`);
+        else if (s.end - s.start < 2 * SWIPE_SECONDS || (o.segments[i - 1] && o.segments[i - 1].end - o.segments[i - 1].start < 2 * SWIPE_SECONDS)) problems.push(`${at}: a swipe needs this segment and the one before to last at least ${2 * SWIPE_SECONDS}s.`);
+      }
+      if (s.pan != null) {
+        const c = s.crop;
+        if (!c) problems.push(`${at}: pan needs a crop (where the move starts).`);
+        else if (!num(s.pan.left) || !num(s.pan.top) || s.pan.left < 0 || s.pan.top < 0 || s.pan.left + c.width > clip.width || s.pan.top + c.height > clip.height) {
+          problems.push(`${at}: pan must keep the crop inside the ${clip.width}x${clip.height} picture.`);
+        }
+      }
       if (s.crop) {
         const c = s.crop;
         if (![c.left, c.top, c.width, c.height].every(num) || c.left < 0 || c.top < 0 || c.width < 2 || c.height < 2 || c.left + c.width > clip.width || c.top + c.height > clip.height) {
           problems.push(`${at}: crop must be inside the ${clip.width}x${clip.height} picture.`);
         }
       }
-      total += (s.end - s.start) / (num(speed) && speed > 0 ? speed : 1);
+      total += s.end - s.start;
     });
     const max = OUTPUTS[name].maxSeconds; // the limit comes from the code, never from the plan file
     if (total > max + 0.05) problems.push(`${name}: total ${total.toFixed(1)}s is over the ${max}s limit.`);
     (o.captions ?? []).forEach((c, i) => {
       const at = `${name} caption ${i + 1}`;
-      if (typeof c.text !== 'string' || !c.text.trim()) { problems.push(`${at}: text is empty.`); return; }
       if (c.style !== undefined && !CAPTION_STYLE_NAMES.includes(c.style)) problems.push(`${at}: style must be ${CAPTION_STYLE_NAMES.join(' or ')}.`);
+      if (c.style !== 'clock' && (typeof c.text !== 'string' || !c.text.trim())) { problems.push(`${at}: text is empty.`); return; }
+      if (c.style === 'clock' && (c.text !== undefined || c.effect !== undefined)) problems.push(`${at}: a clock has no text or effect, only start and end.`);
+      if (c.style === 'clock' && num(c.start) && num(c.end) && (c.end - c.start < CLOCK_SECONDS.min || c.end - c.start > CLOCK_SECONDS.max)) problems.push(`${at}: a clock stays ${CLOCK_SECONDS.min} to ${CLOCK_SECONDS.max}s (the team's is about 1 to 1.5s).`);
       if (c.prefix !== undefined && (c.style ?? 'step') !== 'label') problems.push(`${at}: prefix only works with style "label".`);
+      if (c.rim !== undefined) {
+        const r = c.rim;
+        if ((c.style ?? 'step') !== 'label') problems.push(`${at}: rim only works with style "label".`);
+        else if (!r || ![r.x, r.y, r.radius, r.angle].every(num) || r.radius < 100 || r.angle < -110 || r.angle > 110) problems.push(`${at}: rim needs x, y (the bowl's centre in the 1080x1920 video), radius (100 or more) and angle (-110 to 110 degrees, 0 = top of the bowl; further round, the label reads upside down).`);
+        else {
+          // The middle of the label must leave room for half a label on each side, or its end runs off the picture.
+          const mx = r.x + r.radius * Math.sin((r.angle * Math.PI) / 180);
+          const my = r.y - r.radius * Math.cos((r.angle * Math.PI) / 180);
+          if (mx < RIM_MARGIN || mx > OUT.width - RIM_MARGIN || my < RIM_MARGIN || my > OUT.height - RIM_MARGIN) problems.push(`${at}: at angle ${r.angle} the label would run off the picture (its middle is at ${Math.round(mx)}, ${Math.round(my)}). Use an angle closer to 0 or a smaller radius.`);
+        }
+      }
+      if (c.highlight !== undefined && (c.style !== 'subtitle' || !Number.isInteger(c.highlight) || c.highlight < 0 || c.highlight >= c.text.split(/\s+/).filter(Boolean).length)) problems.push(`${at}: highlight is the number of the spoken word (from 0) and only works with style "subtitle".`);
+      if (c.effect !== undefined && c.effect !== 'zoom-out') problems.push(`${at}: effect must be "zoom-out" (the website on the end card).`);
       if (!num(c.start) || !num(c.end) || c.start < 0 || c.end <= c.start) { problems.push(`${at}: start and end must be numbers with 0 <= start < end.`); return; }
       if (c.end > total + 0.05) problems.push(`${at}: ends at ${c.end}s, after the video ends (${total.toFixed(1)}s).`);
     });
-    if (o.music !== undefined && o.music !== null) {
-      if (typeof o.music !== 'string' || !listMusic().includes(o.music)) problems.push(`${name}: music "${o.music}" is not in skills/cirg-video-edit/assets/music/. See the README there for the list.`);
-      if (o.musicLoudness !== undefined && (!num(o.musicLoudness) || o.musicLoudness > -10 || o.musicLoudness < -60)) problems.push(`${name}: musicLoudness must be a number between -60 and -10 (default ${DEFAULT_MUSIC_LUFS}).`);
+    (o.sfx ?? []).forEach((x, i) => {
+      const at = `${name} sound effect ${i + 1}`;
+      if (!x || typeof x.file !== 'string' || !listSfx().includes(x.file)) { problems.push(`${at}: "${x?.file}" is not in skills/cirg-create-short-videos/assets/sfx/. See the README there for the list.`); return; }
+      if (!num(x.at) || x.at < 0 || x.at >= total) problems.push(`${at}: "at" must be a time in seconds inside the video (0 to ${total.toFixed(1)}).`);
+      if (x.volume !== undefined && (!num(x.volume) || x.volume < 0 || x.volume > 2)) problems.push(`${at}: volume must be between 0 and 2 (default 1).`);
+    });
+    if (o.script !== undefined && o.script !== null && typeof o.script !== 'string') problems.push(`${name}: script is the approved voice-over text, as one string.`);
+    if (o.voiceover !== undefined && o.voiceover !== null && (typeof o.voiceover !== 'string' || !VOICEOVER_FILE.test(o.voiceover))) {
+      problems.push(`${name}: voiceover must be the file name of the voice-over in the footage folder, like voiceover.m4a.`);
+    }
+    if (o.music === false) {
+      if (name !== 'reel') problems.push(`${name}: music false (no music, the clips' own sound instead) is only for the reel. Leave music out or null for no music.`);
+    } else if (o.music !== undefined && o.music !== null) {
+      if (typeof o.music !== 'string' || !listMusic().includes(o.music)) problems.push(`${name}: music "${o.music}" is not in skills/cirg-create-short-videos/assets/music/. See the README there for the list.`);
+      if (o.musicLoudness !== undefined && o.musicLoudness !== null && (!num(o.musicLoudness) || o.musicLoudness > -10 || o.musicLoudness < -60)) problems.push(`${name}: musicLoudness must be a number between -60 and -10 (default ${o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS}).`);
     }
   }
   return problems;
 }
 
-export const planDuration = (segments) => (segments ?? []).reduce((t, s) => t + (s.end - s.start) / (s.speed ?? 1), 0);
+export const planDuration = (segments) => (segments ?? []).reduce((t, s) => t + (s.end - s.start), 0);

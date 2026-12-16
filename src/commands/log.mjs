@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PURPOSE_NAMES, ROLE_NAMES } from '../images/roles.mjs';
+import { latestImage, imageTypeDir } from './images.mjs';
 
 // One log file per skill: logs/<skill>/log.md, one table row per run (per image or video for those two).
 // The code writes the rows so every run looks the same; the skill only passes the facts.
@@ -80,22 +81,25 @@ function rowFromFlags(skill, flags, cwd) {
 
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 
-/** One row per image of one recipe: made, made with a note, or not made. Reads the plan and the render report. */
+/**
+ * One row per image of one recipe: made, made with a note, or not made. Reads the plan and the render report in
+ * projects/<recipe>/images/ and points each row at the newest version in output/<recipe>/images/<type>/.
+ */
 export function imageRows(cwd, target, extraNotes = '', only = null) {
   const dir = path.resolve(cwd, target);
-  const planFile = fs.existsSync(dir) && fs.statSync(dir).isFile() ? dir : path.join(dir, 'crop-plan.json');
+  const planFile = fs.existsSync(dir) && fs.statSync(dir).isFile() ? dir
+    : [path.join(dir, 'crop-plan.json'), path.join(dir, 'images', 'crop-plan.json')].find((f) => fs.existsSync(f)) ?? path.join(dir, 'crop-plan.json');
   const plan = readJson(planFile);
-  if (!plan) throw new Error(`No crop-plan.json in ${target}. Give the recipe folder, like results/images/<recipe>.`);
-  const outDir = path.dirname(planFile);
-  const report = readJson(path.join(outDir, 'render-report.json')) ?? {};
+  if (!plan) throw new Error(`No crop-plan.json in ${target}. Give the recipe folder, like projects/<recipe>.`);
+  const report = readJson(path.join(path.dirname(planFile), 'render-report.json')) ?? {};
   const title = plan.title || plan.recipe;
   const rel = (f) => slash(path.relative(cwd, f));
   return ROLE_NAMES.filter((r) => !only || only.includes(r)).map((role) => {
-    const file = path.join(outDir, `${role}.jpg`);
+    const file = latestImage(cwd, plan.recipe, role);
     const base = { title, type: PURPOSE_NAMES[role] };
-    if (!fs.existsSync(file)) {
+    if (!file) {
       const why = plan.outputs?.[role]?.source ? 'It could not be made.' : 'No photo of the right kind was available.';
-      return { ...base, status: 'not made', 'path results': rel(outDir) + '/', notes: [why, extraNotes].filter(Boolean).join(' ') };
+      return { ...base, status: 'not made', 'path results': rel(imageTypeDir(cwd, plan.recipe, role)) + '/', notes: [why, extraNotes].filter(Boolean).join(' ') };
     }
     const warnings = (report[role] ?? []).map((m) => m.replace(/^[a-z-]+:\s*/, ''));
     return { ...base, status: 'done', 'path results': rel(file), notes: [...warnings, extraNotes].filter(Boolean).join(' ') };
@@ -112,7 +116,7 @@ export default async function log({ args, flags, cwd }) {
   }
   if (sub === 'images') {
     const folder = skill;
-    if (!folder) throw new Error('Usage: cirg log images <results/images/recipe> [--only=role,role] [--notes="..."]');
+    if (!folder) throw new Error('Usage: cirg log images <projects/recipe> [--only=role,role] [--notes="..."]');
     if (flags.only === true) throw new Error('Use --only=role,role (with an equals sign).');
     const only = typeof flags.only === 'string' ? flags.only.split(',').map((s) => s.trim()).filter(Boolean) : null;
     const bad = (only ?? []).filter((r) => !ROLE_NAMES.includes(r));
@@ -122,5 +126,5 @@ export default async function log({ args, flags, cwd }) {
     console.log(JSON.stringify({ logged: rows.length, notMade: rows.filter((r) => r.status === 'not made').length, file: slash(path.relative(cwd, file)) }, null, 2));
     return 0;
   }
-  throw new Error('Usage: cirg log add <skill> --title=... --status=... --path=...  |  cirg log images <results/images/recipe>');
+  throw new Error('Usage: cirg log add <skill> --title=... --status=... --path=...  |  cirg log images <projects/recipe>');
 }

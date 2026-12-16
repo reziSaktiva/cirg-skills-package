@@ -4,11 +4,11 @@ One npm package with the skills and the CLI for the CIRG editorial team. Decisio
 
 ## Install and start using the skills
 
-For editors. About 15 minutes the first time. You need a Mac or Windows computer and an AI agent: Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf or OpenCode. Five skills are installed: keyword research, recipe draft, image edit, video edit (unfinished, not ready for editors yet) and setup.
+For editors. About 15 minutes the first time. You need a Mac or Windows computer (Linux works, best effort) and an AI agent: Claude Code, Cursor or Codex (tested every release), or Gemini CLI, GitHub Copilot, Windsurf, OpenCode or Amp. Apps that run agents for you (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban) work too: setup is for the agent inside them. Five skills are installed: keyword research, recipe draft, image edit, video edit and setup.
 
 ### Easiest: let your AI agent install everything
 
-1. Make an empty folder called `cirg-work` and open it in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode or similar).
+1. Make an empty folder called `cirg-work` and open it in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode, Amp or similar).
 2. Paste this prompt into the agent and send it:
 
 ```text
@@ -19,7 +19,7 @@ Never ask me for a password or key in this chat and never read the .env file.
 
 3. Answer the agent's questions. Click the options it shows. When the agent shows the keys form, type your passwords there and press Save, never in a chat message.
 
-You end with a **READY / NOT READY** summary per skill. You can run `npm run cirg:doctor` in the folder at any time to see it again.
+The agent asks which jobs you do (keyword research, recipe drafts, images, videos) and only connects the accounts those need. You end with a **READY / NOT READY** summary for each job you chose. You can run `npm run cirg:doctor` in the folder at any time to see it again.
 
 ### Or do it by hand
 
@@ -32,7 +32,9 @@ Open **Terminal** (Mac) or **PowerShell** (Windows).
 | Tool | Mac | Windows |
 | --- | --- | --- |
 | Node 20 or newer | download from nodejs.org | download from nodejs.org |
-| Git | `brew install git` | `winget install Git.Git` |
+| ffmpeg (only for short videos) | `brew install ffmpeg-full` (Homebrew, brew.sh) | not needed: it comes with the package |
+
+Git is not needed.
 
 Close and reopen the terminal. Check: `node --version` shows v20 or higher.
 
@@ -41,12 +43,13 @@ Close and reopen the terminal. Check: `node --version` shows v20 or higher.
 ```bash
 mkdir cirg-work
 cd cirg-work
-npx -y git+https://github.com/reziSaktiva/cirg-skills-package.git init
+npm install --save-dev --no-audit --no-fund https://github.com/reziSaktiva/cirg-skills-package/releases/latest/download/cirg.tgz
+npx --no-install cirg init
 ```
 
-It installs the skills and the tool into the folder (the first time takes about a minute).
+The first line downloads the newest release once (about 230 MB: the tool, the skills, and 5 example reels and 5 example stories to watch). The second sets up the folder and pins it to that version. Later, `npm run cirg:update` (or "update cirg" to your agent) moves it to a newer release and keeps your keys and work.
 
-A menu asks which AI agents you use (arrow keys and space to select, Enter to confirm). The skills go into the folder each agent reads: `.claude/skills`, `.cursor/skills`, `.gemini/skills`, `.github/skills` (Copilot), `.windsurf/skills`, `.opencode/skills` or the shared `.agents/skills` (Codex and others). Without a terminal menu (scripts), `init` uses the agent folders already in the folder, or `.claude` if there are none. To skip the menu, add `--agent`, for example `init --agent cursor` or `init --agent claude,cursor` (or `--agent all`).
+The skills go into `.agents/skills` (read by Codex, Cursor, Gemini CLI, Copilot, OpenCode, Amp and Windsurf) and `.claude/skills` (Claude Code). `--agent` names the agents you use, for example `init --agent cursor` or `init --agent claude,codex` (or `--agent all`): it picks the rules file and the Ahrefs connection for each. Names: `claude`, `codex`, `cursor`, `gemini`, `copilot`, `windsurf`, `opencode`, `amp`. Without `--agent`, `init` uses the agents already set up in the folder, or Claude if there are none. Copies left in older per-agent folders (`.cursor/skills`, `.gemini/skills` and so on) are removed, so no agent lists a skill twice.
 
 `init` also writes `AGENTS.md` (the rules every agent reads: never read `.env`, secrets only in the form, run the doctor first) and a small file for the agents that need their own: `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.cursor/rules/cirg.mdc`, `.windsurf/rules/cirg.md`. If one of these files already exists, only a marked `cirg` block is added or refreshed; the rest of the file is kept.
 
@@ -54,29 +57,30 @@ A menu asks which AI agents you use (arrow keys and space to select, Enter to co
 
 1. Open the **cirg-work** folder in your agent.
 2. Type **set me up** (any agent), or pick `cirg-setup` from the skills list or type `/cirg-setup` if your agent supports it.
-3. The agent runs the doctor, then shows one form in the chat for the accounts that are not connected. Fill in what you have, press Connect, then Send. The agent saves and checks them for you; no terminal needed.
-4. When the doctor says **READY**, you can use the skills (see below). If it says **NOT READY**, it names the one thing to fix; fix it and run `npm run cirg:doctor` again.
+3. The agent asks which jobs you do, runs the doctor, then shows one form for the accounts those jobs need that are not connected. Fill in what you have and press Save. The agent then checks them for you; no terminal needed.
+4. When the doctor says **READY** for your jobs, you can use those skills (see below). Jobs you did not choose show as "not set up"; say "I also do videos" (or another job) to add one. If it says **NOT READY**, it names the one thing to fix; fix it and run `npm run cirg:doctor` again.
 
 You need:
 
 - Your own WordPress username and an application password (wp-admin, Users, your profile, Application Passwords, name it "cirg", Add; shown once). The site address is fixed to `https://wp.cookitrealgood.com`, so there is no URL to type.
-- A Notion connection with access to the keywords table, step by step in `guides/NOTION-SETUP.md`.
+- Notion: with Claude Code, Cursor or Codex, a Notion account that can open the keywords table (you sign in once when the agent asks). With other agents, a Notion connection with access to the table, step by step in `guides/NOTION-SETUP.md`.
 - The Ahrefs MCP key from the team lead, through the password manager.
+- The ElevenLabs API key and the brand voice ID from the team lead (only for the story's voice-over).
 
 Without an agent: copy `.env.example` to `.env` and fill it in. Then run `npm run cirg:doctor`.
 
 ### Use them
 
-Ask Claude in the **cirg-work** folder:
+Ask your agent in the **cirg-work** folder:
 
 - "do keyword research" (then send your keywords, typed or as a CSV)
 - "draft a post for this recipe" (then send the recipe document)
 - "make the images for this folder of photos"
-- "make the reel and story from this folder of raw videos" (a `side` and a `top` folder inside; silent videos for now)
+- "make the reel and story from this folder of raw videos" (a `side` and a `top` folder inside; a reel with captions and music, and a story with a voice-over and subtitles)
 
 ### Updating
 
-When the team lead announces a new version, run the command from step 2 again in the same folder. Your passwords stay.
+Say "update cirg" to your agent (or run `npm run cirg:update`). The doctor tells you when a new version exists. Your passwords and work stay; quit and reopen the agent after.
 
 ### If something goes wrong
 
@@ -86,15 +90,18 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 
 | Command | Status |
 | --- | --- |
-| `cirg init [--agent claude\|agents\|all]` | done |
+| `cirg init [--agent claude,codex,...\|all]` | done |
 | `npm run cirg:auth -- --widget [names] [--out=path]`, `--serve [names]`, `--watch [names]`, `--paste [names]`; flags go after `--` | done (`--widget` prints the keys form; the editor types the keys and presses Save, nothing goes to the chat; `--serve` runs the form on 127.0.0.1 and saves without the clipboard; `--watch` (or `--paste`) reads the clipboard, writes `.env`, clears the clipboard and prints only ✓/✗; the doctor then checks the keys (`--verify` checks each service first)) |
-| `cirg doctor [--offline] [--json]` | done (READY / NOT READY per skill, one fix per problem; never prints values) |
+| `cirg doctor [--offline] [--json]` | done (READY / NOT READY for each chosen skill, one fix per problem; exits 1 when a chosen skill is not ready; never prints values) |
+| `cirg skills [choose <jobs>]` | done (saves the editor's jobs, `keywords`, `recipe`, `images`, `videos` or `all`, in `cirg.json`; nothing chosen means every skill) |
+| `cirg mcp install [agents]`, `cirg mcp env [--remove]` | done (`install` adds the Ahrefs MCP to each agent's project file, never the key, and Notion's own MCP for Claude Code, Cursor and Codex; `env` saves `AHREFS_MCP_KEY` from `.env` for Cursor, Codex, Gemini CLI and OpenCode: a Windows user variable, or on macOS `launchctl` plus a login item and `~/.zprofile` that read `.env`) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |
 | `cirg keywords check` / `run` / `related` / `related-save` / `related-notion` / `save` / `notion` | built, not tried against a live Ahrefs MCP key (ADR 0016, 0022) |
+| `cirg notion table <link>`, `keywords notion` / `related-notion` / `lookup` without `NOTION_TOKEN` | built: the agent reads and writes with Notion's MCP (sign-in, no secret) and the CLI decides each value from a found file; not yet tried in a real Claude Code, Cursor or Codex sign-in |
 | `cirg images plan <folder>` / `apply [plan] [--only=roles]` | done, tuned against the chocolate fudge cake examples; not yet tried with real source photos |
-| `cirg video plan <folder>` / `frames [plan] [--rendered]` / `apply [plan] [--only=reel,story]` | v1 done and tested on generated clips and on two real runs of the Air Fryer Garlic Bread footage (1080p); 4K or HEVC encode speed and rotated phone clips are not checked yet. See `docs/video-handoff.md` |
-| `cirg log add <skill>` / `log images <folder>` | done. Each skill writes a row to `logs/<keywords\|images\|videos\|draft-recipe>/log.md` (local to the editor, gitignored; init makes the folders). Videos are not logging yet (the skill is unfinished) |
+| `cirg video plan <folder>` / `voice <plan> [--only=story,reel] [--tool=fish]` / `frames [plan] [--rendered]` / `apply [plan] [--only=reel,story]` | done: reel and story (captions, music, voice-over, subtitles, steadying), tested on generated clips and real 1080p footage. See `docs/video-handoff.md` |
+| `cirg log add <skill>` / `log images <folder>` | done. Each skill writes a row to `logs/<keywords\|images\|videos\|draft-recipe>/log.md` (local to the editor, gitignored; init makes the folders). The video skill logs one row per video (`log add videos --type=reel\|story`) |
 | `cirg wp validate` / `create-draft <file>` | done, tried live with one draft (ADR 0010, 0004) |
 
 ## Develop
@@ -104,8 +111,8 @@ npm test
 node bin/cirg.mjs --help
 ```
 
-Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Runtime dependencies: `sharp` and `opentype.js` (ADR 0011) and `ffmpeg-static` (ADR 0014); Node 20+. The package bundles the brand fonts (ADR 0013).
-Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-image-edit, cirg-video-edit (unfinished), cirg-setup (onboarding).
+Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Runtime dependencies: `sharp` and `opentype.js` (ADR 0011) and `ffmpeg-static` (ADR 0014; on macOS Homebrew's ffmpeg-full is used instead, ADR 0028); Node 20+. The package bundles the brand fonts (ADR 0013).
+Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-image-edit, cirg-create-short-videos, cirg-setup (onboarding).
 `cirg-create-recipe-draft` rules are ported (template, block markup, output format); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.
 
 ## Release
@@ -115,6 +122,6 @@ npm test
 # a version bump PR into staging is opened for you when you open the release PR; merge it first
 ```
 
-Open a PR into `staging` and test. The version follows semantic versioning (`MAJOR.MINOR.PATCH`) and is picked from the branch types merged since `main`: `feat/` = minor (new feature), `fix/` = patch, a breaking change (`feat!/…` or `BREAKING CHANGE` in a PR title) = major, and anything else (`docs`, `chore`, `style`, `refactor`, `test`, `ci`) = no bump, so no tag and no GitHub Release. A `minor` or `major` label on the release PR can raise it. Because `staging` only takes pull requests, the bump arrives as a PR named `chore: bump version to <version>`: merge it into `staging`, then merge the release PR. Merge `staging` into `main`: the "Tag release" GitHub Action creates tag `v<version>` and a GitHub Release with generated notes (skipped if the tag exists, so a merge with no feat or fix makes neither). A tag is only a version marker in git; the Release is the page on the repo's Releases tab. The install command has no version: editors always get `main`, and tags are for rollback (`...git#v<version> init`).
+Open a PR into `staging` and test. CI runs the tests on Windows, macOS and Ubuntu and installs the release file into an empty folder on each. Before merging `staging` into `main`, run `docs/SMOKE-CHECKLIST.md` on the Tier 1 agents and put the results in the release PR. The version follows semantic versioning (`MAJOR.MINOR.PATCH`) and is picked from the branch types merged since `main`: `feat/` = minor (new feature), `fix/` = patch, a breaking change (`feat!/…` or `BREAKING CHANGE` in a PR title) = major, and anything else (`docs`, `chore`, `style`, `refactor`, `test`, `ci`) = no bump, so no tag and no GitHub Release. A `minor` or `major` label on the release PR can raise it. Because `staging` only takes pull requests, the bump arrives as a PR named `chore: bump version to <version>`: merge it into `staging`, then merge the release PR. Merge `staging` into `main`: the "Tag release" GitHub Action creates tag `v<version>` and a GitHub Release with generated notes and the install file `cirg.tgz` (the output of `npm pack`: what `files` and the `.npmignore` files let through). It is skipped if the tag exists, so a merge with no feat or fix makes neither. Editors install only from these release files (ADR 0026): `releases/latest/download/cirg.tgz` for a new install, which `init` pins to the exact version; `cirg update` moves to a newer one; the doctor says when one exists. To roll back, install an older release file (`releases/download/v<version>/cirg.tgz`). To try unreleased work, set `CIRG_SPEC` (for example `github:reziSaktiva/cirg-skills-package#staging`) before running `init` in a test folder.
 
-Admins get it through the private GitHub repo (no npm publish): add them under Settings → Collaborators.
+The repo is public; there is no npm publish.

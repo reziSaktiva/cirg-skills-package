@@ -1,5 +1,9 @@
 name: Test
 
+# Editors use Windows and macOS (fully supported) and sometimes Linux (best effort), ADR 0024.
+# `test`: the unit tests on each system, on Node 20 (the oldest supported) and, on Ubuntu, the newest LTS.
+# `install`: the editors' real install path from a release file (ADR 0026): npm pack, install the file into an empty
+# folder, run init, then check the skills, the cirg scripts, ffmpeg, sharp and the doctor (scripts/ci-install-check.mjs).
 on:
   pull_request:
     branches: [staging, main]
@@ -7,12 +11,56 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: test (${{ matrix.os }}, Node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [20]
+        include:
+          - os: ubuntu-latest
+            node: 24
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: ${{ matrix.node }}
           cache: npm
+      # Macs use Homebrew's ffmpeg-full: the bundled Mac build and the plain Homebrew ffmpeg have no stabiliser or subtitles (ADR 0028).
+      - if: runner.os == 'macOS'
+        run: brew install ffmpeg-full
       - run: npm ci
       - run: npm test
+
+  install:
+    name: install from the release file (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # What editors get from winget or brew today (npm 11, which warns about dependency install scripts).
+          node-version: 24
+      - name: Homebrew ffmpeg-full (Mac editors install it in setup, ADR 0028)
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg-full
+      - name: Pack the release file
+        run: |
+          npm pack --silent
+          mv cirg-*.tgz "$RUNNER_TEMP/cirg.tgz"
+      - name: Install it the way AGENT-SETUP.md does
+        run: |
+          mkdir "$RUNNER_TEMP/work"
+          cd "$RUNNER_TEMP/work"
+          npm install --save-dev --no-audit --no-fund "$RUNNER_TEMP/cirg.tgz"
+          npx --no-install cirg init --agent claude,codex,cursor
+      - name: Check the work folder
+        run: node scripts/ci-install-check.mjs "$RUNNER_TEMP/work"

@@ -1,24 +1,28 @@
 const HELP = `cirg: Cook It Real Good admin CLI
 
 Usage:
-  cirg init [--agent auto|all|claude,cursor,...]   Install skills into this folder
+  cirg init [--agent auto|all|claude,codex,...]    Install skills into .agents/skills and .claude/skills; --agent picks rules files and MCP config
   cirg auth --widget [names] [--file]     The keys form (HTML) for the agent to show; --file saves it as a page and prints its address (--open also opens the default browser)
   cirg auth --serve [names] [--open]      Serve the keys form on 127.0.0.1 and print a one-time link; Save writes .env directly (no clipboard)
   cirg auth --watch [names] [--verify]    Wait for the form's Save, then save like --paste (run in the background while the form is shown)
   cirg auth --paste [names] [--verify]    Read the keys the editor copied from the form, save to .env, clear the clipboard (doctor checks them next)
                                           Run via npm: flags go after --, e.g. npm run cirg:auth -- --paste
-  cirg doctor [--offline] [--json] [--strict]
+  cirg doctor [--offline] [--json]         READY / NOT READY for each chosen skill; exits 1 when a chosen skill is not ready
+  cirg update [--check]                   Install the newest release here and refresh the skills (keeps .env and your work)
+  cirg skills [choose <jobs>]             List the job skills, or save the editor's jobs (keywords, recipe, images, videos, all) in cirg.json
                                           Is the project ready to use? One verdict per skill, with the fix
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)
   cirg references fetch [--count N]       Save latest articles and link index to reference/
   cirg keywords check|estimate|run|related|related-save|related-notion|save|notion|lookup  Rank keywords from Ahrefs MCP results, keep them, optionally add to Notion
-  cirg mcp install | ahrefs-header        Connect the Ahrefs MCP for your agent (.mcp.json; the key stays in .env)
+  cirg mcp install | ahrefs-header        Add the Ahrefs MCP (and the Notion MCP for Claude Code, Cursor, Codex) to each agent's MCP file; the Ahrefs key stays in .env
+  cirg notion table <link>                Save which Notion table holds the keywords (for the Notion MCP sign-in)
+  cirg mcp env [--remove]                 Set AHREFS_MCP_KEY from .env for agents that cannot read .env (Cursor, Codex, Gemini CLI, OpenCode)
   cirg images plan <folder> | apply [plan] [--only=roles]
                                           Make the 8 branded images from recipe photos
   cirg video plan <folder> | frames [plan] [--rendered] | apply [plan] [--only=reel,story]
                                           Cut raw side and top clips into a reel and a story
   cirg log add <skill> --title=... --status=... --path=...   Add a row to logs/<skill>/log.md
-  cirg log images <results/images/recipe>                    Log every image of a recipe, one row each
+  cirg log images <projects/recipe>                          Log every image of a recipe, one row each
   cirg wp validate | create-draft <file>   Check a draft file, then save it to WordPress as a draft
 `;
 
@@ -34,6 +38,9 @@ const COMMANDS = {
   video: () => import('./commands/video.mjs'),
   wp: () => import('./commands/wp.mjs'),
   log: () => import('./commands/log.mjs'),
+  skills: () => import('./commands/skills.mjs'),
+  update: () => import('./commands/update.mjs'),
+  notion: () => import('./commands/notion.mjs'),
 };
 
 export function parseArgs(argv) {

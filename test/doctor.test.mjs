@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { doctor, format } from '../src/commands/doctor.mjs';
 import { installAgentFiles, writeManaged } from '../src/agent-files.mjs';
 import init from '../src/commands/init.mjs';
@@ -27,11 +28,18 @@ test('ready when project files and credentials are in place (offline)', async ()
   fs.mkdirSync(path.join(d, 'reference/articles'), { recursive: true });
   fs.writeFileSync(path.join(d, 'reference/articles/a.md'), 'x');
   fs.writeFileSync(path.join(d, 'reference/tags.md'), 'x');
-  const env = { NOTION_TOKEN: 't', NOTION_KEYWORDS_DB: 'd', AHREFS_MCP_KEY: 'k', WP_USER: 'u', WP_APP_PASSWORD: 'a' };
+  const env = { NOTION_TOKEN: 't', NOTION_KEYWORDS_DB: 'd', AHREFS_MCP_KEY: 'k', WP_USER: 'u', WP_APP_PASSWORD: 'a', ELEVENLABS_API_KEY: 'sekret-voice-key', ELEVENLABS_VOICE_ID: 'v' };
   const r = await doctor({ cwd: d, offline: true, env });
   assert.deepEqual(r.project, []);
   const bad = r.skills.filter((s) => !s.ready).map((s) => s.skill);
-  assert.deepEqual(bad.filter((s) => s !== 'cirg-image-edit' && s !== 'cirg-video-edit'), []);
+  assert.deepEqual(bad.filter((s) => s !== 'cirg-image-edit' && s !== 'cirg-create-short-videos'), []);
+  const videos = (e) => doctor({ cwd: d, offline: true, env: e }).then((x) => x.skills.find((s) => s.skill === 'cirg-create-short-videos'));
+  assert.ok(!(await videos(env)).issues.some((i) => /ElevenLabs/.test(i.what)), 'the video skill has no ElevenLabs issue with both keys');
+  const { ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, ...without } = env;
+  const v = await videos(without);
+  assert.ok(v.issues.some((i) => /ElevenLabs.*ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID/.test(i.what) && /connect elevenlabs/.test(i.fix)));
+  assert.equal(v.ready, false);
+  assert.ok(!JSON.stringify(v).includes('sekret-voice-key'), 'never prints a value');
 });
 
 test('old Node is flagged', async () => {
@@ -78,6 +86,15 @@ test('an existing Cursor rule without front matter gets always-on front matter',
   const t = fs.readFileSync(path.join(d, '.cursor/rules/cirg.mdc'), 'utf8');
   assert.match(t, /^---\n[\s\S]*alwaysApply: true/);
   assert.match(t, /my rule/);
+});
+
+test('init refuses to run inside the package itself and changes nothing there', async () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const err = console.error;
+  console.error = () => {};
+  try { assert.equal(await init({ flags: { agent: 'codex', 'no-install': true }, cwd: root }), 1); } finally { console.error = err; }
+  assert.ok(!fs.existsSync(path.join(root, '.codex')));
+  assert.ok(!fs.existsSync(path.join(root, '.agents/skills/cirg-setup')));
 });
 
 test('init --agent writes AGENTS.md and only the chosen pointer files, and keeps user content on re-run', async () => {

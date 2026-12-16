@@ -4,35 +4,37 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ensureGitignore } from '../env.mjs';
 import { installAgentFiles } from '../agent-files.mjs';
-import { installAhrefsMcpFor } from './mcp.mjs';
+import { installAhrefsMcpFor, installNotionMcpFor } from './mcp.mjs';
 import { LOG_SKILLS, ensureLog } from './log.mjs';
+import { readAgents, writeConfig } from '../chosen.mjs';
+import { releaseUrl, LATEST_URL, ownVersion } from '../release.mjs';
 
 const SKILLS_DIR = fileURLToPath(new URL('../../skills', import.meta.url));
-// Every agent reads the same SKILL.md format; only the folder differs.
-// `agents` is the shared folder several tools read (Codex, Gemini CLI, Copilot, Cursor, OpenCode).
-export const TARGETS = {
-  claude: '.claude/skills',
-  agents: '.agents/skills',
-  cursor: '.cursor/skills',
-  gemini: '.gemini/skills',
-  copilot: '.github/skills',
-  windsurf: '.windsurf/skills',
-  opencode: '.opencode/skills',
-};
-// Marker folders that tell us which agents the user already works with.
-const DETECT = { claude: '.claude', cursor: '.cursor', gemini: '.gemini', windsurf: '.windsurf', opencode: '.opencode', agents: '.agents', copilot: '.github/skills' };
+// Every agent reads the same SKILL.md format (ADR 0024). Two folders reach them all:
+// `.agents/skills` is read by Codex, Cursor, Gemini CLI, Copilot, OpenCode, Amp and Windsurf; Claude Code reads only `.claude/skills`.
+export const SKILL_DIRS = ['.agents/skills', '.claude/skills'];
+// Folders earlier versions also copied the skills into. `init` removes our skills from them so no agent lists a skill twice.
+export const LEGACY_SKILL_DIRS = ['.cursor/skills', '.gemini/skills', '.github/skills', '.windsurf/skills', '.opencode/skills'];
 
-// --agent accepts: auto (default), all, or a comma list such as claude,cursor.
+// The agent names --agent accepts. They no longer pick skill folders; they pick the rules file and the Ahrefs MCP config.
+export const AGENTS = ['claude', 'codex', 'cursor', 'gemini', 'copilot', 'windsurf', 'opencode', 'amp'];
+// Other names people use for the same agent. `agents` is the old name for Codex and the shared folder.
+export const AGENT_ALIASES = { agents: 'codex', 'claude-code': 'claude', vscode: 'copilot', 'github-copilot': 'copilot', devin: 'windsurf', 'gemini-cli': 'gemini' };
+// Marker files and folders that tell us which agents the user already works with.
+// Not `.claude` or `.agents` on their own: init always creates them for the skills.
+const DETECT = { claude: ['CLAUDE.md', '.claude/settings.json', '.claude/settings.local.json', '.mcp.json'], codex: ['.codex'], cursor: ['.cursor'], gemini: ['.gemini', 'GEMINI.md'], copilot: ['.github/copilot-instructions.md', '.vscode'], windsurf: ['.windsurf', '.devin'], opencode: ['.opencode', 'opencode.json'], amp: ['.amp'] };
+
+// --agent accepts: auto (default), all, or a comma list of agent names such as claude,cursor.
 export function resolveAgents(cwd, agent = 'auto') {
-  if (agent === 'all') return Object.keys(TARGETS);
+  if (agent === 'all') return [...AGENTS];
   if (agent === 'auto') {
-    const found = Object.keys(DETECT).filter((k) => fs.existsSync(path.join(cwd, DETECT[k])));
+    const found = AGENTS.filter((a) => DETECT[a].some((m) => fs.existsSync(path.join(cwd, m))));
     return found.length ? found : ['claude'];
   }
-  const list = agent.split(',').map((a) => a.trim()).filter(Boolean);
-  const bad = list.filter((a) => !TARGETS[a]);
-  if (bad.length || !list.length) throw new Error(`Unknown --agent "${bad.join(',') || agent}". Use auto, all or any of: ${Object.keys(TARGETS).join(', ')}.`);
-  return list;
+  const list = agent.split(',').map((a) => a.trim().toLowerCase()).filter(Boolean).map((a) => AGENT_ALIASES[a] ?? a);
+  const bad = list.filter((a) => !AGENTS.includes(a));
+  if (bad.length || !list.length) throw new Error(`Unknown --agent "${bad.join(',') || agent}". Use auto, all or any of: ${AGENTS.join(', ')}.`);
+  return [...new Set(list)];
 }
 // Keep Claude's Read tool away from the secrets file. A person can still open it; this only stops the agent reading it by habit.
 export function installEnvDeny(cwd) {
@@ -54,7 +56,7 @@ export function installEnvDeny(cwd) {
   return existed ? 'updated' : 'created';
 }
 
-export const IGNORED = ['.env', 'reference/', 'results/', 'drafts/', '/logs/', 'node_modules/'];
+export const IGNORED = ['.env', 'reference/', 'footage/', 'projects/', 'output/', '/fonts/', '/logs/', 'node_modules/'];
 const PKG_DIR = fileURLToPath(new URL('../..', import.meta.url));
 // npm puts the local `cirg` binary on the PATH inside scripts, so no npx is needed.
 // npm swallows flags unless they come after `--`: `npm run cirg:images -- apply <plan> --only=cover`.
@@ -65,19 +67,27 @@ export const CIRG_SCRIPTS = {
   'cirg:references': 'cirg references',
   'cirg:keywords': 'cirg keywords',
   'cirg:mcp': 'cirg mcp',
+  'cirg:notion': 'cirg notion',
   'cirg:images': 'cirg images',
   'cirg:video': 'cirg video',
   'cirg:wp': 'cirg wp',
   'cirg:log': 'cirg log',
+  'cirg:skills': 'cirg skills',
+  'cirg:update': 'cirg update',
 };
 
-const REPO = 'git+https://github.com/reziSaktiva/cirg-skills-package.git';
+export const ALLOWED_SCRIPTS = { 'ffmpeg-static': true };
+// ffmpeg-static writes ffmpeg (ffmpeg.exe on Windows) next to its index.js.
+export const ffmpegPresent = (cwd) => ['ffmpeg', 'ffmpeg.exe'].some((f) => fs.existsSync(path.join(cwd, 'node_modules', 'ffmpeg-static', f)));
 
-// Install this CLI into the working folder and add the `cirg:*` scripts, so skills run `npm run cirg:<command>` instantly,
-// without npx re-resolving the git tag on every call.
-export function installCli(cwd, { spec = process.env.CIRG_SPEC, spawn = spawnSync } = {}) {
-  if (path.resolve(cwd) === path.resolve(PKG_DIR)) return { skipped: true };
-  const target = spec || REPO; // default branch = latest release, same as the install command
+// Install this CLI into the working folder and add the `cirg:*` scripts, so skills run `npm run cirg:<command>` instantly.
+// The setup guide installs the release file first and runs this local copy, so there is one download (ADR 0026): then this only
+// pins package.json to the exact release. Run any other way (npx, an older guide), it installs this version's release file.
+// CIRG_SPEC (a git URL, branch or path) overrides the source, for testing unreleased work.
+export function installCli(cwd, { spec = process.env.CIRG_SPEC, spawn = spawnSync, pkgDir = PKG_DIR, version = ownVersion() } = {}) {
+  if (path.resolve(cwd) === path.resolve(pkgDir)) return { skipped: true };
+  const local = path.resolve(pkgDir) === path.resolve(cwd, 'node_modules', 'cirg');
+  const target = spec || releaseUrl(version);
   const pkgFile = path.join(cwd, 'package.json');
   let pkg = { name: 'cirg-work', private: true };
   let indent = 2;
@@ -93,48 +103,64 @@ export function installCli(cwd, { spec = process.env.CIRG_SPEC, spawn = spawnSyn
   }
   // Admins and skills run `npm run cirg:<command>`; never replace a script the folder already has.
   pkg.scripts = { ...CIRG_SCRIPTS, ...pkg.scripts };
+  // npm 11 is moving to blocking dependency install scripts unless package.json allows them. ffmpeg-static's script downloads
+  // the video tool, so allow it by name (any version). An entry the folder already has, even a denial, is kept.
+  pkg.allowScripts = { ...ALLOWED_SCRIPTS, ...pkg.allowScripts };
+  if (local && !spec) {
+    // Already installed here: replace "latest" with the version actually installed, so the folder stays on it until `cirg update`.
+    for (const field of ['dependencies', 'devDependencies']) if (pkg[field]?.cirg === LATEST_URL) pkg[field].cirg = target;
+  }
   fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, indent) + '\n');
+  if (local && !spec) {
+    // The first install may have skipped the download (scripts not yet allowed): run it again now that they are.
+    if (!fs.existsSync(path.join(cwd, 'node_modules', 'ffmpeg-static')) || ffmpegPresent(cwd)) return { ok: true, target, local };
+    spawn('npm', ['rebuild', 'ffmpeg-static'], { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
+    return { ok: true, target, local, rebuilt: true };
+  }
+  console.log('\nInstalling the cirg tool into this folder (one time, can take a minute)...');
   const r = spawn('npm', ['install', '--save-dev', '--no-audit', '--no-fund', target], { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
-  return { ok: r.status === 0, target };
+  return { ok: r.status === 0, target, local };
 }
 
 // Skills that were renamed or removed: an upgrade deletes their old folders so the agent never sees two skills for one job.
 export const RETIRED_SKILLS = ['cirg-recipe-draft'];
 
-// Interactive installs let the `skills` tool pick the agent folders, so look in every hidden folder for old copies.
-export function removeRetiredSkills(cwd) {
+// Remove our skills from every folder they should no longer be in: retired skills everywhere,
+// and current ones from the per-agent folders earlier versions used. Skills that are not ours are never touched.
+export function removeOldSkillCopies(cwd, names = []) {
   for (const d of fs.readdirSync(cwd, { withFileTypes: true })) {
     if (!d.isDirectory() || !d.name.startsWith('.')) continue;
     for (const old of RETIRED_SKILLS) fs.rmSync(path.join(cwd, d.name, 'skills', old), { recursive: true, force: true });
   }
+  const removed = [];
+  for (const dir of LEGACY_SKILL_DIRS) {
+    const abs = path.join(cwd, dir);
+    let found = false;
+    for (const name of names) {
+      if (!fs.existsSync(path.join(abs, name))) continue;
+      fs.rmSync(path.join(abs, name), { recursive: true, force: true });
+      found = true;
+    }
+    if (!found) continue;
+    removed.push(dir);
+    // Leave the folder if the user keeps other skills in it.
+    if (fs.existsSync(abs) && !fs.readdirSync(abs).length) fs.rmdirSync(abs);
+  }
+  return removed;
 }
 
 export function installSkills(cwd, agent = 'auto') {
-  const targets = resolveAgents(cwd, agent).map((a) => TARGETS[a]);
+  resolveAgents(cwd, agent); // fail on an unknown agent name before touching anything
   const names = fs.readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  for (const t of targets) {
-    for (const old of RETIRED_SKILLS) fs.rmSync(path.join(cwd, t, old), { recursive: true, force: true });
+  const removed = removeOldSkillCopies(cwd, names);
+  for (const t of SKILL_DIRS) {
     for (const name of names) {
       const dest = path.join(cwd, t, name);
       fs.rmSync(dest, { recursive: true, force: true });
       fs.cpSync(path.join(SKILLS_DIR, name), dest, { recursive: true });
     }
   }
-  return { names, targets };
-}
-
-// The `skills` CLI shows an interactive "which agents?" picker. Pinned to a tested version.
-const SKILLS_CLI = 'skills@1.10.1';
-// Quote a path for cmd.exe (shell:true on Windows) so folders with spaces stay one argument.
-export const shellArg = (p, platform = process.platform) => (platform === 'win32' ? `"${p}"` : p);
-
-export function installSkillsInteractive(cwd, { spawn = spawnSync, platform = process.platform } = {}) {
-  const lock = path.join(cwd, 'skills-lock.json');
-  const hadLock = fs.existsSync(lock);
-  const r = spawn('npx', ['-y', SKILLS_CLI, 'add', shellArg(PKG_DIR, platform), '--skill', '*', '--copy'], { cwd, stdio: 'inherit', shell: platform === 'win32' });
-  // The lock it writes points at this temporary package folder, so drop it if we created it.
-  if (!hadLock) fs.rmSync(lock, { force: true });
-  return r.status === 0;
+  return { names, targets: [...SKILL_DIRS], removed };
 }
 
 // True when at least one agent folder (.something/skills/cirg-setup) now has the skills.
@@ -161,22 +187,54 @@ export function copyGuides(cwd) {
   return true;
 }
 
-// Each skill that writes files gets results/<folder>/README.md, so editors see where output goes.
-// Never overwrites a README that is already there.
-export const RESULT_FOLDERS = { 'cirg-keyword-research': 'keywords', 'cirg-create-recipe-draft': 'drafts', 'cirg-image-edit': 'images', 'cirg-video-edit': 'videos' };
+// The work folders (ADR 0023): footage/ (raw, only read), projects/ (working files) and output/ (finished work).
+// footage/ and output/ get a README so editors see what goes where; output/README.md is built from each skill's
+// output-README.md. Never overwrites a README that is already there.
+export const OUTPUT_SKILLS = ['cirg-keyword-research', 'cirg-create-recipe-draft', 'cirg-image-edit', 'cirg-create-short-videos'];
 
-export function createResultFolders(cwd) {
+const OUTPUT_INTRO = `# Your work
+
+Everything the skills make is kept per recipe. The recipe folder is named after the focus keyword, like \`air-fryer-garlic-bread\`, and has the same name in all three places:
+
+- \`footage/<recipe>/\`: your raw photos, clips and voice-over. The tools only read them.
+- \`projects/<recipe>/\`: the agent's working files (plans, the draft). They change as you ask for edits.
+- \`output/<recipe>/\`: the finished work. Images and videos keep every version in \`v-1\`, \`v-2\`, ... folders; the highest number is the newest.
+
+Nothing here is uploaded by itself.
+
+`;
+
+const FOOTAGE_README = `# Footage
+
+Put the raw material for each recipe in its own folder here, named after the focus keyword:
+
+\`\`\`
+footage/air-fryer-garlic-bread/
+  photo-1.jpg, photo-2.jpg ...   the photos for the images
+  side/                          clips from the side camera
+  top/                           clips from the top camera
+  voiceover.m4a                  the recorded voice-over for the story (optional)
+\`\`\`
+
+The tools only read this folder: nothing in it is ever changed, moved or deleted. Finished work goes to \`output/\`.
+`;
+
+export function createWorkFolders(cwd) {
   const made = [];
   if (path.resolve(cwd) === path.resolve(PKG_DIR)) return made;
-  for (const [skill, folder] of Object.entries(RESULT_FOLDERS)) {
-    const src = path.join(SKILLS_DIR, skill, 'results-README.md');
-    const dir = path.join(cwd, 'results', folder);
-    const dest = path.join(dir, 'README.md');
-    if (!fs.existsSync(src)) continue;
-    fs.mkdirSync(dir, { recursive: true });
-    if (fs.existsSync(dest)) continue;
-    fs.copyFileSync(src, dest);
-    made.push(`results/${folder}/`);
+  fs.mkdirSync(path.join(cwd, 'projects'), { recursive: true });
+  const footage = path.join(cwd, 'footage', 'README.md');
+  if (!fs.existsSync(footage)) {
+    fs.mkdirSync(path.dirname(footage), { recursive: true });
+    fs.writeFileSync(footage, FOOTAGE_README);
+    made.push('footage/');
+  }
+  const output = path.join(cwd, 'output', 'README.md');
+  if (!fs.existsSync(output)) {
+    const sections = OUTPUT_SKILLS.map((s) => path.join(SKILLS_DIR, s, 'output-README.md')).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8').trim());
+    fs.mkdirSync(path.dirname(output), { recursive: true });
+    fs.writeFileSync(output, OUTPUT_INTRO + sections.join('\n\n') + '\n');
+    made.push('output/');
   }
   return made;
 }
@@ -190,54 +248,45 @@ export function createLogFolders(cwd) {
 }
 
 export default async function init({ flags, cwd }) {
-  let names, targets;
-  if (!flags.agent && process.stdin.isTTY && process.stdout.isTTY) {
-    if (!installSkillsInteractive(cwd)) {
-      console.error('\nCould not install the skills. Check your internet, then run the same install command again.');
-      return 1;
-    }
-    if (!skillsInstalled(cwd)) {
-      console.error('\nNo agent was selected, so no skills were installed. Run the same install command again and press space to select at least one agent, then Enter.');
-      return 1;
-    }
-    removeRetiredSkills(cwd);
-    names = fs.readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-    targets = ['the agent folders you chose'];
-  } else {
-    ({ names, targets } = installSkills(cwd, flags.agent || 'auto'));
+  // PKG_DIR ends with a separator, so compare resolved paths. Installing into the package's own repo would mix shipped skills with the dev ones.
+  const own = path.resolve(cwd) !== path.resolve(PKG_DIR);
+  if (!own) {
+    console.error('This is the cirg package itself. Run init in your own work folder instead.');
+    return 1;
   }
-  // Interactive picker: use the folders it installed into, not every agent folder that already exists.
-  const interactive = !flags.agent && process.stdin.isTTY && process.stdout.isTTY;
-  const chosen = interactive
-    ? Object.keys(TARGETS).filter((a) => fs.existsSync(path.join(cwd, TARGETS[a], 'cirg-setup', 'SKILL.md')))
-    : resolveAgents(cwd, flags.agent || 'auto');
+  // No menu: the agent passes --agent with its own name; without it, init uses the agents already set up here (or Claude).
+  const chosen = resolveAgents(cwd, flags.agent || 'auto');
+  const { names, targets, removed } = installSkills(cwd, flags.agent || 'auto');
+  // Remember every agent set up here, so the doctor checks each one's Ahrefs config.
+  writeConfig(cwd, { agents: [...new Set([...(readAgents(cwd) ?? []), ...chosen])] });
   const agentFiles = installAgentFiles(cwd, chosen);
-  const denied = chosen.includes('claude') && path.resolve(cwd) !== PKG_DIR ? installEnvDeny(cwd) : null;
-  const own = path.resolve(cwd) !== PKG_DIR;
-  const mcpDone = own ? installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'created' || m.result === 'updated') : [];
+  const denied = chosen.includes('claude') ? installEnvDeny(cwd) : null;
+  const mcpDone = installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'created' || m.result === 'updated');
+  const notionDone = installNotionMcpFor(cwd, chosen).filter((m) => m.result === 'created' || m.result === 'updated');
   const envCopied = copyEnvExample(cwd);
   const guidesCopied = copyGuides(cwd);
-  const resultFolders = createResultFolders(cwd);
+  const workFolders = createWorkFolders(cwd);
   createLogFolders(cwd);
   const added = ensureGitignore(cwd, IGNORED);
   if (!flags['no-install']) {
-    console.log('\nInstalling the cirg tool into this folder (one time, can take a minute)...');
     const r = installCli(cwd);
     if (r.ok === false) {
-      console.error('\nCould not install the cirg tool. Check your internet connection and that Git is installed, then run the same install command again.');
+      console.error('\nCould not install the cirg tool. Check your internet connection, then run the same install command again.');
       return 1;
     }
   }
-  console.log(`Installed ${names.length} skills into ${targets.join(' and ')}:`);
+  console.log(`Installed ${names.length} skills into ${targets.join(' and ')} for ${chosen.join(', ')}:`);
   for (const n of names) console.log(`  - ${n}`);
+  if (removed.length) console.log(`Removed the old copies in ${removed.join(', ')} (these agents now read .agents/skills).`);
   if (agentFiles.length) console.log(`Agent instructions: ${agentFiles.map(([f, how]) => `${f} (${how})`).join(', ')}.`);
   if (denied === 'created' || denied === 'updated') console.log('Added a Claude rule (.claude/settings.json) that stops the agent reading .env.');
-  const mcpSkipped = own ? installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'skipped') : [];
+  const mcpSkipped = installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'skipped');
   if (mcpSkipped.length) console.log(`Could not add the Ahrefs MCP to ${mcpSkipped.map((m) => m.file).join(', ')} (the file is not plain JSON or has its own MCP layout). Add it by hand: guides/START-HERE.md.`);
   if (mcpDone.length) console.log(`Added the Ahrefs MCP to ${mcpDone.map((m) => m.file).join(', ')}.`);
-  if (mcpDone.some((m) => m.env)) console.log('Some of these agents cannot read .env: set AHREFS_MCP_KEY as an environment variable too (guides/START-HERE.md).');
+  if (mcpDone.some((m) => m.env)) console.log('Some of these agents cannot read .env: after the Ahrefs key is saved, the agent runs npm run cirg:mcp -- env (it asks first).');
+  if (notionDone.length) console.log(`Added the Notion MCP to ${notionDone.map((m) => m.file).join(', ')} (the editor signs in to Notion once in the agent; no secret).`);
   if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');
-  if (resultFolders.length) console.log(`Added result folders with a README each: ${resultFolders.join(', ')}`);
+  if (workFolders.length) console.log(`Added ${workFolders.join(' and ')} with a README (put raw photos and clips in footage/<recipe>/; finished work goes to output/).`);
   if (envCopied) console.log('Added .env.example (the credentials template; the cirg-setup skill fills .env for you).');
   if (added.length) console.log(`Added to .gitignore: ${added.join(', ')}`);
   console.log('\nNext: open this folder in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode) and ask for a keyword research run or a recipe draft.');

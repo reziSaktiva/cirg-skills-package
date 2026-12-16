@@ -57,6 +57,21 @@ export const SERVICES = {
       return { ok: false, reason: r.reason ?? `WordPress answered ${r.status}.` };
     },
   },
+  elevenlabs: {
+    label: 'ElevenLabs (story voice-over)',
+    fields: [
+      { key: 'ELEVENLABS_API_KEY', label: 'ElevenLabs API key', secret: true, help: 'elevenlabs.io/app/developers/api-keys, Create API key, and allow Text to Speech and Voices read. Commercial use needs a paid plan (Starter or higher). Get it from your team lead.' },
+      { key: 'ELEVENLABS_VOICE_ID', label: 'Brand voice ID', secret: false, help: 'elevenlabs.io Voices page, open the brand voice, "..." menu, Copy voice ID.' },
+    ],
+    // Reads the voice record: free, and it proves the key works and the voice exists. Making speech would cost credit.
+    async verify(env) {
+      const r = await ping(`https://api.elevenlabs.io/v1/voices/${encodeURIComponent(env.ELEVENLABS_VOICE_ID)}`, { 'xi-api-key': env.ELEVENLABS_API_KEY });
+      if (r.ok) return r;
+      if (r.status === 401 || r.status === 403) return { ok: false, reason: 'ElevenLabs rejected the API key. Check it was copied whole, and that it allows Text to Speech and Voices read.' };
+      if (r.status === 400 || r.status === 404 || r.status === 422) return { ok: false, reason: 'ElevenLabs cannot find that voice. Copy the voice ID again from the Voices page.' };
+      return { ok: false, reason: r.reason ?? `ElevenLabs answered ${r.status}.` };
+    },
+  },
 };
 
 // Which services each skill needs.
@@ -64,7 +79,7 @@ export const SKILL_SERVICES = {
   'cirg-keyword-research': ['notion', 'ahrefs'],
   'cirg-create-recipe-draft': [],
   'cirg-image-edit': [],
-  'cirg-video-edit': [],
+  'cirg-create-short-videos': ['elevenlabs'],
 };
 
 // Services a skill can use but does not need to start. A missing one never blocks the skill; it only limits one step.

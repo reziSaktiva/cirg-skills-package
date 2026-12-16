@@ -1,37 +1,37 @@
 # Video skill handoff
 
-**Status: unfinished.** The skill is marked unfinished in `SKILL.md`, the README and `templates/AGENTS.md`. It will be finished in a later PR; remove those markers then.
+**Status: ready for editors (2026-12-16).** The reel (captions, labels, music, swipes, steadying) and the story (approved script, ElevenLabs or Fish Audio voice-over, word-by-word subtitles, music ducked under the voice) are built and merged (#96 to #99). The "unfinished" markers are gone. The sections below are the history of how it got here; where an older section contradicts this one (for example "v1 is silent" or "story captions and voice-over: postponed"), this one wins. Still open: see "Next steps".
 
-Everything needed to continue `cirg-video-edit` on another computer. Written 2026-12-07. Decisions are in `CONTEXT.md` (terms) and [ADR 0014](adr/0014-video-engine-bundled-ffmpeg.md); this file is the status and the to-do list.
+Everything needed to continue `cirg-create-short-videos` on another computer. Written 2026-12-07. Decisions are in `CONTEXT.md` (terms) and [ADR 0014](adr/0014-video-engine-bundled-ffmpeg.md); this file is the status and the to-do list.
 
 ## What the admin wants
 
 1. The admin puts raw videos in a folder in their working folder: one recipe per folder, with `side/` and `top/` inside.
 2. They ask the agent to use the skill on that folder.
-3. The agent drops the parts that are not needed (the reel and story have time limits) and merges the rest into a **reel/TikTok** video (at most 59s) and a **story** video for Instagram/Facebook (at most 30s).
+3. The agent drops the parts that are not needed (the reel and story have time limits) and merges the rest into a **reel/TikTok** video (at most 100s since 2026-12-15; 59s before) and a **story** video for Instagram/Facebook (at most 30s).
 
-Examples the admin gave (Air Fryer Garlic Bread, both 1080x1920, 30fps): a 59s reel (burned-in yellow step captions, SFX and a whoosh transition, no voice) and a 30s story (voice-over, word-by-word highlighted subtitles). Both open on the finished dish, run through the steps in cooking order, and end on the dish plus "COOKITREALGOOD.COM". They are not in the repo. Their pattern is written down in `skills/cirg-video-edit/references/editing-rules.md`.
+Examples the admin gave (Air Fryer Garlic Bread, both 1080x1920, 30fps): a 59s reel (burned-in yellow step captions, SFX and a whoosh transition, no voice) and a 30s story (voice-over, word-by-word highlighted subtitles). Both open on the finished dish, run through the steps in cooking order, and end on the dish plus "COOKITREALGOOD.COM". They are not in the repo. Their pattern is written down in `skills/cirg-create-short-videos/references/editing-rules.md`.
 
 ## Decisions (v1)
 
-- Two separate cuts of the same footage: reel (59s max) and story (30s max, tighter). Not one cut at two lengths.
+- Two separate cuts of the same footage: reel (100s max, 59s before 2026-12-15) and story (30s max, tighter). Not one cut at two lengths.
 - v1 is **silent with hard cuts**: no captions, voice-over, SFX, whoosh or end card yet.
 - The step-by-step images the admin mentioned are **not** used by the video skill. They go to WordPress later (separate piece of work).
 - The agent watches the footage (contact sheets plus scene-change times), writes a reviewable `cut-plan.json`, and `cirg video apply` renders exactly that (same plan-then-apply idea as `cirg images`, ADR 0012). Changes mean editing the plan and rendering again, never re-analysing.
-- Output: `results/videos/<recipe>/reel.mp4` and `story.mp4`, H.264, 1080x1920, 30fps, no audio.
-- One footage folder or a parent folder of many (bulk). Names: skill `cirg-video-edit`, command `cirg video`.
+- Output (since ADR 0023): `output/<recipe>/videos/<reel|story>/v-N/<reel|story>.mp4`, H.264, 1080x1920, 30fps, with what made each version in `v-N/assets/`; the cut plan lives in `projects/<recipe>/videos/`.
+- One footage folder or a parent folder of many (bulk). Names: skill `cirg-create-short-videos`, command `cirg video`.
 - ffmpeg is bundled with the package (`ffmpeg-static`), never the machine's own (ADR 0014).
 
 ## What is built (branch `feat/video-edit-command`)
 
 - `src/video/` (`ffmpeg.mjs` probe and run, `plan.mjs` folder finding, plan building and validation, `render.mjs` cropping, segment rendering, joining, contact sheets) and `src/commands/video.mjs` (`plan`, `frames [--rendered]`, `apply [--only=reel,story]`).
-- `skills/cirg-video-edit/` (`SKILL.md`, `references/cut-plan.md`, `references/editing-rules.md`, `results-README.md`).
-- Wiring: `cli.mjs` help and command, `cirg:video` npm script in `init.mjs`, `results/videos/` README, `services.mjs`.
+- `skills/cirg-create-short-videos/` (`SKILL.md`, `references/cut-plan.md`, `references/editing-rules.md`, `output-README.md`).
+- Wiring: `cli.mjs` help and command, `cirg:video` npm script in `init.mjs`, `output/README.md` section, `services.mjs`.
 - `test/video.test.mjs` (clips are generated with ffmpeg; no real footage needed). Smoke-tested on the two example videos (vertical H.264 and HEVC).
 
 ## Assumptions checked against real raw footage
 
-Written before any real footage existed. The first and second real runs below checked most of them (1080p, no rotation); the 4K/HEVC speed and rotated phone clips are still open:
+Written before any real footage existed. The first and second real runs below checked most of them (1080p, no rotation). 4K/HEVC speed and rotated phone clips were never checked and are not planned (all footage so far is 1080p).
 
 | Assumption | If wrong |
 | --- | --- |
@@ -92,15 +92,27 @@ Checked against the team's finished reel and story (frames at 1 per second, audi
 ## Built after the decisions above (branch feat/video-edit-command)
 
 - `src/video/captions.mjs`: caption pictures from the bundled Khula font (outlined paths, same method as the image command): `step` (yellow-green #E8F800, black outline, lower third) and `label` (white, curved near the top, yellow "Add" prefix). The degree sign is drawn as a ring because Khula has none. Sizes were matched by eye to the team's reel; adjust `CAPTION_STYLE` if the editor wants them bigger or smaller.
-- Audio in `render.mjs`: the reel keeps each segment's own sound (muted above 2x or below 0.5x speed, or with `sound: false`), the story keeps none; one music track per output is trimmed, normalised (`musicLoudness`, default -30 LUFS), faded and mixed under. A second encode pass puts the captions on, so a reel with captions takes about 2 minutes on a laptop (1080p source).
-- `skills/cirg-video-edit/assets/music/`: the 28 licensed tracks the admin gave (committed, not gitignored, by the admin's decision; the repo is public, see ADR 0013), with a README of names and lengths.
+- Audio in `render.mjs`: every clip plays at its real speed (`validatePlan` refuses `speed`); the reel keeps each segment's own sound (muted with `sound: false`), the story keeps none; one music track per output is trimmed, normalised (`musicLoudness`, default -24 LUFS, or -30 under the story's voice-over), faded and mixed under. A second encode pass always runs, since it puts on the logo as well as the captions and sound, so a reel takes about 2 minutes on a laptop (1080p source).
+- `skills/cirg-create-short-videos/assets/music/`: the 28 licensed tracks the admin gave (committed, not gitignored, by the admin's decision; the repo is public, see ADR 0013), with a README of names and lengths.
 - Flow: `apply` renders without music, returns `askUser`, the agent asks which track for the reel and for the story (they can differ), sets `music`, applies again.
 - Tests in `test/video.test.mjs` (captions, music, sound, validation). Three tests in other files fail on Windows because of path handling (`C:\C:\...`); they predate this work.
 
+## Learning from the legacy reels (2026-12-15)
+
+The editor shared nine older published reels (36 to 96s: banana chips, apple salad, chicken alfredo, chicken florentine, Gigi Hadid pasta, mango pudding, oatmeal smoothies, rosemary chicken, salmon air fryer). They were studied frame by frame and the rules were rewritten for any recipe, not just the garlic bread. Decisions with the admin:
+
+- The garlic bread reel keeps setting the look (fonts, logo top right, end card); the legacy reels teach the cutting.
+- Reels may run up to 100s: about 8s of hero + 3.5s per step caption + the ending (12 to 20s for savoury mains, 5 to 9s for drinks and desserts).
+- No sound effects for now (the current ones are poor and will be redone); the reel is music only, clip sound muted unless a segment says `"sound": true`.
+- Ingredient labels either pile up around a bowl's rim (`rim`) or come one at a time near the top with an optional verb; no amounts.
+- New in the renderer: the swipe between two segments (`transition: "swipe"`) and the spinning clock over a wait (caption `style: "clock"`).
+- Temperatures in both units, the recipe's unit first. Step captions up to about 45 characters on two lines.
+- The reference videos sit flat in `references/` next to a frame sheet each, with `reel-examples.md` holding every timeline. The mp4s stay in the repo (`references/.npmignore`); editors get only the frame sheets.
+
+Not yet tested on new raw footage: the admin will send a new recipe's raw clips for the first full run with these rules.
+
 ## Next steps
 
-1. **Try footage that is still unchecked**: 4K or HEVC camera files (encode speed) and a rotated phone clip. Real 1080p footage has already gone through the whole flow twice (see the runs above).
-2. Decide how big the first real run is: edit `references/editing-rules.md` from what the admin says is wrong.
-3. **Story voice-over and subtitles (still open; reel captions are built).** Open decisions: who writes the caption and voice-over text (agent draft from the recipe draft plus the admin's approval was proposed, not decided); where the story voice comes from (text-to-speech with one fixed brand voice was proposed, not decided; it is unclear whether the example is a recording); caption look to copy (yellow bold step captions, small white labels for ingredients, word-by-word highlight on the story); end card ("For more recipes, visit our website" then COOKITREALGOOD.COM). Fonts: the brand fonts are already bundled for images (ADR 0013).
-4. Publish step-by-step images to WordPress (separate task, not part of the video skill).
-5. Add `cirg-video-edit` to `guides/START-HERE.md` and `cirg-setup` once the first real run works.
+1. **A full run of the finished flow on a new recipe's raw footage**, voice-over included, then fix `references/editing-rules.md` from what the editor says is wrong.
+2. **Subtitles for a recorded voice-over.** Only a generated voice-over gets subtitles; a recorded `voiceover.m4a` plays without them.
+3. Publish step-by-step images to WordPress (separate task, not part of the video skill).
