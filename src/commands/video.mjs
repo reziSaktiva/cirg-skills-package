@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildPlan, findFootageFolders, planDuration, recipeSlug, strayClipFolders, validatePlan, MUSIC_DIR, SFX_DIR, OUTPUTS } from '../video/plan.mjs';
+import { buildPlan, findFootageFolders, needsMusic, planDuration, recipeSlug, strayClipFolders, validatePlan, voiceoverName, MUSIC_DIR, SFX_DIR, OUTPUTS } from '../video/plan.mjs';
 import { probe } from '../video/ffmpeg.mjs';
 import { clipSheet, partsSheet, renderOutput } from '../video/render.mjs';
 import { shakeWarnings } from '../video/shake.mjs';
+import { STEADY } from '../video/steady.mjs';
+import { isWebsite } from '../video/captions.mjs';
 import { captionFonts, FONTS_DIR } from '../video/fonts.mjs';
 import { alignWords, scriptWords, speak, subtitleCaptions, DEFAULT_VOICE_TOOL, VOICE_TOOLS } from '../video/voice.mjs';
 import { loadEnv } from '../env.mjs';
@@ -162,28 +164,35 @@ async function applyOne(planFile, cwd, only) {
     if (o.voiceover && !fs.existsSync(path.join(source, o.voiceover))) { failed.push({ output: name, error: `The voice-over "${o.voiceover}" is not in ${p.sourceDir}. Put it there or set "voiceover" to null.` }); continue; }
     const dir = newVersion(videoTypeDir(cwd, p.recipe, name));
     try {
-      const file = await renderOutput(p, name, source, path.join(dir, `${name}.mp4`), { clipsDir: path.join(dir, 'assets', 'clips'), fonts });
+      const made = await renderOutput(p, name, source, path.join(dir, `${name}.mp4`), { clipsDir: path.join(dir, 'assets', 'clips'), fonts });
       for (const c of o.captions ?? []) {
         const style = c.style ?? 'step';
-        if (style === 'step' || (style === 'label' && c.prefix)) usedRoles.add('title');
+        if (isWebsite(c)) usedRoles.add('label');
+        else if (style === 'step' || (style === 'label' && c.prefix)) usedRoles.add('title');
         if (style === 'label') usedRoles.add('label');
       }
-      writeAssets(dir, p, name, source);
-      const shake = await checkShake(p, name, source);
-      written.push({ output: name, version: path.basename(dir), file: path.relative(cwd, file), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0, ...(shake.length ? { shake } : {}) });
+      // The version keeps the plan as it was cut: a shaky segment may have moved to a steadier stretch of its clip.
+      const cutPlan = { ...p, outputs: { ...p.outputs, [name]: { ...o, segments: made.segments } } };
+      writeAssets(dir, cutPlan, name, source);
+      const shake = [
+        ...made.steadied.filter((s) => !s.steady).map((s) => `${name} segment ${s.segment} (${s.file}${s.subject ? `, ${s.subject}` : ''}): still shakes after steadying twice (shake ${s.after}, steady is ${STEADY.maxShake} or less). Use a stiller part of the clip or another shot.`),
+        ...(await checkShake(cutPlan, name, source)),
+      ];
+      const steadied = made.steadied.map((s) => ({ segment: s.segment, file: s.file, subject: s.subject, shakeBefore: s.before, shakeAfter: s.after, zoom: `${s.zoom}%`, steady: s.steady, ...(s.moved ? { movedTo: `${s.moved.to[0]}-${s.moved.to[1]}s (planned ${s.moved.from[0]}-${s.moved.from[1]}s)` } : {}) }));
+      written.push({ output: name, version: path.basename(dir), file: path.relative(cwd, made.file), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0, ...(steadied.length ? { steadied } : {}), ...(shake.length ? { shake } : {}) });
     } catch (e) {
       dropVersion(dir); // a failed render leaves no empty version behind
       failed.push({ output: name, error: e.message });
     }
   }
-  const noMusic = written.filter((w) => !w.music).map((w) => w.output);
+  const noMusic = written.filter((w) => needsMusic(w.output, p.outputs[w.output])).map((w) => w.output);
   const missingUsed = fonts.missing.filter((m) => usedRoles.has(m.role));
   const fontNote = missingUsed.length
     ? { fontsMissing: `Drawn in the stand-in font, not the team's: ${missingUsed.map((m) => `${m.font} (${m.use})`).join(', ')}. Tell the editor in one sentence; the licensed font files go in skills/cirg-create-short-videos/assets/fonts/ or ${FONTS_DIR}/ in the work folder (see skills/cirg-create-short-videos/references/fonts.md), then apply again.` }
     : {};
   const shaky = written.filter((w) => w.shake).map((w) => w.output);
-  const shakeNote = shaky.length ? { fixShake: `The camera moves or a cut jolts in: ${shaky.join(', ')} (see "shake"). Fix each in the plan (steady, another part of the clip, or one shot instead of two) and apply again, unless the move is meant.` } : {};
-  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...fontNote, ...shakeNote, ...(noMusic.length ? { askUser: `No music yet on: ${noMusic.join(', ')}. Ask the editor which track each video should use (reel and story can differ; see skills/cirg-create-short-videos/assets/music/README.md), set "music" on that output in the plan, then apply again.` } : {}) };
+  const shakeNote = shaky.length ? { fixShake: `A shot still shakes or a cut jolts in: ${shaky.join(', ')} (see "shake"). Fix each in the plan (another part of the clip, or one shot instead of two) and apply again, unless the move is meant ("steady": false keeps a shot as filmed).` } : {};
+  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...fontNote, ...shakeNote, ...(noMusic.length ? { askUser: `No music yet on: ${noMusic.join(', ')}, which needs it (a reel always has music; a story only when it has no voice-over or the editor asked). Ask the editor which of three tracks each video should use, with no "No music" option (reel and story can differ; see skills/cirg-create-short-videos/assets/music/README.md), set "music" on that output in the plan, then apply again.` } : {}) };
 }
 
 async function apply({ args, flags, cwd }) {
@@ -203,33 +212,42 @@ async function apply({ args, flags, cwd }) {
   return results.every((r) => r.ok) ? 0 : 1;
 }
 
-/** Reads the story's approved script with a voice tool, saves the voice-over and its word times, and writes the subtitles. */
+/**
+ * Reads each output's approved script with a voice tool, saves the voice-over and its word times, and writes the
+ * subtitles. The story always has a script; the reel only when the editor asked for a voice-over on it.
+ * `--only=reel` or `--only=story` limits it to one.
+ */
 async function voice({ args, flags, cwd }) {
   const target = path.resolve(cwd, args[0] ?? PROJECTS);
   if (!fs.existsSync(target)) throw new Error(`Not found: ${args[0] ?? PROJECTS}.`);
   const env = loadEnv(cwd);
   const tool = typeof flags.tool === 'string' ? flags.tool : env.VOICE_TOOL || DEFAULT_VOICE_TOOL;
   if (!tool) throw new Error(`Say which voice tool: --tool=${Object.keys(VOICE_TOOLS).join(' or --tool=')}, or set VOICE_TOOL= in .env.`);
+  const only = typeof flags.only === 'string' ? flags.only.split(',').map((s) => s.trim()) : null;
   const results = [];
   for (const planFile of findPlans(target)) {
     const p = JSON.parse(fs.readFileSync(planFile, 'utf8'));
-    const story = p.outputs?.story;
-    const script = typeof story?.script === 'string' ? story.script.trim() : '';
-    if (!script) { results.push({ recipe: p.recipe, ok: false, error: 'The story has no "script" (the approved voice-over text) in the plan.' }); continue; }
-    try {
-      const { audio, words, model } = await speak(tool, script, env);
-      const file = `voiceover-${tool}.mp3`;
-      fs.writeFileSync(path.join(path.resolve(cwd, p.sourceDir), file), audio);
-      const timed = alignWords(script, words);
-      fs.writeFileSync(path.join(path.dirname(planFile), `voiceover-${tool}.words.json`), JSON.stringify({ tool, model, spoken: words, words: timed }, null, 2) + '\n');
-      const seconds = Math.round((words.at(-1)?.end ?? 0) * 100) / 100;
-      const untimed = scriptWords(script).length - timed.length;
-      story.voiceover = file;
-      story.captions = [...(story.captions ?? []).filter((c) => c.style !== 'subtitle'), ...subtitleCaptions(timed)];
-      fs.writeFileSync(planFile, JSON.stringify(p, null, 2) + '\n');
-      results.push({ recipe: p.recipe, ok: true, tool: VOICE_TOOLS[tool].name, model, file: path.join(p.sourceDir, file), seconds, words: timed.length, ...(seconds > 29.5 ? { tooLong: `The voice-over is ${seconds}s, over 29.5s. Shorten the script.` } : {}), ...(untimed > 0 ? { untimed: `The last ${untimed} word(s) of the script got no time from the voice tool, so they have no subtitle. Listen to the end of the voice-over and check the script.` } : {}) });
-    } catch (e) {
-      results.push({ recipe: p.recipe, ok: false, error: e.message });
+    const names = Object.keys(OUTPUTS).filter((n) => (!only || only.includes(n)) && typeof p.outputs?.[n]?.script === 'string' && p.outputs[n].script.trim());
+    if (!names.length) { results.push({ recipe: p.recipe, ok: false, error: `No ${only ? only.join(' or ') : 'output'} has a "script" (the approved voice-over text) in the plan.` }); continue; }
+    for (const name of names) {
+      const o = p.outputs[name];
+      const script = o.script.trim();
+      try {
+        const { audio, words, model } = await speak(tool, script, env);
+        const file = voiceoverName(name, tool);
+        fs.writeFileSync(path.join(path.resolve(cwd, p.sourceDir), file), audio);
+        const timed = alignWords(script, words);
+        fs.writeFileSync(path.join(path.dirname(planFile), file.replace(/\.mp3$/, '.words.json')), JSON.stringify({ tool, model, spoken: words, words: timed }, null, 2) + '\n');
+        const seconds = Math.round((words.at(-1)?.end ?? 0) * 100) / 100;
+        const untimed = scriptWords(script).length - timed.length;
+        const limit = OUTPUTS[name].maxSeconds - 0.5;
+        o.voiceover = file;
+        o.captions = [...(o.captions ?? []).filter((c) => c.style !== 'subtitle'), ...subtitleCaptions(timed)];
+        fs.writeFileSync(planFile, JSON.stringify(p, null, 2) + '\n');
+        results.push({ recipe: p.recipe, output: name, ok: true, tool: VOICE_TOOLS[tool].name, model, file: path.join(p.sourceDir, file), seconds, words: timed.length, ...(seconds > limit ? { tooLong: `The ${name} voice-over is ${seconds}s, over ${limit}s. Shorten the script.` } : {}), ...(untimed > 0 ? { untimed: `The last ${untimed} word(s) of the script got no time from the voice tool, so they have no subtitle. Listen to the end of the voice-over and check the script.` } : {}) });
+      } catch (e) {
+        results.push({ recipe: p.recipe, output: name, ok: false, error: e.message });
+      }
     }
   }
   console.log(JSON.stringify(results, null, 2));

@@ -12,12 +12,24 @@ export const MUSIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url
 export const SFX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/sfx');
 export const MUSIC_EXT = /\.(m4a|mp3|aac|wav|mp4)$/i;
 export const DEFAULT_MUSIC_LUFS = -24; // the music bed of the team's reels
-export const VOICEOVER_MUSIC_LUFS = -30; // under a voice-over
+export const VOICEOVER_MUSIC_LUFS = -28; // under a voice-over, and it dips further while the voice speaks
+export const VOICE_LUFS = -16; // every voice-over is levelled to this (the usual loudness of phone video)
+export const CLIP_SOUND_LUFS = -24; // a reel the editor wants without music plays its clips' own sound, low and even
 /** A voice-over the team recorded, kept in the recipe's footage folder next to side/ and top/. */
 export const VOICEOVER_FILE = /^(voice[- ]?over|vo)([-_ .].*)?\.(m4a|mp3|aac|wav|mov|mp4)$/i;
 export const CAPTION_STYLE_NAMES = ['step', 'label', 'subtitle', 'clock'];
-/** A reel segment plays its clip's own sound only when it says `sound: true`: the team's reels are music only. */
-export const keepsSound = (seg) => seg.sound === true;
+/**
+ * Whether a reel segment plays its clip's own sound. With music (the team's reels are music only) only when it says
+ * `sound: true`; on a reel the editor asked to have no music (`music: false`), every segment unless it says `sound: false`.
+ */
+export const keepsSound = (seg, output = {}) => (output.music === false ? seg.sound !== false : seg.sound === true);
+/**
+ * The defaults: the reel always has music and no voice-over, the story always has a voice-over and no music. Either is
+ * changed only when the editor asks. A video without a voice-over needs music, unless the editor said no music (reel).
+ */
+export const needsMusic = (name, o) => o.music == null && (name === 'reel' || !o.voiceover);
+/** The voice-over file `cirg video voice` writes for an output: the story keeps the old name. */
+export const voiceoverName = (name, tool) => (name === 'story' ? `voiceover-${tool}.mp3` : `voiceover-${name}-${tool}.mp3`);
 /** How long each half of a swipe lasts: the old part leaves over its last SWIPE_SECONDS, the new one arrives over its first. */
 export const SWIPE_SECONDS = 0.2;
 /** How far the middle of a rim label must stay from the picture's edges, so the whole label shows. */
@@ -89,7 +101,7 @@ export async function buildPlan(folder, cwd, slug = recipeSlug(folder)) {
   if (clips.some((c) => c.hasAudio)) notes.push('Some clips have sound. It is muted: the reel plays music only unless a segment says "sound": true, and the story never plays it.');
   const outputs = {};
   for (const [name, o] of Object.entries(OUTPUTS)) outputs[name] = { maxSeconds: o.maxSeconds, segments: [], captions: [], music: null, sfx: [] };
-  const vo = findVoiceovers(folder);
+  const vo = findVoiceovers(folder).filter((f) => !/reel/i.test(f)); // a reel's voice-over is never the story's
   outputs.story.voiceover = vo[0] ?? null;
   if (vo.length > 1) notes.push(`More than one voice-over file: ${vo.join(', ')}. The story uses ${vo[0]}; change "voiceover" if that is wrong.`);
   if (!vo.length) notes.push('No voice-over file (like voiceover.m4a) in the footage folder. The story is made without one until it is added.');
@@ -169,14 +181,15 @@ export function validatePlan(plan, only = null) {
       if (!num(x.at) || x.at < 0 || x.at >= total) problems.push(`${at}: "at" must be a time in seconds inside the video (0 to ${total.toFixed(1)}).`);
       if (x.volume !== undefined && (!num(x.volume) || x.volume < 0 || x.volume > 2)) problems.push(`${at}: volume must be between 0 and 2 (default 1).`);
     });
-    if (o.script !== undefined && (name !== 'story' || typeof o.script !== 'string')) problems.push(`${name}: script is the story's approved voice-over text (a string, story only).`);
-    if (o.voiceover !== undefined && o.voiceover !== null) {
-      if (name !== 'story') problems.push(`${name}: a voice-over is only for the story.`);
-      else if (typeof o.voiceover !== 'string' || !VOICEOVER_FILE.test(o.voiceover)) problems.push(`story: voiceover must be the file name of the voice-over in the footage folder, like voiceover.m4a.`);
+    if (o.script !== undefined && o.script !== null && typeof o.script !== 'string') problems.push(`${name}: script is the approved voice-over text, as one string.`);
+    if (o.voiceover !== undefined && o.voiceover !== null && (typeof o.voiceover !== 'string' || !VOICEOVER_FILE.test(o.voiceover))) {
+      problems.push(`${name}: voiceover must be the file name of the voice-over in the footage folder, like voiceover.m4a.`);
     }
-    if (o.music !== undefined && o.music !== null) {
+    if (o.music === false) {
+      if (name !== 'reel') problems.push(`${name}: music false (no music, the clips' own sound instead) is only for the reel. Leave music out or null for no music.`);
+    } else if (o.music !== undefined && o.music !== null) {
       if (typeof o.music !== 'string' || !listMusic().includes(o.music)) problems.push(`${name}: music "${o.music}" is not in skills/cirg-create-short-videos/assets/music/. See the README there for the list.`);
-      if (o.musicLoudness !== undefined && (!num(o.musicLoudness) || o.musicLoudness > -10 || o.musicLoudness < -60)) problems.push(`${name}: musicLoudness must be a number between -60 and -10 (default ${o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS}).`);
+      if (o.musicLoudness !== undefined && o.musicLoudness !== null && (!num(o.musicLoudness) || o.musicLoudness > -10 || o.musicLoudness < -60)) problems.push(`${name}: musicLoudness must be a number between -60 and -10 (default ${o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS}).`);
     }
   }
   return problems;

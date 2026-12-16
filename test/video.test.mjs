@@ -4,8 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
-import { buildPlan, findFootageFolders, listClips, listMusic, planDuration, recipeSlug, strayClipFolders, validatePlan } from '../src/video/plan.mjs';
+import { buildPlan, findFootageFolders, keepsSound, listClips, listMusic, needsMusic, planDuration, recipeSlug, strayClipFolders, validatePlan, voiceoverName } from '../src/video/plan.mjs';
 import { gammaFor, resolveCrop, segmentArgs, swipeFilter } from '../src/video/render.mjs';
+import { STEADY, readMotion, shakeOf, steadySettings } from '../src/video/steady.mjs';
+import { isWebsite, renderCaption } from '../src/video/captions.mjs';
+import { FALLBACK, captionFonts } from '../src/video/fonts.mjs';
 import { cameraMoves, isJolt } from '../src/video/shake.mjs';
 import video from '../src/commands/video.mjs';
 import { check } from '../src/commands/check.mjs';
@@ -253,10 +256,111 @@ test('validatePlan checks sound effects and the voice-over', () => {
   const clips = [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1080, height: 1920 }];
   const seg = [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 4 }];
   assert.deepEqual(validatePlan({ clips, outputs: { story: { segments: seg, sfx: [{ file: 'pop.m4a', at: 1 }], voiceover: 'VO take 2.mov' } } }), []);
-  const bad = validatePlan({ clips, outputs: { reel: { segments: seg, sfx: [{ file: 'boom.m4a', at: 1 }, { file: 'pop.m4a', at: 9 }], voiceover: 'voiceover.m4a' } } }).join(' | ');
+  const bad = validatePlan({ clips, outputs: { reel: { segments: seg, sfx: [{ file: 'boom.m4a', at: 1 }, { file: 'pop.m4a', at: 9 }], voiceover: 'notes.m4a' } } }).join(' | ');
   assert.match(bad, /sound effect 1: "boom.m4a" is not in/);
   assert.match(bad, /sound effect 2: "at" must be a time/);
-  assert.match(bad, /a voice-over is only for the story/);
+  assert.match(bad, /reel: voiceover must be the file name/);
+  // The editor may ask for a voice-over on the reel (with its script), or a reel without music.
+  assert.deepEqual(validatePlan({ clips, outputs: { reel: { segments: seg, voiceover: 'voiceover-reel-elevenlabs.mp3', script: 'Hi there', music: false } } }), []);
+  assert.match(validatePlan({ clips, outputs: { story: { segments: seg, music: false } } }).join(' '), /music false .* only for the reel/);
+});
+
+test('the reel needs music and the story a voice-over, unless the editor asks otherwise', () => {
+  assert.equal(needsMusic('reel', { music: null }), true);
+  assert.equal(needsMusic('reel', { music: null, voiceover: 'vo.mp3' }), true, 'a reel with a voice-over still has music');
+  assert.equal(needsMusic('reel', { music: false }), false, 'the editor said no music');
+  assert.equal(needsMusic('story', { music: null, voiceover: 'vo.mp3' }), false);
+  assert.equal(needsMusic('story', { music: null, voiceover: null }), true, 'a story without a voice-over needs music');
+  assert.equal(keepsSound({}, { music: 'a.m4a' }), false);
+  assert.equal(keepsSound({ sound: true }, { music: 'a.m4a' }), true);
+  assert.equal(keepsSound({}, { music: false }), true, 'no music: the clips play their own sound');
+  assert.equal(keepsSound({ sound: false }, { music: false }), false);
+  assert.equal(voiceoverName('story', 'fish'), 'voiceover-fish.mp3');
+  assert.equal(voiceoverName('reel', 'elevenlabs'), 'voiceover-reel-elevenlabs.mp3');
+});
+
+test('the website on the end card is drawn in SF Pro, other step captions in Montra', async () => {
+  const fonts = captionFonts(tmp()); // the skill's bundled fonts
+  assert.ok(isWebsite({ text: 'COOKITREALGOOD.COM', effect: 'zoom-out' }));
+  assert.ok(!isWebsite({ text: 'For more recipes,\nvisit our website' }));
+  assert.ok(!isWebsite({ text: 'cookitrealgood.com', style: 'label' }));
+  const sf = await renderCaption({ text: 'COOKITREALGOOD.COM' }, fonts);
+  const montra = await renderCaption({ text: 'COOKITREALGOOD.COM' }, { ...fonts, label: FALLBACK });
+  assert.notDeepEqual(sf.png, montra.png, 'SF Pro, not Montra');
+  assert.ok(Math.abs(sf.width - montra.width) < 60, `about the width it had: ${sf.width} vs ${montra.width}`);
+  assert.ok(Math.abs(sf.top + sf.height / 2 - (montra.top + montra.height / 2)) < 10, 'in the same place');
+});
+
+test('the shake measure tells a wobble from a still shot and a smooth glide', () => {
+  const trf = ['VID.STAB 1', 'Frame 1 (List 0 [])', 'Frame 2 (List 3 [(LM 4 -2 10 10 64 0.5 1.0),(LM 5 -2 30 10 64 0.5 1.0),(LM -40 9 50 10 64 0.5 1.0)])'].join('\n');
+  assert.deepEqual(readMotion(trf), [[0, 0], [4, -2]], 'each frame moves by the median of its blocks');
+  const still = Array.from({ length: 60 }, () => [0, 0]);
+  const glide = Array.from({ length: 60 }, () => [3, 1]);
+  const wobble = Array.from({ length: 60 }, (_, i) => [i % 4 < 2 ? 20 : -20, 0]);
+  assert.equal(shakeOf(still, 30).shake, 0);
+  assert.ok(shakeOf(glide, 30).shake < 1, `a smooth glide is not shake: ${shakeOf(glide, 30).shake}`);
+  assert.ok(shakeOf(wobble, 30, { scale: 2 }).shake > STEADY.maxShake, 'a wobble is');
+  const crop = { width: 606, height: 1080 };
+  assert.equal(steadySettings(0, still, 30, crop).zoom, STEADY.zoom.min);
+  const big = steadySettings(0, Array.from({ length: 60 }, (_, i) => [i < 10 ? 40 : 0, 0]), 30, crop);
+  assert.equal(big.zoom, STEADY.zoom.max, 'never zoomed past the agreed 15%');
+  assert.equal(big.maxshift, Math.floor((606 * 15) / 200));
+  assert.equal(steadySettings(1, still, 30, crop).zoom, 15);
+});
+
+test('a shaky shot is found on its raw clip and steadied before the join; a tripod shot is left as filmed', async () => {
+  const cwd = tmp();
+  const dir = path.join(cwd, 'f/r/side');
+  fs.mkdirSync(dir, { recursive: true });
+  // A hand-held wobble: a still, detailed picture swaying a dozen pixels about twice a second. And a tripod shot.
+  const still = path.join(cwd, 'still.png');
+  assert.equal((await runFfmpeg(['-y', '-f', 'lavfi', '-i', 'mandelbrot=size=960x540:start_scale=0.3:end_scale=0.3:end_pts=1', '-frames:v', '1', still])).code, 0);
+  const wobble = await runFfmpeg(['-y', '-loop', '1', '-framerate', '30', '-t', '3', '-i', still, '-vf', "crop=640:360:'160+12*sin(t*9)':'90+10*sin(t*13)'", '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(dir, 'a.mp4')]);
+  assert.equal(wobble.code, 0, wobble.stderr);
+  await clip(path.join(dir, 'b.mp4'), { w: 640, h: 360, secs: 3 });
+  await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
+  const planFile = planPath(cwd, 'r');
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  plan.outputs.reel.segments = [{ angle: 'side', file: 'a.mp4', subject: 'food', start: 0.5, end: 2 }, { angle: 'side', file: 'b.mp4', subject: 'food', start: 0, end: 1.5 }];
+  plan.outputs.reel.music = listMusic()[0];
+  fs.writeFileSync(planFile, JSON.stringify(plan));
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel' }, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  const w = JSON.parse(ap.out)[0].written[0];
+  assert.equal(w.steadied?.length, 1, ap.out);
+  assert.equal(w.steadied[0].segment, 1, 'only the wobbly shot is steadied');
+  assert.ok(w.steadied[0].shakeAfter < w.steadied[0].shakeBefore / 2, JSON.stringify(w.steadied[0]));
+  assert.equal(w.steadied[0].steady, true, JSON.stringify(w.steadied[0]));
+  const kept = JSON.parse(fs.readFileSync(path.join(cwd, 'output/r/videos/reel/v-1/assets/cut-plan.json'), 'utf8')).outputs.reel.segments[0];
+  assert.ok(Math.abs((kept.end - kept.start) - 1.5) < 0.01, 'a moved segment keeps its length');
+});
+
+test('the music dips under the voice-over and the voice is levelled', async () => {
+  const cwd = tmp();
+  await clip(path.join(cwd, 'footage/soup/top/a.mp4'), { secs: 6 });
+  // A voice that speaks from 2s to 4s only: a 300Hz tone, quiet as recorded.
+  const vo = await runFfmpeg(['-y', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=6', '-af', "volume=0.1,volume='if(between(t,2,4),1,0)':eval=frame", '-c:a', 'aac', path.join(cwd, 'footage/soup/voiceover.m4a')]);
+  assert.equal(vo.code, 0, vo.stderr);
+  await quiet(() => video({ args: ['plan'], flags: {}, cwd }));
+  const planFile = planPath(cwd, 'soup');
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  plan.outputs.story.segments = [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 6 }];
+  plan.outputs.story.music = listMusic()[0];
+  fs.writeFileSync(planFile, JSON.stringify(plan));
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  assert.equal(JSON.parse(ap.out)[0].askUser, undefined, 'a story with a voice-over does not ask for music');
+  // The music alone (the voice's tone cut out): quieter while the voice speaks than before it.
+  const level = async (from, to, af) => {
+    const r = await runFfmpeg(['-ss', String(from), '-t', String(to - from), '-i', videoPath(cwd, 'soup', 'story'), '-vn', '-af', `${af},astats=metadata=0`, '-f', 'null', '-']);
+    return Number([...r.stderr.matchAll(/RMS level dB: (-?[\d.]+|-inf)/g)].at(-1)[1]);
+  };
+  const cut = 'bandreject=f=300:width_type=h:w=120,bandreject=f=300:width_type=h:w=120';
+  const before = await level(1.0, 1.9, cut);
+  const during = await level(2.6, 3.6, cut);
+  assert.ok(before - during > 4, `music dips under the voice: ${before} dB before, ${during} dB during`);
+  const voice = await level(2.6, 3.6, 'bandpass=f=300:width_type=h:w=60');
+  assert.ok(voice > during + 6, `the voice stands well above the music: ${voice} vs ${during} dB`);
 });
 
 test('validatePlan checks captions and music names', () => {
@@ -319,8 +423,8 @@ test('each part is cut to whole frames rounded down so a video never passes its 
   const vf = args[args.indexOf('-vf') + 1];
   assert.match(vf, /eq=contrast=1.08:saturation=1.2:gamma=1,cas=/);
   assert.doesNotMatch(vf, /vidstab/);
-  const steady = segmentArgs({ start: 0, end: 2 }, clipInfo, 'in.mp4', 'out.mp4', { gamma: 1.1, trf: 'C:\\t\\p.trf' });
-  assert.match(steady[steady.indexOf('-vf') + 1], /vidstabtransform=input='C\\:\/t\/p\.trf'.*gamma=1\.1/);
+  const steady = segmentArgs({ start: 0, end: 2 }, clipInfo, 'in.mp4', 'out.mp4', { gamma: 1.1, trf: 'C:\\t\\p.trf', stab: { smoothing: 30, zoom: 9, maxshift: 27, maxangle: 0.03 } });
+  assert.match(steady[steady.indexOf('-vf') + 1], /vidstabtransform=input='C\\:\/t\/p\.trf':smoothing=30:maxshift=27:maxangle=0\.03:optzoom=0:zoom=9.*gamma=1\.1/);
 });
 
 test('gammaFor lifts a dim part and tones down a bright one, within bounds', () => {
