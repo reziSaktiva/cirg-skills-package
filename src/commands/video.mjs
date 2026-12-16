@@ -178,7 +178,7 @@ async function applyOne(planFile, cwd, only) {
         ...made.steadied.filter((s) => !s.steady).map((s) => `${name} segment ${s.segment} (${s.file}${s.subject ? `, ${s.subject}` : ''}): still shakes after steadying twice (shake ${s.after}, steady is ${STEADY.maxShake} or less). Use a stiller part of the clip or another shot.`),
         ...(await checkShake(cutPlan, name, source)),
       ];
-      const steadied = made.steadied.map((s) => ({ segment: s.segment, file: s.file, subject: s.subject, shakeBefore: s.before, shakeAfter: s.after, zoom: `${s.zoom}%`, steady: s.steady, ...(s.moved ? { movedTo: `${s.moved.to[0]}-${s.moved.to[1]}s (planned ${s.moved.from[0]}-${s.moved.from[1]}s)` } : {}), ...(s.rimLabels ? { rimLabels: true } : {}) }));
+      const steadied = made.steadied.map((s) => ({ segment: s.segment, file: s.file, subject: s.subject, shakeBefore: s.before, shakeAfter: s.after, zoom: `${s.zoom}%`, steady: s.steady, debug: s.debug, ...(s.moved ? { movedTo: `${s.moved.to[0]}-${s.moved.to[1]}s (planned ${s.moved.from[0]}-${s.moved.from[1]}s)` } : {}), ...(s.rimLabels ? { rimLabels: true } : {}) }));
       written.push({ output: name, version: path.basename(dir), file: path.relative(cwd, made.file), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0, ...(steadied.length ? { steadied } : {}), ...(shake.length ? { shake } : {}) });
     } catch (e) {
       dropVersion(dir); // a failed render leaves no empty version behind

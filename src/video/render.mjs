@@ -145,10 +145,12 @@ async function cutPart(seg, clip, src, part, { swipeIn, swipeOut, keepPlace = fa
   const fps = look.steps.length / (seg.end - seg.start);
   let stab = steadySettings(0, look.steps, fps, crop);
   const report = { why: need.why, before: shakeOf(look.steps, fps, { scale: OUT.width / crop.width }).shake, after: await settle({ gamma: look.gamma, trf: look.trf, stab }), zoom: stab.zoom, tries: 1 };
+  report.debug = [{ try: 1, frames: look.steps.length, fps, stab: { ...stab }, after: report.after }]; // DEBUG (temporary)
   if (report.after > STEADY.maxShake) {
     // Second try: the steadiest stretch close by (same take, same length), steadied harder.
     const frames = segmentFrames(seg);
     const best = keepPlace ? null : await steadiestStart(seg, clip, crop, src, path.join(tmp, `search-${id}.trf`));
+    report.debug.push({ search: best }); // DEBUG (temporary)
     let again = look;
     if (best && Math.abs(best.start - seg.start) >= 0.05) {
       const length = seg.end - seg.start;
@@ -162,6 +164,7 @@ async function cutPart(seg, clip, src, part, { swipeIn, swipeOut, keepPlace = fa
     if (again.trf) {
       stab = steadySettings(1, again.steps, again.steps.length / (seg.end - seg.start), crop);
       Object.assign(report, { after: await settle({ gamma: again.gamma, trf: again.trf, stab }), zoom: stab.zoom, tries: 2 });
+      report.debug.push({ try: 2, frames: again.steps.length, stab: { ...stab }, after: report.after }); // DEBUG (temporary)
     }
   }
   report.steady = report.after <= STEADY.maxShake;
