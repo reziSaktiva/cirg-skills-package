@@ -16,3 +16,12 @@ The `ffmpeg-static` build for macOS has no stabiliser (vidstab) and no subtitles
 ## Consequences
 
 - Mac editors who make videos have one more install (Homebrew's ffmpeg, a few minutes). Homebrew's version moves with `brew upgrade`, so Mac output can differ slightly from Windows. The format stays the same (H.264, 1080x1920, 30fps).
+
+## Not yet verified: found on macOS, 2026-12-16
+
+Tested on a Mac (macOS 26.5, Apple silicon, Node 26, npm 11.20) and in this PR's macOS CI runners. **The premise above does not hold any more:** Homebrew core's `ffmpeg` (9.0.1 here) is a slim build, with no `--enable-libvidstab` and no `--enable-libass`. So `brew install ffmpeg` does not add the stabiliser or the subtitles filter.
+
+- `npm test`: 250 of 251 pass. The failure is `a shaky shot is found on its raw clip and steadied before the join` (`test/video.test.mjs`): nothing is steadied, because vidstab is missing. The macOS CI job fails the same way.
+- Release-file install check (`npm pack`, install into an empty folder, `init --agent claude,codex,cursor`, `scripts/ci-install-check.mjs`): 16 of 17 pass. `ffmpeg has the video filters` fails (missing: vidstabdetect, vidstabtransform, subtitles). The macOS CI job fails the same way.
+- The doctor says Short videos is NOT READY and gives the fix "brew install ffmpeg". That ffmpeg is already installed, so the fix goes in a circle, and the `TROUBLESHOOTING.md` row for this message gives the same advice.
+- Possible fix, not decided: the `homebrew-ffmpeg/ffmpeg` tap has libass on by default and vidstab behind `--with-libvidstab` (`brew tap homebrew-ffmpeg/ffmpeg`, `brew uninstall ffmpeg`, `brew install homebrew-ffmpeg/ffmpeg/ffmpeg --with-libvidstab`). It builds from source (slow) and installs to the same path, so `pickFfmpeg` would not change.
