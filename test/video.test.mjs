@@ -279,6 +279,12 @@ test('the reel needs music and the story a voice-over, unless the editor asks ot
   assert.equal(voiceoverName('reel', 'elevenlabs'), 'voiceover-reel-elevenlabs.mp3');
 });
 
+test('voice refuses --only without an equals sign or with an unknown output, before calling any voice tool', async () => {
+  const cwd = tmp();
+  await assert.rejects(() => video({ args: ['voice', cwd], flags: { tool: 'elevenlabs', only: true }, cwd }), /--only=reel or --only=story/);
+  await assert.rejects(() => video({ args: ['voice', cwd], flags: { tool: 'elevenlabs', only: 'tiktok' }, cwd }), /Unknown output\(s\): tiktok/);
+});
+
 test('the website on the end card is drawn in SF Pro, other step captions in Montra', async () => {
   const fonts = captionFonts(tmp()); // the skill's bundled fonts
   assert.ok(isWebsite({ text: 'COOKITREALGOOD.COM', effect: 'zoom-out' }));
@@ -301,11 +307,17 @@ test('the shake measure tells a wobble from a still shot and a smooth glide', ()
   assert.ok(shakeOf(glide, 30).shake < 1, `a smooth glide is not shake: ${shakeOf(glide, 30).shake}`);
   assert.ok(shakeOf(wobble, 30, { scale: 2 }).shake > STEADY.maxShake, 'a wobble is');
   const crop = { width: 606, height: 1080 };
-  assert.equal(steadySettings(0, still, 30, crop).zoom, STEADY.zoom.min);
+  const calm = steadySettings(0, still, 30, crop).zoom;
+  assert.ok(calm >= STEADY.zoom.min && calm <= 8, `a calm shot zooms in only for the turn: ${calm}%`);
   const big = steadySettings(0, Array.from({ length: 60 }, (_, i) => [i < 10 ? 40 : 0, 0]), 30, crop);
   assert.equal(big.zoom, STEADY.zoom.max, 'never zoomed past the agreed 15%');
-  assert.equal(big.maxshift, Math.floor((606 * 15) / 200));
   assert.equal(steadySettings(1, still, 30, crop).zoom, 15);
+  // A frame shifted and turned to the limit stays inside the zoom: shift on both sides plus the turn's share fit in it.
+  const wide = { width: 1215, height: 2160 };
+  for (const [s, c] of [[big, crop], [steadySettings(0, still, 30, crop), crop], [steadySettings(1, still, 30, crop), crop], [steadySettings(1, still, 30, wide), wide]]) {
+    assert.ok(s.maxshift > 0 && s.maxangle > 0, JSON.stringify(s));
+    assert.ok((2 * s.maxshift) / c.width + (c.height / c.width) * Math.sin(s.maxangle) <= s.zoom / 100 + 1e-9, `no edge shows: ${JSON.stringify(s)}`);
+  }
 });
 
 test('a shaky shot is found on its raw clip and steadied before the join; a tripod shot is left as filmed', async () => {

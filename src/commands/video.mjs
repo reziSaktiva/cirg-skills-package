@@ -7,7 +7,7 @@ import { clipSheet, partsSheet, renderOutput } from '../video/render.mjs';
 import { shakeWarnings } from '../video/shake.mjs';
 import { STEADY } from '../video/steady.mjs';
 import { isWebsite } from '../video/captions.mjs';
-import { captionFonts, FONTS_DIR } from '../video/fonts.mjs';
+import { captionFonts, FALLBACK, FONTS_DIR } from '../video/fonts.mjs';
 import { alignWords, scriptWords, speak, subtitleCaptions, DEFAULT_VOICE_TOOL, VOICE_TOOLS } from '../video/voice.mjs';
 import { loadEnv } from '../env.mjs';
 import { FOOTAGE, PROJECTS, dropVersion, latestVersion, newVersion, outputPath, projectPath } from '../paths.mjs';
@@ -167,7 +167,7 @@ async function applyOne(planFile, cwd, only) {
       const made = await renderOutput(p, name, source, path.join(dir, `${name}.mp4`), { clipsDir: path.join(dir, 'assets', 'clips'), fonts });
       for (const c of o.captions ?? []) {
         const style = c.style ?? 'step';
-        if (isWebsite(c)) usedRoles.add('label');
+        if (isWebsite(c)) usedRoles.add(fonts.label === FALLBACK ? 'title' : 'label'); // without SF Pro it is a plain step caption
         else if (style === 'step' || (style === 'label' && c.prefix)) usedRoles.add('title');
         if (style === 'label') usedRoles.add('label');
       }
@@ -178,7 +178,7 @@ async function applyOne(planFile, cwd, only) {
         ...made.steadied.filter((s) => !s.steady).map((s) => `${name} segment ${s.segment} (${s.file}${s.subject ? `, ${s.subject}` : ''}): still shakes after steadying twice (shake ${s.after}, steady is ${STEADY.maxShake} or less). Use a stiller part of the clip or another shot.`),
         ...(await checkShake(cutPlan, name, source)),
       ];
-      const steadied = made.steadied.map((s) => ({ segment: s.segment, file: s.file, subject: s.subject, shakeBefore: s.before, shakeAfter: s.after, zoom: `${s.zoom}%`, steady: s.steady, ...(s.moved ? { movedTo: `${s.moved.to[0]}-${s.moved.to[1]}s (planned ${s.moved.from[0]}-${s.moved.from[1]}s)` } : {}) }));
+      const steadied = made.steadied.map((s) => ({ segment: s.segment, file: s.file, subject: s.subject, shakeBefore: s.before, shakeAfter: s.after, zoom: `${s.zoom}%`, steady: s.steady, ...(s.moved ? { movedTo: `${s.moved.to[0]}-${s.moved.to[1]}s (planned ${s.moved.from[0]}-${s.moved.from[1]}s)` } : {}), ...(s.rimLabels ? { rimLabels: true } : {}) }));
       written.push({ output: name, version: path.basename(dir), file: path.relative(cwd, made.file), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0, ...(steadied.length ? { steadied } : {}), ...(shake.length ? { shake } : {}) });
     } catch (e) {
       dropVersion(dir); // a failed render leaves no empty version behind
@@ -190,9 +190,12 @@ async function applyOne(planFile, cwd, only) {
   const fontNote = missingUsed.length
     ? { fontsMissing: `Drawn in the stand-in font, not the team's: ${missingUsed.map((m) => `${m.font} (${m.use})`).join(', ')}. Tell the editor in one sentence; the licensed font files go in skills/cirg-create-short-videos/assets/fonts/ or ${FONTS_DIR}/ in the work folder (see skills/cirg-create-short-videos/references/fonts.md), then apply again.` }
     : {};
+  // A moved shot shows other moments of its clip, and a steadied shot is zoomed in: both need a look on the parts sheet.
+  const toCheck = written.flatMap((w) => (w.steadied ?? []).filter((s) => s.movedTo || s.rimLabels).map((s) => `${w.output} segment ${s.segment}${s.movedTo ? ` (moved to ${s.movedTo})` : ''}${s.rimLabels ? ` (rim labels, zoomed ${s.zoom})` : ''}`));
+  const checkNote = toCheck.length ? { checkSteadied: `Check on the rendered parts sheet (frames --rendered) that these still show their subject clearly${written.some((w) => (w.steadied ?? []).some((s) => s.rimLabels)) ? ' and that the rim labels sit on the bowl (steadying zooms in about the centre: move the circle out by that share if not)' : ''}: ${toCheck.join('; ')}.` } : {};
   const shaky = written.filter((w) => w.shake).map((w) => w.output);
   const shakeNote = shaky.length ? { fixShake: `A shot still shakes or a cut jolts in: ${shaky.join(', ')} (see "shake"). Fix each in the plan (another part of the clip, or one shot instead of two) and apply again, unless the move is meant ("steady": false keeps a shot as filmed).` } : {};
-  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...fontNote, ...shakeNote, ...(noMusic.length ? { askUser: `No music yet on: ${noMusic.join(', ')}, which needs it (a reel always has music; a story only when it has no voice-over or the editor asked). Ask the editor which of three tracks each video should use, with no "No music" option (reel and story can differ; see skills/cirg-create-short-videos/assets/music/README.md), set "music" on that output in the plan, then apply again.` } : {}) };
+  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...fontNote, ...shakeNote, ...checkNote, ...(noMusic.length ? { askUser: `No music yet on: ${noMusic.join(', ')}, which needs it (a reel always has music; a story only when it has no voice-over or the editor asked). Ask the editor which of three tracks each video should use, with no "No music" option (reel and story can differ; see skills/cirg-create-short-videos/assets/music/README.md), set "music" on that output in the plan, then apply again.` } : {}) };
 }
 
 async function apply({ args, flags, cwd }) {
@@ -223,7 +226,10 @@ async function voice({ args, flags, cwd }) {
   const env = loadEnv(cwd);
   const tool = typeof flags.tool === 'string' ? flags.tool : env.VOICE_TOOL || DEFAULT_VOICE_TOOL;
   if (!tool) throw new Error(`Say which voice tool: --tool=${Object.keys(VOICE_TOOLS).join(' or --tool=')}, or set VOICE_TOOL= in .env.`);
+  if (flags.only === true) throw new Error('Use --only=reel or --only=story (with an equals sign).');
   const only = typeof flags.only === 'string' ? flags.only.split(',').map((s) => s.trim()) : null;
+  const unknown = (only ?? []).filter((n) => !OUTPUTS[n]);
+  if (unknown.length) throw new Error(`Unknown output(s): ${unknown.join(', ')}. Known: ${Object.keys(OUTPUTS).join(', ')}`);
   const results = [];
   for (const planFile of findPlans(target)) {
     const p = JSON.parse(fs.readFileSync(planFile, 'utf8'));

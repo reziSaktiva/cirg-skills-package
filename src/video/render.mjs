@@ -100,42 +100,55 @@ export function segmentArgs(seg, clip, srcFile, outFile, look = {}, { swipeOut =
  */
 export async function measurePart(seg, clip, srcFile, trf) {
   const c = resolveCrop(seg.crop, clip.width, clip.height);
-  const { steps, stderr } = await detectMotion(srcFile, c, seg.start, seg.end - seg.start, trf, ',scale=160:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG');
-  const ys = [...stderr.matchAll(/YAVG=(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
-  if (!ys.length) return { gamma: 1, steps: [] }; // grade it plainly rather than fail the video
+  const bright = ',scale=160:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG';
+  const { steps, stderr } = await detectMotion(srcFile, c, seg.start, seg.end - seg.start, trf, bright);
+  let ys = [...stderr.matchAll(/YAVG=(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+  if (!ys.length) {
+    // The stabiliser's pass failed: the part is not steadied, but it is still graded from a brightness-only pass.
+    const r = await runFfmpeg(['-ss', String(seg.start), '-t', String(seg.end - seg.start), '-i', srcFile, '-an', '-vf', `crop=${c.width}:${c.height}:${c.left}:${c.top}${bright}`, '-f', 'null', '-']);
+    ys = [...r.stderr.matchAll(/YAVG=(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+    return { gamma: ys.length ? gammaFor(ys.reduce((a, b) => a + b, 0) / ys.length) : 1, steps: [] };
+  }
   return { gamma: gammaFor(ys.reduce((a, b) => a + b, 0) / ys.length), trf: steps.length ? trf : undefined, steps };
 }
 
-/** How much a cut part still shakes (pixels of the video), leaving out the frames that swipe in or out. */
-async function partShake(file, seconds, { swipeIn = false, swipeOut = false }, trf) {
+/** How much a cut part still shakes, in pixels of the video. */
+async function partShake(file, seconds, trf) {
   const { steps } = await detectMotion(file, { left: 0, top: 0, width: OUT.width, height: OUT.height }, 0, seconds, trf);
-  const skip = Math.round(SWIPE_SECONDS * OUT.fps);
-  return shakeOf(steps, OUT.fps, { from: swipeIn ? skip : 0, to: steps.length - (swipeOut ? skip : 0) }).shake;
+  return shakeOf(steps, OUT.fps).shake;
 }
 
 /**
  * Cuts one part to `part`, steadying it first when its raw clip needs it (see steady.mjs). May move `seg` (start and
- * end, same length) to a steadier stretch of the clip. Returns the steadying report, or null for a part left as filmed.
+ * end, same length) to a steadier stretch of the clip, unless `keepPlace` (a rim label is drawn on it, placed for the
+ * planned picture). Returns the steadying report, or null for a part left as filmed. `label` names the part in errors.
  */
-async function cutPart(seg, clip, src, part, { swipeIn, swipeOut }, tmp, id) {
-  const cut = async (look) => {
-    const r = await runFfmpeg(segmentArgs(seg, clip, src, part, look, { swipeOut }));
-    if (r.code !== 0) throw new Error(`ffmpeg failed on segment ${id} (${seg.angle}/${seg.file}): ${tail(r)}`);
+async function cutPart(seg, clip, src, part, { swipeIn, swipeOut, keepPlace = false }, tmp, label) {
+  const id = label.replace(/\W+/g, '-');
+  const cut = async (look, file = part, s = seg, out = swipeOut) => {
+    const r = await runFfmpeg(segmentArgs(s, clip, src, file, look, { swipeOut: out }));
+    if (r.code !== 0) throw new Error(`ffmpeg failed on ${label} (${seg.angle}/${seg.file}): ${tail(r)}`);
+  };
+  const seconds = segmentFrames(seg) / OUT.fps;
+  // A swipe moves the whole picture, so a part that swipes is measured from a copy cut without it.
+  const settle = async (look) => {
+    await cut(look);
+    if (!swipeIn && !swipeOut) return partShake(part, seconds, path.join(tmp, `check-${id}.trf`));
+    const plain = path.join(tmp, `check-${id}.mp4`);
+    await cut(look, plain, { ...seg, transition: undefined }, false);
+    return partShake(plain, seconds, path.join(tmp, `check-${id}.trf`));
   };
   const look = await measurePart(seg, clip, src, path.join(tmp, `part-${id}.trf`));
   const need = await needsSteadying(seg, clip, src, tmp);
   if (!need.steady || !look.trf) { await cut({ gamma: look.gamma }); return null; }
   const crop = resolveCrop(seg.crop, clip.width, clip.height);
   const fps = look.steps.length / (seg.end - seg.start);
-  const seconds = segmentFrames(seg) / OUT.fps;
-  const check = path.join(tmp, `check-${id}.trf`);
   let stab = steadySettings(0, look.steps, fps, crop);
-  await cut({ gamma: look.gamma, trf: look.trf, stab });
-  const report = { why: need.why, before: shakeOf(look.steps, fps, { scale: OUT.width / crop.width }).shake, after: await partShake(part, seconds, { swipeIn, swipeOut }, check), zoom: stab.zoom, tries: 1 };
+  const report = { why: need.why, before: shakeOf(look.steps, fps, { scale: OUT.width / crop.width }).shake, after: await settle({ gamma: look.gamma, trf: look.trf, stab }), zoom: stab.zoom, tries: 1 };
   if (report.after > STEADY.maxShake) {
-    // Second try: the steadiest stretch close by, steadied harder.
+    // Second try: the steadiest stretch close by (same take, same length), steadied harder.
     const frames = segmentFrames(seg);
-    const best = await steadiestStart(seg, clip, crop, src, path.join(tmp, `search-${id}.trf`));
+    const best = keepPlace ? null : await steadiestStart(seg, clip, crop, src, path.join(tmp, `search-${id}.trf`));
     let again = look;
     if (best && Math.abs(best.start - seg.start) >= 0.05) {
       const length = seg.end - seg.start;
@@ -148,8 +161,7 @@ async function cutPart(seg, clip, src, part, { swipeIn, swipeOut }, tmp, id) {
     }
     if (again.trf) {
       stab = steadySettings(1, again.steps, again.steps.length / (seg.end - seg.start), crop);
-      await cut({ gamma: again.gamma, trf: again.trf, stab });
-      Object.assign(report, { after: await partShake(part, seconds, { swipeIn, swipeOut }, check), zoom: stab.zoom, tries: 2 });
+      Object.assign(report, { after: await settle({ gamma: again.gamma, trf: again.trf, stab }), zoom: stab.zoom, tries: 2 });
     }
   }
   report.steady = report.after <= STEADY.maxShake;
@@ -259,15 +271,21 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
   try {
     const parts = [];
     const steadied = [];
+    const rims = (o.captions ?? []).filter((c) => c.rim);
+    let at = 0;
     for (const [i, s] of segs.entries()) {
       const clip = plan.clips.find((c) => c.angle === s.angle && c.file === s.file);
       const id = String(i + 1).padStart(3, '0');
       const part = path.join(tmp, `part-${id}.mp4`);
       const src = path.join(sourceRoot, s.angle, s.file);
-      const swipe = { swipeIn: s.transition === 'swipe', swipeOut: segs[i + 1]?.transition === 'swipe' };
-      const report = await cutPart(s, clip, src, part, swipe, tmp, `${name} ${i + 1}`);
-      if (report) steadied.push({ segment: i + 1, file: `${s.angle}/${s.file}`, subject: s.subject ?? null, ...report });
+      const seconds = segmentFrames(s) / OUT.fps;
+      // A rim label is placed on the bowl as planned: the shot under it is never moved to another stretch.
+      const rimOn = rims.some((c) => c.start < at + seconds && c.end > at);
+      const how = { swipeIn: s.transition === 'swipe', swipeOut: segs[i + 1]?.transition === 'swipe', keepPlace: rimOn };
+      const report = await cutPart(s, clip, src, part, how, tmp, `${name} segment ${i + 1}`);
+      if (report) steadied.push({ segment: i + 1, file: `${s.angle}/${s.file}`, subject: s.subject ?? null, ...report, ...(rimOn ? { rimLabels: true } : {}) });
       parts.push(part);
+      at += seconds;
     }
     const list = path.join(tmp, 'list.txt');
     fs.writeFileSync(list, parts.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'));

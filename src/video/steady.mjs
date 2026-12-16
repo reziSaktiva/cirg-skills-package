@@ -90,15 +90,22 @@ export async function detectMotion(srcFile, crop, at, seconds, trf, extra = '') 
 
 /**
  * The stabiliser settings for try `n` (0 or 1) of a part: it averages the path over the try's seconds each way and
- * zooms in just enough to hide how far the path strays from that average, between STEADY.zoom.min and max.
+ * zooms in just enough to hide how far the path strays from that average, plus what a turn of the frame needs, between
+ * STEADY.zoom.min and max. The zoom is shared: a turn of `maxangle` uses about ratio x sin(maxangle) of it (ratio: the
+ * long side over the short), at most a third, and the shift gets the rest, so a frame shifted and turned to the limit
+ * never shows an edge.
  */
 export function steadySettings(n, steps, fps, crop) {
   const t = STEADY.tries[n];
   const smoothing = Math.max(1, Math.round(fps * t.seconds));
   const { peakX, peakY } = shakeOf(steps, fps, { seconds: t.seconds });
-  const need = Math.ceil(Math.max((200 * peakX) / crop.width, (200 * peakY) / crop.height)) + 1;
+  const ratio = Math.max(crop.width, crop.height) / Math.min(crop.width, crop.height);
+  const turn = (a) => ratio * Math.sin(a); // the share of the frame a turn of `a` radians takes from each side, twice over
+  const need = Math.ceil(Math.max((200 * peakX) / crop.width, (200 * peakY) / crop.height) + 100 * turn(t.maxangle)) + 1;
   const zoom = t.zoom ?? Math.min(STEADY.zoom.max, Math.max(STEADY.zoom.min, need));
-  return { smoothing, zoom, maxshift: Math.floor((crop.width * zoom) / 200), maxangle: t.maxangle };
+  const maxangle = Math.round(Math.min(t.maxangle, Math.asin(Math.min(1, zoom / 300 / ratio))) * 10000) / 10000;
+  const maxshift = Math.max(0, Math.floor((crop.width * (zoom / 100 - turn(maxangle))) / 2));
+  return { smoothing, zoom, maxshift, maxangle };
 }
 
 /** The vidstabtransform filter for these settings. */
@@ -117,9 +124,18 @@ export async function needsSteadying(seg, clip, srcFile, tmpDir) {
   return { steady: m.moves, why: m.moves ? 'moves' : 'still', share: m.share };
 }
 
+/** Scene changes (seconds into the clip) between `at` and `at + seconds`, found as `clipSheet` finds them. */
+export async function sceneCuts(srcFile, crop, at, seconds) {
+  const vf = `crop=${crop.width}:${crop.height}:${crop.left}:${crop.top},scale=320:-2,select='gt(scene,0.3)',showinfo`;
+  const r = await runFfmpeg(['-ss', String(at), '-t', String(seconds), '-i', srcFile, '-an', '-vf', vf, '-f', 'null', '-']);
+  return [...r.stderr.matchAll(/pts_time:(\d+(?:\.\d+)?)/g)].map((m) => at + Number(m[1]));
+}
+
 /**
  * The start of the steadiest stretch of `length` seconds within STEADY.search seconds of `seg.start` in the same clip,
- * from one motion pass over that range. Returns { start, shake } (shake in pixels of the finished video).
+ * from one motion pass over that range. A stretch that crosses a scene change the planned one does not (another take,
+ * a jump) is never picked, so the shot stays the same footage. Returns { start, shake } (shake in pixels of the
+ * finished video), or null.
  */
 export async function steadiestStart(seg, clip, crop, srcFile, trf) {
   const length = seg.end - seg.start;
@@ -128,6 +144,8 @@ export async function steadiestStart(seg, clip, crop, srcFile, trf) {
   if (hi <= lo) return null;
   const { steps } = await detectMotion(srcFile, crop, lo, hi + length - lo, trf);
   if (!steps.length) return null;
+  const cuts = (await sceneCuts(srcFile, crop, lo, hi + length - lo)).filter((c) => !(c > seg.start && c < seg.end));
+  const crosses = (t) => cuts.some((c) => c > t + 0.05 && c < t + length - 0.05);
   const fps = steps.length / (hi + length - lo);
   const n = Math.round(length * fps);
   const scale = 1080 / crop.width;
@@ -135,6 +153,7 @@ export async function steadiestStart(seg, clip, crop, srcFile, trf) {
   for (let t = lo; t <= hi + 1e-6; t += STEADY.step) {
     const from = Math.round((t - lo) * fps);
     if (from + n > steps.length) break;
+    if (crosses(t)) continue;
     const { shake } = shakeOf(steps, fps, { from, to: from + n, scale });
     // Closer to the planned start wins a tie, so the cut moves only when it helps.
     const score = shake + 0.5 * Math.abs(t - seg.start);
