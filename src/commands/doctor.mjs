@@ -5,7 +5,7 @@ import { skillsInstalled } from './init.mjs';
 import { hasAgentsFile } from '../agent-files.mjs';
 import { loadEnv } from '../env.mjs';
 import { SERVICES, SKILL_SERVICES } from '../services.mjs';
-import { FFMPEG, missingFilters } from '../video/ffmpeg.mjs';
+import { FFMPEG, missingFilters, BREW_FFMPEG_INSTALL } from '../video/ffmpeg.mjs';
 import { readChosen } from '../chosen.mjs';
 import { latestRelease, ownVersion, compareVersions } from '../release.mjs';
 
@@ -27,7 +27,7 @@ export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVer
   base.push({ id: 'agents-file', ok: hasAgentsFile(cwd), what: 'AGENTS.md (agent instructions)', fix: 'Run the install command from the README again in this folder.' });
   base.push({ id: 'gitignore', ok: fs.existsSync(path.join(cwd, '.gitignore')) && /^\/?\.env\s*$/m.test(fs.readFileSync(path.join(cwd, '.gitignore'), 'utf8')), what: '.env is ignored by git', fix: 'Run the install command from the README again in this folder.' });
   base.push({ id: 'ffmpeg', ok: !!ffmpeg && fs.existsSync(ffmpeg), what: 'Video tool (ffmpeg)', fix: 'Reinstall the package without blocking its downloads, or ask the team lead.', only: ['cirg-create-short-videos'] });
-  // Steadying and subtitles need ffmpeg filters the bundled Mac build lacks, so Macs use Homebrew's ffmpeg (ADR 0028).
+  // Steadying and subtitles need ffmpeg filters the bundled Mac build lacks, so Macs use the homebrew-ffmpeg tap build (ADR 0028).
   // Only checked when the videos job is chosen (it runs ffmpeg once).
   const lacking = base.at(-1).ok && (!picked || picked.includes('cirg-create-short-videos')) ? filters(ffmpeg) : null;
   if (lacking?.length) {
@@ -36,7 +36,7 @@ export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVer
       id: 'ffmpeg-filters', ok: false, full: true, only: ['cirg-create-short-videos'],
       what: `The video tool cannot ${cannot} (its ffmpeg has no ${lacking.join(', ')})`,
       fix: platform === 'darwin'
-        ? "Install Homebrew's ffmpeg: your agent runs brew install ffmpeg (it asks first), then runs the doctor again. No Homebrew? Get it from brew.sh, or ask the team lead."
+        ? `Install the full Homebrew ffmpeg: your agent runs ${BREW_FFMPEG_INSTALL} (it asks first; it builds on this Mac, about 20 to 40 minutes), then runs the doctor again. No Homebrew? Get it from brew.sh, or ask the team lead.`
         : 'Reinstall the package without blocking its downloads, or ask the team lead.',
     });
   }

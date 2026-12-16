@@ -27,9 +27,9 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      # Macs use Homebrew's ffmpeg: the bundled Mac build has no stabiliser or subtitles (ADR 0028).
+      # Macs use the homebrew-ffmpeg tap build: the bundled Mac build and Homebrew core's have no stabiliser or subtitles (ADR 0028).
       - if: runner.os == 'macOS'
-        run: brew install ffmpeg
+        run: brew tap homebrew-ffmpeg/ffmpeg && (brew uninstall --ignore-dependencies ffmpeg || true) && brew install homebrew-ffmpeg/ffmpeg/ffmpeg --with-libvidstab
       - run: npm ci
       - run: npm test
 
@@ -49,9 +49,9 @@ jobs:
         with:
           # What editors get from winget or brew today (npm 11, which warns about dependency install scripts).
           node-version: 24
-      - name: Homebrew ffmpeg (Mac editors install it in setup, ADR 0028)
+      - name: Homebrew ffmpeg, tap build (Mac editors install it in setup, ADR 0028)
         if: runner.os == 'macOS'
-        run: brew install ffmpeg
+        run: brew tap homebrew-ffmpeg/ffmpeg && (brew uninstall --ignore-dependencies ffmpeg || true) && brew install homebrew-ffmpeg/ffmpeg/ffmpeg --with-libvidstab
       - name: Pack the release file
         run: |
           npm pack --silent

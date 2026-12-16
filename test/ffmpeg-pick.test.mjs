@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pickFfmpeg, missingFilters, BREW_FFMPEG } from '../src/video/ffmpeg.mjs';
+import { pickFfmpeg, missingFilters, BREW_FFMPEG, BREW_FFMPEG_INSTALL } from '../src/video/ffmpeg.mjs';
 import { doctor, format } from '../src/commands/doctor.mjs';
 import { writeConfig } from '../src/chosen.mjs';
 
@@ -33,7 +33,9 @@ test('doctor: a Mac ffmpeg without the stabiliser or subtitles makes videos NOT 
   const mac = await run({ platform: 'darwin', filters: () => ['vidstabdetect', 'vidstabtransform', 'subtitles'] });
   const issue = mac.issues.find((i) => /video tool cannot/.test(i.what));
   assert.match(issue.what, /steady shaky shots or add the story subtitles/);
-  assert.match(issue.fix, /brew install ffmpeg/);
+  assert.ok(issue.fix.includes(BREW_FFMPEG_INSTALL), issue.fix);
+  // Core's `brew install ffmpeg` has no vidstab or libass: the fix must be the tap build with vidstab.
+  assert.match(BREW_FFMPEG_INSTALL, /homebrew-ffmpeg\/ffmpeg\/ffmpeg --with-libvidstab/);
   assert.doesNotMatch(issue.what, /is missing$/);
   const linux = await run({ platform: 'linux', filters: () => ['subtitles'] });
   assert.doesNotMatch(linux.issues.find((i) => /video tool cannot/.test(i.what)).fix, /brew/);

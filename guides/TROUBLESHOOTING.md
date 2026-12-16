@@ -9,7 +9,7 @@ Find what you see, do the fix. For anything else, tell your agent **"set me up"*
 | `repository not found` | Copy the install command again exactly (the repository is `cirg-skills-package`) and check you are online |
 | `command not found: npm`, `npx` or `node` | Install Node 20 or newer from nodejs.org, then close and reopen the terminal |
 | Doctor says "Update available" | Say "update cirg". Your keys and work are kept. Quit and reopen the agent after |
-| Doctor says the video tool cannot steady shaky shots or add subtitles (Mac) | Say "set me up": the agent installs Homebrew's ffmpeg (`brew install ffmpeg`, it asks first). No Homebrew? Get it from brew.sh or ask the team lead |
+| Doctor says the video tool cannot steady shaky shots or add subtitles (Mac) | Say "set me up": the agent installs the full Homebrew ffmpeg (the homebrew-ffmpeg tap build with the stabiliser; it asks first, and it builds for 20 to 40 minutes). Plain `brew install ffmpeg` is not enough: it has neither filter. No Homebrew? Get it from brew.sh or ask the team lead |
 | The video tool (ffmpeg) is missing | Say "set me up": the agent runs the install again. On a work computer, a firewall or antivirus may block the download: ask IT to allow github.com |
 | Not sure what is wrong | Run `npm run cirg:doctor`. It says READY or NOT READY for each job you chose and what to do |
 | Doctor says "Ahrefs key not set" or "out of date" for Cursor, Codex, Gemini CLI or OpenCode | Say "save my Ahrefs key for my agents": the agent runs `npm run cirg:mcp -- env`. Then quit and reopen the agent. Already done? Quit and reopen the agent (it only sees the key after a restart) |
