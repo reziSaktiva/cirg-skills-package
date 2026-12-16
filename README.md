@@ -19,7 +19,7 @@ Never ask me for a password or key in this chat and never read the .env file.
 
 3. Answer the agent's questions. Click the options it shows. When the agent shows the keys form, type your passwords there and press Save, never in a chat message.
 
-You end with a **READY / NOT READY** summary per skill. You can run `npm run cirg:doctor` in the folder at any time to see it again.
+The agent asks which jobs you do (keyword research, recipe drafts, images, videos) and only connects the accounts those need. You end with a **READY / NOT READY** summary for each job you chose. You can run `npm run cirg:doctor` in the folder at any time to see it again.
 
 ### Or do it by hand
 
@@ -54,8 +54,8 @@ The skills go into `.agents/skills` (read by Codex, Cursor, Gemini CLI, Copilot,
 
 1. Open the **cirg-work** folder in your agent.
 2. Type **set me up** (any agent), or pick `cirg-setup` from the skills list or type `/cirg-setup` if your agent supports it.
-3. The agent runs the doctor, then shows one form in the chat for the accounts that are not connected. Fill in what you have, press Connect, then Send. The agent saves and checks them for you; no terminal needed.
-4. When the doctor says **READY**, you can use the skills (see below). If it says **NOT READY**, it names the one thing to fix; fix it and run `npm run cirg:doctor` again.
+3. The agent asks which jobs you do, runs the doctor, then shows one form in the chat for the accounts those jobs need that are not connected. Fill in what you have, press Connect, then Send. The agent saves and checks them for you; no terminal needed.
+4. When the doctor says **READY** for your jobs, you can use those skills (see below). Jobs you did not choose show as "not set up"; say "I also do videos" (or another job) to add one. If it says **NOT READY**, it names the one thing to fix; fix it and run `npm run cirg:doctor` again.
 
 You need:
 
@@ -89,7 +89,8 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | --- | --- |
 | `cirg init [--agent claude,codex,...\|all]` | done |
 | `npm run cirg:auth -- --widget [names] [--out=path]`, `--serve [names]`, `--watch [names]`, `--paste [names]`; flags go after `--` | done (`--widget` prints the keys form; the editor types the keys and presses Save, nothing goes to the chat; `--serve` runs the form on 127.0.0.1 and saves without the clipboard; `--watch` (or `--paste`) reads the clipboard, writes `.env`, clears the clipboard and prints only ✓/✗; the doctor then checks the keys (`--verify` checks each service first)) |
-| `cirg doctor [--offline] [--json]` | done (READY / NOT READY per skill, one fix per problem; never prints values) |
+| `cirg doctor [--offline] [--json]` | done (READY / NOT READY for each chosen skill, one fix per problem; exits 1 when a chosen skill is not ready; never prints values) |
+| `cirg skills [choose <jobs>]` | done (saves the editor's jobs, `keywords`, `recipe`, `images`, `videos` or `all`, in `cirg.json`; nothing chosen means every skill) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |
 | `cirg keywords check` / `run` / `related` / `related-save` / `related-notion` / `save` / `notion` | built, not tried against a live Ahrefs MCP key (ADR 0016, 0022) |

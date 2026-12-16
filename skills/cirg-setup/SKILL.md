@@ -1,25 +1,29 @@
 ---
 name: cirg-setup
-description: Walk a Cook It Real Good teammate through first-time setup until the keyword research, recipe draft, image and video skills all work. Use when someone says "set me up", "get started", "install", or a cirg skill reports a missing credential, font or reference problem.
+description: Walk a Cook It Real Good teammate through first-time setup until the skills for the jobs they do (keyword research, recipe draft, images, videos) all work. Use when someone says "set me up", "get started", "install", "I also do videos", or a cirg skill reports a missing credential, font or reference problem.
 ---
 
 # CIRG Setup
 
 The user is a content editor, not a developer: plain English, one step at a time, no raw JSON. Start with: "I'll check what's ready and guide you through the rest. It takes a few minutes." Whenever you ask them to choose, use your question tool (for example `AskUserQuestion`) with clickable options, so they click instead of typing an answer; ask in plain text only if you have no such tool. You run every command yourself with your shell tool. Never ask them to run a command, open a terminal, paste into a terminal, or use `npm`. If you have no shell tool, stop and tell them setup is not available on this platform yet. Say what they should see when it works. Secrets are typed only into the keys form from `cirg auth --widget` (Step 2), never in free text and never into a form you draw yourself. Do not read `.env`.
 
-## Step 1. Check everything
+## Step 1. Choose the jobs
 
-Run `npm run cirg:doctor` and keep the result (it prints names of problems only, never values). It gives one READY or NOT READY verdict per skill (keyword research, recipe draft, image edit, video edit) and one fix per problem.
+Ask which jobs they do, as one multi-select question with clickable options: "Keyword research", "Recipe drafts", "Images from photos", "Short videos". Then save it yourself: `npm run cirg:skills -- choose <jobs>` with `keywords`, `recipe`, `images`, `videos` (for example `choose images,videos`). Only these skills must be ready, and the keys form asks only for the accounts they use: images need none, videos need ElevenLabs, keyword research needs Notion and Ahrefs, and recipe drafts can use WordPress and Notion. Skip the question if they already chose (`npm run cirg:skills` shows ✓ marks) and did not ask to add a job. When they ask to add or drop a job later ("I also do videos"), run `choose` again with the full new list.
+
+## Step 2. Check everything
+
+Run `npm run cirg:doctor` and keep the result (it prints names of problems only, never values). It gives one READY or NOT READY verdict per chosen skill and one fix per problem; skills they did not choose show as "not set up". When a chosen skill is NOT READY the command exits with an error and npm adds error lines: that is expected, read the verdict above them.
 
 If `npm` is not found, they need Node 20 or newer and Git. Install them yourself with your shell tool (Mac: `brew install node git`; Windows: `winget install OpenJS.NodeJS.LTS Git.Git`); only if that fails, point them to nodejs.org and git-scm.com, then ask them to reopen this app. Never ask them to use a terminal.
 
-If the command says `Missing script: "cirg:…"` or `cirg: not found`, the tool is not installed in this folder: run the install command from the README (step 2) yourself in this folder (it installs the tool), then re-run Step 1.
+If the command says `Missing script: "cirg:…"` or `cirg: not found`, the tool is not installed in this folder (or is too old to have that command): run the install command from the README yourself in this folder, then go back to Step 1.
 
-If it says `READY: every skill can be used.`: skip to Step 4.
+If it starts with `READY`: skip to Step 5.
 
-## Step 2. Credentials
+## Step 3. Credentials
 
-Collect the accounts that are not connected or are rejected from the doctor output. They all go in one form; the editor fills the ones they have and leaves the others for later.
+Collect the accounts that are not connected or are rejected from the doctor output (only chosen skills are listed, so only their accounts come up). They all go in one form; the editor fills the ones they have and leaves the others for later.
 
 First tell them what they need for the services in this run:
 
@@ -30,7 +34,7 @@ First tell them what they need for the services in this run:
 
 Then connect them with the keys form. The editor types the keys and presses Save. A command you start in the background sees the Save, writes `.env` and prints only ✓ or ✗ (it does not call the services; the doctor does that next), so you never see a value and the editor does nothing more. Use the first way below that your app supports, and go down only when one does not work:
 
-1. **Widget tool in the chat** (Claude apps: `show_widget`, the `visualize` tool; call its `read_me` once first). Start `npm run cirg:auth -- --watch <services>` in the background (for example `wp notion`; no name means every service; name a service to redo a rejected one). Run `npm run cirg:auth -- --widget <services>`, which prints the form as HTML, and pass it to the widget tool unchanged. Do not edit its script, add a way to send values anywhere, or use a tool that reads a widget's contents (for example `read_widget_context`).
+1. **Widget tool in the chat** (Claude apps: `show_widget`, the `visualize` tool; call its `read_me` once first). Start `npm run cirg:auth -- --watch <services>` in the background (for example `wp notion`; no name means every service the chosen jobs use; name a service to redo a rejected one). Run `npm run cirg:auth -- --widget <services>`, which prints the form as HTML, and pass it to the widget tool unchanged. Do not edit its script, add a way to send values anywhere, or use a tool that reads a widget's contents (for example `read_widget_context`).
 2. **HTML file shown in the chat** (Cursor and Grok Build: a visualization file your reply points at). Start the same `--watch` in the background, write the form with `npm run cirg:auth -- --widget <services> --out=visualizations/connect-accounts.html` (it creates the folder; never retype the HTML) and point your reply at that file the way your app requires.
 3. **A local page** (apps with no widget or file rendering, and the fallback when 1 or 2 does not show). Run `npm run cirg:auth -- --serve <services>` in the background instead of `--watch`; it prints a one-time `http://127.0.0.1:…` link, saves on the form's Save and ends. Open the link in your app's own browser pane (the Claude desktop Code tab, Codex, Cursor, VS Code, Windsurf, Antigravity). If the app has no pane, or it cannot open the link, give the user the link to open themselves. Add `--open` only if they ask for their normal browser, and never open Chrome or another outside browser on your own. If it prints `✗ Could not start a local form here`, your sandbox blocks local servers: go to 4.
 4. **Their own terminal.** Tell them to run `npm run cirg:auth -- --serve <services> --open` in a terminal of their own; it opens the form in their browser and saves on Save.
@@ -43,11 +47,11 @@ When the command ends, run `npm run cirg:doctor` yourself: it is the live check 
 
 If you have no way to run commands at all, setup cannot be done on this platform yet: say so and point them to `guides/START-HERE.md`. Never fall back to asking for a secret in chat.
 
-## Step 3. Fonts and references
+## Step 4. Fonts and references
 
 - `fonts.missing` not empty (image skill): the install is incomplete. Say "Run the install command again in this folder; if it still fails, tell the team lead." Do not try to download fonts.
 - `references.status` is `missing` or `stale`: run `npm run cirg:references fetch` yourself.
 
-## Step 4. Confirm
+## Step 5. Confirm
 
-Re-run `npm run cirg:doctor` once more and tell them the verdict per skill in plain words (ready or not, and why). The WordPress site is fixed (`https://wp.cookitrealgood.com`): never ask for a URL. When ready, give one example ask for each skill: "do keyword research", "draft a post for this recipe", "make the images for this folder of photos", "make the reel and story from this folder of raw videos", and say they can ask "is everything ready?" any time. If something still fails, name the one thing left and what to do; do not list everything. Finish with: "Open `guides/START-HERE.md` for the full step-by-step, `guides/NOTION-SETUP.md` for Notion and `guides/TROUBLESHOOTING.md` if anything goes wrong."
+Re-run `npm run cirg:doctor` once more and tell them the verdict for each job they chose in plain words (ready or not, and why). Setup is done when every chosen skill is READY; the others stay "not set up" and are not a problem. The WordPress site is fixed (`https://wp.cookitrealgood.com`): never ask for a URL. When ready, give one example ask for each chosen job: "do keyword research", "draft a post for this recipe", "make the images for this folder of photos", "make the reel and story from this folder of raw videos". Say they can ask "is everything ready?" any time, and "I also do videos" (or another job) to add one. If something still fails, name the one thing left and what to do; do not list everything. Finish with: "Open `guides/START-HERE.md` for the full step-by-step, `guides/NOTION-SETUP.md` for Notion and `guides/TROUBLESHOOTING.md` if anything goes wrong."

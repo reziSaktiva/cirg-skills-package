@@ -6,6 +6,7 @@ import { hasAgentsFile } from '../agent-files.mjs';
 import { loadEnv } from '../env.mjs';
 import { SERVICES, SKILL_SERVICES } from '../services.mjs';
 import { FFMPEG } from '../video/ffmpeg.mjs';
+import { readChosen } from '../chosen.mjs';
 
 const SKILL_LABELS = {
   'cirg-keyword-research': 'Keyword research',
@@ -25,8 +26,14 @@ export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVer
   base.push({ id: 'ffmpeg', ok: !!FFMPEG && fs.existsSync(FFMPEG), what: 'Video tool (ffmpeg)', fix: 'Reinstall the package without blocking its downloads, or ask the team lead.', only: ['cirg-create-short-videos'] });
 
   const project = base.filter((b) => !b.ok && !b.only).map((b) => ({ what: `${b.what} is missing`, fix: b.fix }));
+  // Only the skills the editor chose must be ready (ADR 0025). Nothing chosen yet: all of them.
+  const picked = readChosen(cwd);
   const skills = [];
   for (const skill of Object.keys(SKILL_SERVICES)) {
+    if (picked && !picked.includes(skill)) {
+      skills.push({ skill, label: SKILL_LABELS[skill], chosen: false, ready: false, issues: [], optional: [] });
+      continue;
+    }
     const r = await check(skill, { cwd, offline, env });
     const issues = [];
     for (const b of base) if (!b.ok && b.only?.includes(skill)) issues.push({ what: `${b.what} is missing`, fix: b.fix });
@@ -35,18 +42,23 @@ export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVer
     if (r.fonts?.missing.length) issues.push({ what: `Brand fonts missing (${r.fonts.missing.join(', ')})`, fix: 'Run the install command from the README again; if it still fails, tell the team lead.' });
     if (r.references && r.references.status !== 'fresh') issues.push({ what: `Reference articles are ${r.references.status}`, fix: r.references.fix });
     const optional = (r.optional ?? []).filter((o) => o.status !== 'ready').map((o) => ({ what: `${SERVICES[o.service].label}: ${o.status === 'missing' ? `not connected (${o.vars.join(', ')})` : o.reason}`, fix: o.fix }));
-    skills.push({ skill, label: SKILL_LABELS[skill], ready: !issues.length && !project.length, issues, optional });
+    skills.push({ skill, label: SKILL_LABELS[skill], chosen: true, ready: !issues.length && !project.length, issues, optional });
   }
-  return { ready: skills.every((s) => s.ready), project, skills, base: base.map(({ id, ok, what }) => ({ id, ok, what })), offline };
+  const used = skills.filter((s) => s.chosen);
+  return { ready: !project.length && used.every((s) => s.ready), chosen: picked, project, skills, base: base.map(({ id, ok, what }) => ({ id, ok, what })), offline };
 }
 
 export function format(report) {
   const lines = [];
-  lines.push(report.ready ? 'READY: every skill can be used.' : 'NOT READY: some skills need one more step.');
+  const all = !report.chosen;
+  lines.push(report.ready
+    ? (all ? 'READY: every skill can be used.' : 'READY: every skill you chose can be used.')
+    : (all ? 'NOT READY: some skills need one more step.' : 'NOT READY: a skill you chose needs one more step.'));
   lines.push('');
   for (const i of report.project) lines.push(`✗ Project: ${i.what}\n    Fix: ${i.fix}`);
   if (report.project.length) lines.push('');
   for (const s of report.skills) {
+    if (s.chosen === false) { lines.push(`- not set up  ${s.label} (not chosen; say "I also do ${s.label.toLowerCase()}" to add it)`); continue; }
     lines.push(`${s.ready ? '✓ READY    ' : '✗ NOT READY'}  ${s.label}`);
     for (const i of s.issues) lines.push(`    - ${i.what}\n      Fix: ${i.fix}`);
     for (const i of s.optional ?? []) lines.push(`    - (optional) ${i.what}\n      Fix: ${i.fix}`);
@@ -58,6 +70,6 @@ export function format(report) {
 export default async function doctorCommand({ flags, cwd }) {
   const report = await doctor({ cwd, offline: !!flags.offline });
   console.log(flags.json ? JSON.stringify(report, null, 2) : format(report));
-  // Exit 0 so `npm run` adds no error noise; the verdict is in the text. Scripts can pass --strict.
-  return report.ready || !flags.strict ? 0 : 1;
+  // Fails when a chosen skill is not ready, so a script or agent can stop on it (ADR 0025). --strict is kept for old scripts.
+  return report.ready ? 0 : 1;
 }

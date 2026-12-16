@@ -8,6 +8,7 @@ import { loadEnv, writeEnvVars, ensureGitignore } from '../env.mjs';
 import { SERVICES } from '../services.mjs';
 import { readClipboard, clearClipboard } from '../clipboard.mjs';
 import { IGNORED } from './init.mjs';
+import { readChosen, servicesFor } from '../chosen.mjs';
 
 // The editor types keys in a widget (a form that sends nothing but to the clipboard), presses Save, and the keys sit on the clipboard.
 // The agent already runs `cirg auth --watch` in the background (or `--paste` afterwards): this process reads the clipboard, verifies each service, writes .env,
@@ -135,13 +136,23 @@ function openFile(file) {
   } catch { /* the path is printed too */ }
 }
 
+// No names: the services the chosen jobs need or can use (ADR 0025); every service when nothing is chosen yet. `all` always means every service.
+export function defaultServices(args, chosen) {
+  if (args.includes('all')) return Object.keys(SERVICES);
+  if (args.length) return [...new Set(args)];
+  return chosen ? servicesFor(chosen) : Object.keys(SERVICES);
+}
+
 export default async function auth({ args, flags, cwd }) {
   const known = Object.keys(SERVICES);
   const usage = `Usage: cirg auth --widget [${known.join(' | ')} ...] [--file] | cirg auth --serve [${known.join(' | ')} ...] [--open] | cirg auth --watch|--paste [${known.join(' | ')} ...] [--verify]  (with npm, flags go after --, e.g. npm run cirg:auth -- --watch)`;
-  const wantAll = args.length === 0 || args.includes('all');
   const unknown = args.filter((a) => a !== 'all' && !SERVICES[a]);
   if (unknown.length) throw new Error(`Unknown service: ${unknown.join(', ')}. ${usage}`);
-  const names = wantAll ? known : [...new Set(args)];
+  const names = defaultServices(args, readChosen(cwd));
+  if (!names.length) {
+    console.log('✓ The jobs you chose need no accounts. Nothing to connect.');
+    return 0;
+  }
   // Save and paste only write the keys; `cirg doctor` checks them afterwards. --verify checks each service first.
   const verify = !!flags.verify;
 
