@@ -6,7 +6,7 @@
 export const DEFAULT_VOICE_TOOL = 'elevenlabs';
 
 export const VOICE_TOOLS = {
-  elevenlabs: { name: 'ElevenLabs', key: 'ELEVENLABS_API_KEY', voice: 'ELEVENLABS_VOICE_ID', model: 'ELEVENLABS_MODEL', defaultModel: 'eleven_v4', keyPage: 'https://elevenlabs.io/app/developers/api-keys' },
+  elevenlabs: { name: 'ElevenLabs', key: 'ELEVENLABS_API_KEY', voice: 'ELEVENLABS_VOICE_ID', model: 'ELEVENLABS_MODEL', defaultModel: 'eleven_multilingual_v2', keyPage: 'https://elevenlabs.io/app/developers/api-keys' },
   fish: { name: 'Fish Audio', key: 'FISH_AUDIO_API_KEY', voice: 'FISH_AUDIO_VOICE_ID', model: 'FISH_AUDIO_MODEL', defaultModel: 's3-pro', keyPage: 'https://fish.audio/app/api-keys' },
 };
 

@@ -53,3 +53,40 @@ test('references: missing, fresh, stale', () => {
 test('unknown skill throws', async () => {
   await assert.rejects(check('nope', { cwd: tmp(), offline: true, env: {} }), /Unknown skill/);
 });
+
+test('short videos: the ElevenLabs key and voice are needed, named by variable, never echoed', async () => {
+  const none = await check('cirg-create-short-videos', { cwd: tmp(), offline: true, env: {} });
+  assert.equal(none.ok, false);
+  assert.deepEqual(none.missing.map((m) => [m.service, m.vars]), [['elevenlabs', ['ELEVENLABS_API_KEY', 'ELEVENLABS_VOICE_ID']]]);
+  assert.match(none.missing[0].fix, /connect elevenlabs/);
+  const half = await check('cirg-create-short-videos', { cwd: tmp(), offline: true, env: { ELEVENLABS_API_KEY: 'sekret-voice-key' } });
+  assert.deepEqual(half.missing[0].vars, ['ELEVENLABS_VOICE_ID']);
+  assert.ok(!JSON.stringify(half).includes('sekret-voice-key'), 'must not echo values');
+  const ok = await check('cirg-create-short-videos', { cwd: tmp(), offline: true, env: { ELEVENLABS_API_KEY: 'k', ELEVENLABS_VOICE_ID: 'v' } });
+  assert.equal(ok.ok, true);
+});
+
+test('short videos: the live check reads the voice and maps a bad key and a missing voice to plain reasons', async () => {
+  const env = { ELEVENLABS_API_KEY: 'sekret-voice-key', ELEVENLABS_VOICE_ID: 'abc 123' };
+  const real = globalThis.fetch;
+  const seen = [];
+  const answer = (status) => { globalThis.fetch = async (url, init) => { seen.push({ url: String(url), key: init.headers['xi-api-key'] }); return { ok: status === 200, status }; }; };
+  try {
+    answer(200);
+    assert.equal((await check('cirg-create-short-videos', { cwd: tmp(), env })).ok, true);
+    assert.equal(seen[0].url, 'https://api.elevenlabs.io/v1/voices/abc%20123', 'a free read of the voice, not a paid speech call');
+    assert.equal(seen[0].key, 'sekret-voice-key');
+    answer(401);
+    const bad = await check('cirg-create-short-videos', { cwd: tmp(), env });
+    assert.match(bad.invalid[0].reason, /rejected the API key/);
+    assert.ok(!JSON.stringify(bad).includes('sekret-voice-key'));
+    for (const status of [404, 422]) {
+      answer(status);
+      assert.match((await check('cirg-create-short-videos', { cwd: tmp(), env })).invalid[0].reason, /cannot find that voice/);
+    }
+    answer(500);
+    assert.match((await check('cirg-create-short-videos', { cwd: tmp(), env })).invalid[0].reason, /answered 500/);
+  } finally {
+    globalThis.fetch = real;
+  }
+});

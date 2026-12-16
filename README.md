@@ -62,6 +62,7 @@ You need:
 - Your own WordPress username and an application password (wp-admin, Users, your profile, Application Passwords, name it "cirg", Add; shown once). The site address is fixed to `https://wp.cookitrealgood.com`, so there is no URL to type.
 - A Notion connection with access to the keywords table, step by step in `guides/NOTION-SETUP.md`.
 - The Ahrefs MCP key from the team lead, through the password manager.
+- The ElevenLabs API key and the brand voice ID from the team lead (only for the story's voice-over).
 
 Without an agent: copy `.env.example` to `.env` and fill it in. Then run `npm run cirg:doctor`.
 

@@ -88,7 +88,7 @@ test('authFromEnv: a partial change fills the gap from .env, and a still-missing
 
 // Run the auth command with a stubbed environment and capture what it prints.
 async function runAuth(args, flags, env, cwd) {
-  const own = /^(NOTION|AHREFS|WP)_/;
+  const own = /^(NOTION|AHREFS|WP|ELEVENLABS)_/;
   const keep = Object.fromEntries(Object.entries(process.env).filter(([k]) => own.test(k)));
   for (const k of Object.keys(keep)) delete process.env[k];
   Object.assign(process.env, env);

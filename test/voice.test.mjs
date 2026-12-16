@@ -40,6 +40,6 @@ test('speak says which key is missing and calls the tool with it', async () => {
   const out = await speak('elevenlabs', 'Hi', { ELEVENLABS_API_KEY: 'k', ELEVENLABS_VOICE_ID: 'v' }, { fetchImpl });
   assert.match(seen.url, /text-to-speech\/v\/with-timestamps/);
   assert.equal(seen.init.headers['xi-api-key'], 'k');
-  assert.equal(JSON.parse(seen.init.body).model_id, 'eleven_v4');
+  assert.equal(JSON.parse(seen.init.body).model_id, 'eleven_multilingual_v2');
   assert.deepEqual(out.words, [{ text: 'Hi', start: 0, end: 0.2 }]);
 });
