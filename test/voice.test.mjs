@@ -33,13 +33,14 @@ test('subtitleCaptions shows up to three words with the spoken one highlighted',
 
 test('speak says which key is missing and calls the tool with it', async () => {
   await assert.rejects(speak('fish', 'Hi', {}), /FISH_AUDIO_API_KEY=/);
-  await assert.rejects(speak('elevenlabs', 'Hi', { ELEVENLABS_API_KEY: 'k' }), /ELEVENLABS_VOICE_ID=/);
+  await assert.rejects(speak('elevenlabs', 'Hi', { ELEVENLABS_API_KEY: 'k' }), /ELEVENLABS_VOICE_ID.*connect elevenlabs/);
+  await assert.rejects(speak('elevenlabs', 'Hi', {}), /ELEVENLABS_API_KEY.*connect elevenlabs/);
   await assert.rejects(speak('nope', 'Hi', {}), /Unknown voice tool/);
   let seen;
   const fetchImpl = async (url, init) => { seen = { url, init }; return { ok: true, json: async () => ({ audio_base64: 'AA==', alignment: { characters: ['H', 'i'], character_start_times_seconds: [0, 0.1], character_end_times_seconds: [0.1, 0.2] } }) }; };
   const out = await speak('elevenlabs', 'Hi', { ELEVENLABS_API_KEY: 'k', ELEVENLABS_VOICE_ID: 'v' }, { fetchImpl });
   assert.match(seen.url, /text-to-speech\/v\/with-timestamps/);
   assert.equal(seen.init.headers['xi-api-key'], 'k');
-  assert.equal(JSON.parse(seen.init.body).model_id, 'eleven_v4');
+  assert.equal(JSON.parse(seen.init.body).model_id, 'eleven_multilingual_v2');
   assert.deepEqual(out.words, [{ text: 'Hi', start: 0, end: 0.2 }]);
 });

@@ -31,6 +31,8 @@ Find what you see, do the fix. For anything else, tell your agent **"set me up"*
 | Ahrefs tools are missing, or Ahrefs rejects the key | Check the key is an MCP key (not an API key) on a Lite plan or higher, say "connect ahrefs", then restart the agent so it loads the Ahrefs MCP. Ask the team lead |
 | Ahrefs MCP shows an authorization error in Claude Code | The key helper could not run or found no key. Say "connect ahrefs" to save the key, make sure the cirg tool is installed in this folder (run the install command again), then restart Claude Code |
 | Ahrefs tools are missing in Cursor, Codex, Gemini CLI or OpenCode | They cannot read `.env`. Set `AHREFS_MCP_KEY` as an environment variable (`START-HERE.md`), then quit and reopen the agent |
+| ElevenLabs "rejected the API key" when connecting | Copy the key again whole from the team lead, and check it allows Text to Speech and Voices read. Then say "connect elevenlabs" |
+| ElevenLabs "cannot find that voice" | The brand voice ID is wrong. Ask the team lead for it (Voices page, the voice, "...", Copy voice ID), then say "connect elevenlabs" |
 | The agent says the references are missing or stale | Let it refresh them, or say "refresh the references" |
 | "The website is not ready for automatic drafts" | Ask whoever manages the website to install the draft plugin |
 | A slug already exists | Pick the variant title and slug the agent offers |

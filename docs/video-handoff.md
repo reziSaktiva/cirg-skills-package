@@ -114,6 +114,5 @@ Not yet tested on new raw footage: the admin will send a new recipe's raw clips 
 ## Next steps
 
 1. **A full run of the finished flow on a new recipe's raw footage**, voice-over included, then fix `references/editing-rules.md` from what the editor says is wrong.
-2. **ElevenLabs key in setup.** The story voice-over needs `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` in `.env`, but the setup form and `cirg doctor` do not ask for or check them yet, so a missing key only shows when `voice` runs. `guides/START-HERE.md` tells editors to ask the team lead.
-3. **Subtitles for a recorded voice-over.** Only a generated voice-over gets subtitles; a recorded `voiceover.m4a` plays without them.
-4. Publish step-by-step images to WordPress (separate task, not part of the video skill).
+2. **Subtitles for a recorded voice-over.** Only a generated voice-over gets subtitles; a recorded `voiceover.m4a` plays without them.
+3. Publish step-by-step images to WordPress (separate task, not part of the video skill).

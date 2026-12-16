@@ -29,13 +29,13 @@ Each recipe has one folder name, the focus keyword in lowercase with hyphens (li
 - **Keyword research:** A list of keywords, typed in chat or in a CSV file (up to 25 per run). It uses Ahrefs credit, and the agent tells you the estimate and waits for your OK first. Step by step in `KEYWORD-RESEARCH.md`.
 - **Recipe draft:** A finished, tested recipe in the team layout, the focus keyword (the search phrase the post should rank for) and the related keywords. The agent looks for them in your message, the recipe document and Notion, and asks only if none has them.
 - **Images:** Your photos in `footage/<recipe>/`, named after the focus keyword. Several recipes: one folder each in `footage/`.
-- **Videos:** Your raw clips in `footage/<recipe>/side/` and `footage/<recipe>/top/`, the final recipe, and an OK on the script before the voice-over is made. The agent asks which music track to use for the reel. The story voice-over is read by ElevenLabs, so `.env` needs the team's ElevenLabs key (`ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID`, see `.env.example`); ask the team lead for it. The setup form does not ask for it yet.
+- **Videos:** Your raw clips in `footage/<recipe>/side/` and `footage/<recipe>/top/`, the final recipe, and an OK on the script before the voice-over is made. The agent asks which music track to use for the reel. The story voice-over is read by ElevenLabs, so setup also asks for the team's ElevenLabs API key and the brand voice ID (ask the team lead for them).
 
 ## Two ways to add your passwords
 
-You need Notion, Ahrefs and WordPress details once. Choose one way.
+You need Notion, Ahrefs, WordPress and (for videos) ElevenLabs details once. Choose one way.
 
-**Way 1: the form (easiest).** Say **"set me up"** (or **"connect wp"**, **"connect notion"**, **"connect ahrefs"**). A form opens in your agent's chat or in its browser panel. If it can't, your agent gives you a link to open in your browser. Type your keys there and press **Save**. The keys go straight to a file on your computer and are checked with each service first; you never type them in the chat, and your agent is told not to look at the form.
+**Way 1: the form (easiest).** Say **"set me up"** (or **"connect wp"**, **"connect notion"**, **"connect ahrefs"**, **"connect elevenlabs"**). A form opens in your agent's chat or in its browser panel. If it can't, your agent gives you a link to open in your browser. Type your keys there and press **Save**. The keys go straight to a file on your computer and are checked with each service first; you never type them in the chat, and your agent is told not to look at the form.
 
 To see what is ready at any time, ask your agent "is everything ready?".
 

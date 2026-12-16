@@ -465,8 +465,8 @@ test('plan warns when only one angle has clips and rejects an empty folder', asy
   await assert.rejects(video({ args: ['plan', 'empty'], flags: {}, cwd }), /No video clips/);
 });
 
-test('cirg check knows cirg-create-short-videos and needs nothing', async () => {
-  const r = await check('cirg-create-short-videos', { cwd: tmp(), offline: true, env: {} });
+test('cirg check knows cirg-create-short-videos and needs only the ElevenLabs key and voice', async () => {
+  const r = await check('cirg-create-short-videos', { cwd: tmp(), offline: true, env: { ELEVENLABS_API_KEY: 'k', ELEVENLABS_VOICE_ID: 'v' } });
   assert.equal(r.ok, true);
 });
 

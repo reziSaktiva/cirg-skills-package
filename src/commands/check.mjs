@@ -16,7 +16,8 @@ export function referencesStatus(cwd, now = Date.now()) {
 }
 
 export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) }) {
-  const services = SKILL_SERVICES[skill];
+  // Fish Audio users (VOICE_TOOL=fish) do not need ElevenLabs.
+  const services = SKILL_SERVICES[skill]?.filter((s) => !(s === 'elevenlabs' && env.VOICE_TOOL === 'fish'));
   if (!services) throw new Error(`Unknown skill "${skill}". Known: ${Object.keys(SKILL_SERVICES).join(', ')}`);
   const missing = [];
   const invalid = [];
