@@ -39,6 +39,7 @@ export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVer
     for (const b of base) if (!b.ok && b.only?.includes(skill)) issues.push({ what: `${b.what} is missing`, fix: b.fix });
     for (const m of r.missing) issues.push({ what: `${SERVICES[m.service].label}: not connected (${m.vars.join(', ')})`, fix: m.fix });
     for (const i of r.invalid) issues.push({ what: `${SERVICES[i.service].label}: ${i.reason}`, fix: i.fix });
+    for (const i of r.mcp?.issues ?? []) issues.push(i);
     if (r.fonts?.missing.length) issues.push({ what: `Brand fonts missing (${r.fonts.missing.join(', ')})`, fix: 'Run the install command from the README again; if it still fails, tell the team lead.' });
     if (r.references && r.references.status !== 'fresh') issues.push({ what: `Reference articles are ${r.references.status}`, fix: r.references.fix });
     const optional = (r.optional ?? []).filter((o) => o.status !== 'ready').map((o) => ({ what: `${SERVICES[o.service].label}: ${o.status === 'missing' ? `not connected (${o.vars.join(', ')})` : o.reason}`, fix: o.fix }));

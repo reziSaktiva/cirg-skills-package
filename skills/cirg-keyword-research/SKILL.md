@@ -40,7 +40,7 @@ Judge which keywords are about cooking or food. Show the ones that are not, and 
 
 ## Step 4b. Ahrefs MCP
 
-Check the Ahrefs MCP is connected: call its `subscription-info` tool (free). If the tool is not there, or Ahrefs says the key is rejected, run `npm run cirg:mcp -- install` (adds the server to `.mcp.json`, the key stays in `.env`), tell the editor to say "connect ahrefs" if the key is missing, and to restart the agent so it loads the Ahrefs MCP. Stop until it works. Never ask for the key in chat.
+Check the Ahrefs MCP is connected: call its `subscription-info` tool (free). If the tool is not there, or Ahrefs says the key is rejected, run `npm run cirg:doctor` and do what its Ahrefs lines say: `npm run cirg:mcp -- install <agents>` when the MCP is not added, "connect ahrefs" when the key is missing, and `npm run cirg:mcp -- env` (ask the editor first) when the key is not set for an agent that cannot read `.env`. Then tell the editor to quit and reopen the agent so it loads the Ahrefs MCP. Stop until it works. Never ask for the key in chat.
 
 ## Step 5. Estimate, then confirm
 
