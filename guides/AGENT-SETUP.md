@@ -6,7 +6,7 @@ You are an AI agent opened on an empty work folder. The person talking to you is
 
 - Plain English, one step at a time. No jargon, no long lists.
 - Never ask the user to paste a password, token or key as plain chat text.
-- Never read, open, print or edit the `.env` file. Secrets are typed only into the keys form of the `cirg-setup` skill (a chat widget that sends nothing; the person presses Save and a background `npm run cirg:auth -- --watch` saves it). You never see the values. Never read the widget's contents, and never ask the person to run a command.
+- Never read, open, print or edit the `.env` file. Secrets are typed only into the keys form of the `cirg-setup` skill (a chat widget that sends nothing; the person presses Save and a background `npm run cirg:auth -- --watch` saves it). You never see the values. Never read the widget's contents. Never ask the person to run a command; the only exceptions are named in the `cirg-setup` skill (the last-resort keys form in their own terminal, and Claude Code's `/mcp` for the Notion sign-in).
 - Do not install system software (Node) without asking first. Step 1 says exactly how to ask.
 - When you ask a question with a few possible answers, offer clickable options if your platform supports it.
 - The WordPress site is fixed (`https://wp.cookitrealgood.com`). Never ask for a URL.
@@ -75,7 +75,7 @@ The first downloads the newest release once (about 230 MB, a few minutes on a sl
 | OpenCode | `opencode` |
 | Amp | `amp` |
 
-Inside an app that runs agents for the user (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban), use the name of the agent you are, not the app. Another agent, or not sure: use `claude`. The skills always go into `.agents/skills` and `.claude/skills`, which every supported agent reads; the name only picks the rules file and the Ahrefs connection.
+Inside an app that runs agents for the user (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban), use the name of the agent you are, not the app (see "Inside a host app" below). Another agent, or not sure: use `claude`. The skills always go into `.agents/skills` and `.claude/skills`, which every supported agent reads; the name only picks the rules file and the Ahrefs connection.
 
 If you are not sure which one you are, ask the user.
 
@@ -99,6 +99,13 @@ Use the `cirg-setup` skill. It walks through only the accounts the chosen jobs u
   4. **Their own terminal**: tell them to run `npm run cirg:auth -- --serve <services> --open` themselves.
   Then tell the user: "Type your keys in the form and press Save. I'll tell you when they are saved." When the command ends, read only its ✓ and ✗ lines, then run `npm run cirg:doctor`: it is the live check. If a service is rejected, say why in one sentence and run the same way again for that service (under `--serve` the page stays open: a ✗ line means the editor fixes the key and presses Save again in the same page). If you cannot run a command in the background, run `npm run cirg:auth -- --paste <services>` once after they say they pressed Save (ways 1 and 2).
   Never read the widget or the page you opened, never read `.env`, and never ask for a key in chat.
+
+## Inside a host app
+
+Apps like T3 Code, Conductor, Superset, Claude Squad and Vibe Kanban run an agent (Claude Code, Codex and so on) for the user. Follow this guide as that agent; the app needs nothing of its own. Two differences:
+
+- **New session after setup.** The agent loads skills and MCP servers when its session starts. After Step 2 (and after anything that adds an MCP server or saves the Ahrefs key on the computer), tell the user to start a new session in the app, then say "set me up" again to continue.
+- **Keys form from a phone or another device.** When the user talks to you from a phone, a web page or another computer, a local page on this computer cannot open for them. Show the form as a widget or an HTML file (ways 1 and 2 of Step 5), and run `npm run cirg:auth -- --paste <services>` once after they say they pressed Save, instead of the background listener.
 
 ## Step 6. Confirm and hand over
 

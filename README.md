@@ -4,11 +4,11 @@ One npm package with the skills and the CLI for the CIRG editorial team. Decisio
 
 ## Install and start using the skills
 
-For editors. About 15 minutes the first time. You need a Mac or Windows computer and an AI agent: Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf or OpenCode. Five skills are installed: keyword research, recipe draft, image edit, video edit and setup.
+For editors. About 15 minutes the first time. You need a Mac or Windows computer (Linux works, best effort) and an AI agent: Claude Code, Cursor or Codex (tested every release), or Gemini CLI, GitHub Copilot, Windsurf, OpenCode or Amp. Apps that run agents for you (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban) work too: setup is for the agent inside them. Five skills are installed: keyword research, recipe draft, image edit, video edit and setup.
 
 ### Easiest: let your AI agent install everything
 
-1. Make an empty folder called `cirg-work` and open it in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode or similar).
+1. Make an empty folder called `cirg-work` and open it in your AI agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, OpenCode, Amp or similar).
 2. Paste this prompt into the agent and send it:
 
 ```text
@@ -56,7 +56,7 @@ The skills go into `.agents/skills` (read by Codex, Cursor, Gemini CLI, Copilot,
 
 1. Open the **cirg-work** folder in your agent.
 2. Type **set me up** (any agent), or pick `cirg-setup` from the skills list or type `/cirg-setup` if your agent supports it.
-3. The agent asks which jobs you do, runs the doctor, then shows one form in the chat for the accounts those jobs need that are not connected. Fill in what you have, press Connect, then Send. The agent saves and checks them for you; no terminal needed.
+3. The agent asks which jobs you do, runs the doctor, then shows one form for the accounts those jobs need that are not connected. Fill in what you have and press Save. The agent then checks them for you; no terminal needed.
 4. When the doctor says **READY** for your jobs, you can use those skills (see below). Jobs you did not choose show as "not set up"; say "I also do videos" (or another job) to add one. If it says **NOT READY**, it names the one thing to fix; fix it and run `npm run cirg:doctor` again.
 
 You need:
@@ -70,7 +70,7 @@ Without an agent: copy `.env.example` to `.env` and fill it in. Then run `npm ru
 
 ### Use them
 
-Ask Claude in the **cirg-work** folder:
+Ask your agent in the **cirg-work** folder:
 
 - "do keyword research" (then send your keywords, typed or as a CSV)
 - "draft a post for this recipe" (then send the recipe document)
@@ -79,7 +79,7 @@ Ask Claude in the **cirg-work** folder:
 
 ### Updating
 
-When the team lead announces a new version, run the command from step 2 again in the same folder. Your passwords stay.
+Say "update cirg" to your agent (or run `npm run cirg:update`). The doctor tells you when a new version exists. Your passwords and work stay; quit and reopen the agent after.
 
 ### If something goes wrong
 
