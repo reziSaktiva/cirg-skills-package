@@ -94,7 +94,7 @@ The voice-over is the only text that says the steps, so it is written like the s
 
 | Section | Length | Shots |
 | --- | --- | --- |
-| Hero | 2.5 to 5s | The finished dish from the side camera, 2 or 3 shots: a fork or spoon lifting a bite (often the reel's last shot), a close shot, the garnish going on. Tripod shots stay as filmed; `steady` only a hand-held shot. The voice says the hook over it. Swipe into the first step. |
+| Hero | 2.5 to 5s | The finished dish from the side camera, 2 or 3 shots: a fork or spoon lifting a bite (often the reel's last shot), a close shot, the garnish going on. Tripod shots stay as filmed; `apply` steadies a hand-held shot by itself. The voice says the hook over it. Swipe into the first step. |
 | Preheat | 1 to 2.5s | Only for an appliance with a display or dial: the temperature set, then the time, cropped onto the dial or display. Never the empty oven: if the voice line runs longer than the dial shot, fill it with the ingredients laid out. |
 | Steps | the rest | Each step's best 1 or 2 shots, about 1s each: top camera for bowls and pans, side for the stir, the pour, the sear. Ingredients going in: empty bowl, then 0.3 to 0.6s jump cuts. |
 | Set the cook | 2.5 to 4.5s | Only for an appliance with a timer: the food in, the time set, a cut to the last seconds and "End", the food coming out. |
@@ -115,8 +115,10 @@ The voice-over is the only text that says the steps, so it is written like the s
 
 ## Sound
 
-- **Reel**: music only, from `assets/music/` (see the skill's Step 7), under the whole reel. The clips' own sound stays muted; a segment plays it only with `"sound": true`, when the editor asks for it.
-- **Story**: the approved voice-over plays from the start, so time the cuts to the spoken steps. Music only if the editor asks, quiet under the voice.
+- **Reel**: always music, from `assets/music/` (see the skill's Step 7), under the whole reel, and no voice-over. The clips' own sound stays muted; a segment plays it only with `"sound": true`, when the editor asks for it.
+- **Story**: always the approved voice-over, from the start, so time the cuts to the spoken steps, and no music.
+- **Only when the editor asks** (never offer these): music on the story; a voice-over on the reel (its script, approval and subtitles go as for the story); a story without a voice-over (its steps then go in step captions as on the reel, and it needs music); a reel without music (`"music": false`: it plays the clips' own sound, evened out and kept low).
+- **The voice stays clear**: `apply` levels every voice-over to the loudness of phone video and dips the music (and any clip sound) under it whenever it speaks, coming back up in the pauses. Nothing to set; `musicLoudness` still moves the music as a whole.
 - **Sound effects**: none for now, in either video. Leave `sfx` empty.
 
 ## Picture
@@ -143,9 +145,10 @@ A shot is used only when its subject is:
 
 ### No shake
 
-- **Steady every hand-held shot**: set `"steady": true` on any shot whose camera moves (it zooms in 8%), not only the hero, or use a still part of the clip. Tripod shots stay as filmed.
+- **Pick the still part of a hand-held clip**: the camera often swings into place over the first half second of a hand-held take. Start the shot after it settles.
+- **Steadying is automatic**: before the parts are joined, `apply` checks each shot's raw clip. A tripod shot stays as filmed. A shot whose camera moves (or that says `"steady": true`) is steadied, zooming in only as much as it needs (5 to 15%), and measured again. If it still shakes, `apply` steadies it harder on the steadiest stretch of the same length within 1.5s of the planned one, never across a scene change and never under a rim label (the version's `cut-plan.json` keeps where it ended up; `checkSteadied` lists what to look at on the parts sheet). Its result lists every steadied shot in `steadied` (`shakeBefore`, `shakeAfter`; 20 or less is steady). `"steady": false` keeps a move the editor wants as filmed.
 - **No jolts between shots of one view**: two shots from the same camera framed a little apart (the camera nudged between takes, or two crops 100px apart) look like the camera shook at the cut. Cut between them only when the framing is exactly the same (the bowl jump cuts, where only the food changes) or clearly different (much tighter, or another angle). Otherwise use one of the two.
-- `apply` checks both and lists what it finds in each video's `shake`. Fix each in the plan and apply again, unless the move is meant.
+- `apply` lists a shot that still shakes after steadying twice, and every jolt, in each video's `shake`. Fix each in the plan (a stiller part of the clip, another shot, or one shot instead of two) and apply again, unless the move is meant.
 
 `apply` does these to every clip without being asked; nothing to set in the plan:
 

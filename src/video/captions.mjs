@@ -25,7 +25,13 @@ export const CAPTION_STYLE = {
   // With the team's label font (SF Pro Text Medium): fitted to the reference reel's "Softened butter" (same width,
   // height and curve): larger than the "Add" tag, letters a little tighter and heavier, on a steeper curve.
   labelFont: { label: { size: 86, letterSpacing: -0.035, bold: 2, nameStrokeWidth: 15, radius: 650, apexY: 378 } },
+  // The website on the end card (COOKITREALGOOD.COM) in SF Pro Text Medium, as the team asked: the step caption's yellow,
+  // black band and letter edges, and the same zoom-out, fitted to about the width the Montra version had.
+  website: { size: 68, letterSpacing: 0.02, bold: 3, strokeWidth: 17, lineHeight: 70, centerY: 1426 },
 };
+
+/** The end card's website, drawn in the label font (SF Pro) instead of the title font. */
+export const isWebsite = (c) => (c.style ?? 'step') === 'step' && typeof c.text === 'string' && /^\s*cookitrealgood\.com\s*$/i.test(c.text);
 
 /** The step and label settings for these fonts: the Montra and SF Pro fits for the fonts that are files, else the Khula ones. */
 const styleFor = (fonts, name) => ({
@@ -74,9 +80,11 @@ function lineParts(font, text, size, cx, baseline, letterSpacing = 0) {
   return out;
 }
 
-function stepSvg(fonts, text) {
-  const font = fonts.title;
-  const s = styleFor(fonts, 'step');
+function stepSvg(fonts, text, { website = false } = {}) {
+  // The website uses SF Pro when its file is there; otherwise it stays a plain step caption.
+  const sf = website && fonts.label && fonts.label !== FALLBACK;
+  const font = sf ? fonts.label : fonts.title;
+  const s = sf ? { ...CAPTION_STYLE.step, ...CAPTION_STYLE.website } : styleFor(fonts, 'step');
   const ls = s.size * s.letterSpacing;
   const lines = wrap(font, text, s.size, s.maxWidth, ls);
   const missing = new Set();
@@ -228,7 +236,7 @@ export const subtitleWords = (text) => text.split(/\s+/).filter(Boolean);
  */
 export async function renderCaption(c, fonts = { title: FALLBACK, label: FALLBACK }) {
   const style = c.style ?? 'step';
-  const { body, missing, off } = style === 'label' ? labelSvg(fonts, c.text, c.prefix, c.rim) : style === 'subtitle' ? subtitleSvg(fonts, c.text, c.highlight) : stepSvg(fonts, c.text);
+  const { body, missing, off } = style === 'label' ? labelSvg(fonts, c.text, c.prefix, c.rim) : style === 'subtitle' ? subtitleSvg(fonts, c.text, c.highlight) : stepSvg(fonts, c.text, { website: isWebsite(c) });
   if (missing.size) throw new Error(`The caption font has no glyph for: ${[...missing].join(' ')} (in "${c.text}"). Change that character.`);
   if (off) throw new Error(`The label "${c.text}" runs off the picture at rim angle ${c.rim.angle}. Use an angle closer to 0 or a smaller radius.`);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${OUT.width}" height="${OUT.height}">${body}</svg>`;

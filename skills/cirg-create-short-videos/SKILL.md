@@ -13,13 +13,15 @@ The user is a content editor, not a developer: plain English, no raw JSON, comma
 
 | Reel (up to 100s, as long as the recipe needs) | Story (up to 30s) |
 | --- | --- |
-| Back sound: a track from `assets/music/`, or one the editor brings. | A voice-over read from the approved script, in the team's brand voice. |
+| Back sound, always: a track from `assets/music/`, or one the editor brings. No voice-over. | A voice-over read from the approved script, in the team's brand voice, always. No music. |
 | Step captions (the recipe name, a one-line promise, each step, a closing line). | Subtitles of the voice-over, word by word. |
 | Ingredient labels: around the bowl's rim as the bowl fills, or one at a time near the top with a verb ("Add" / "Softened butter"). | Ingredient labels. |
-| The team's swipe into the first step and into the plate, and a clock over a long wait. | Music only if the editor asks. |
-| The end card: "For more recipes, visit our website", then COOKITREALGOOD.COM, which zooms out into place. | The same end card. |
+| The team's swipe into the first step and into the plate, and a clock over a long wait. | |
+| The end card: "For more recipes, visit our website", then COOKITREALGOOD.COM (in SF Pro), which zooms out into place. | The same end card. |
 
-Both videos are Full HD (1080x1920), play every clip at its real speed, and get the same finish from `apply` without asking: each clip lightly colour graded (hand-held shots also steadied), and the Cook It Real Good logo in the top-right corner the whole time.
+**Only when the editor asks** (never offer these yourself): music on the story (its own track, which may differ from the reel's); a voice-over on the reel (script approval, voice-over and subtitles as for the story, Step 4); a story without a voice-over (its steps then go in step captions as on the reel, and it needs music); a reel without music (`"music": false`: the clips' own sound, kept low and even). Whenever a video has a voice-over, `apply` levels it and dips the music under it while it speaks, so the voice stays clear.
+
+Both videos are Full HD (1080x1920), play every clip at its real speed, and get the same finish from `apply` without asking: each clip lightly colour graded, every shot whose camera moves found on its raw clip and steadied before the parts are joined, and the Cook It Real Good logo in the top-right corner the whole time.
 
 Neither video keeps the raw clips' own sound unless the editor asks for it on a part of the reel.
 
@@ -28,7 +30,7 @@ Neither video keeps the raw clips' own sound unless the editor asks for it on a 
 - **Sound effects.** The team is redoing them; leave them out of both videos.
 - **Subtitles for a recorded voice-over.** Generated voice-overs get them; a recorded `voiceover.m4a` plays without subtitles.
 
-The team's fonts (Montra for titles and verbs, SF Pro for ingredient names, Google Sans Flex ExtraBold for subtitles, standing in for CapCut's ZY Resolve) live in the skill's `assets/fonts/` (or `fonts/` in the work folder, which wins); any that is missing is drawn in the bundled Khula Bold (see `references/fonts.md`).
+The team's fonts (Montra for titles and verbs, SF Pro for ingredient names and the website on the end card, Google Sans Flex ExtraBold for subtitles, standing in for CapCut's ZY Resolve) live in the skill's `assets/fonts/` (or `fonts/` in the work folder, which wins); any that is missing is drawn in the bundled Khula Bold (see `references/fonts.md`).
 
 ## Files
 
@@ -77,11 +79,11 @@ Open the closest reel in `references/reel-examples.md` (and for a story the clos
 
 Send the script as a chat message first, so the editor can read it, then ask "Happy with this script?" with the question tool, options "Yes, make the video" (Recommended) and "Change something (tell me which lines)". When you offer choices for one line (for example two hooks), make each one a "Yes, with …" option. Never put the script only inside the question, where the tool's window hides it. On a change, fix those lines and show the whole script again. Repeat until approved. Do not touch the footage before the script is approved.
 
-## Step 4. Make the voice-over and get it approved (story only)
+## Step 4. Make the voice-over and get it approved
 
-Skip this step for a reel only. The story is cut to the voice-over, so it comes first.
+Do this for the story, and for the reel only when the editor asked for a voice-over on it. Skip it for a reel only, and for a story the editor wants without a voice-over. A video with a voice-over is cut to it, so it comes first.
 
-1. If there is no plan yet, run Step 5's `plan` command first. Put the approved story script, as one text, in `outputs.story.script` of the plan, then run `npm run cirg:video -- voice <planFile>`. It reads the script with ElevenLabs (the team's choice; `--tool=fish` for Fish Audio), saves `voiceover-<tool>.mp3` in the footage folder, sets the story's `voiceover` to it, and writes the word-by-word subtitles into the story's captions. Write numbers the way they should show in the subtitles ("360", "4 minutes"); the tool says them aloud. Play the file to the editor.
+1. If there is no plan yet, run Step 5's `plan` command first. Put the approved script, as one text, in `outputs.<story|reel>.script` of the plan, then run `npm run cirg:video -- voice <planFile>` (`--only=story` or `--only=reel` for one). It reads each script with ElevenLabs (the team's choice; `--tool=fish` for Fish Audio), saves `voiceover-<tool>.mp3` (story) or `voiceover-reel-<tool>.mp3` (reel) in the footage folder, sets that output's `voiceover` to it, and writes the word-by-word subtitles into its captions. On a reel with a voice-over the subtitles say the steps, so keep only the recipe name, labels, clock and end card as step captions, as in the story. Write numbers the way they should show in the subtitles ("360", "4 minutes"); the tool says them aloud. Play the file to the editor.
 2. Ask "Happy with the voice-over?" with options "Yes" (Recommended), "Make it again" and "Change the script" (back to Step 3 for the lines to change).
 3. If the voice runs past about 27s, shorten the script: show only the changed lines, get them approved, and make the voice-over again. Speed it up by at most 10% to close a small gap; never more.
 4. If making it fails (no key, no credit, the service is down), tell the editor why in one sentence (the keys go in `.env`, see `.env.example`), make the reel anyway, and offer to make the story from a recorded voice-over file instead.
@@ -94,12 +96,12 @@ Run `npm run cirg:video -- frames <planFile>`. For each clip it writes a contact
 
 ## Step 6. Choose the cuts
 
-Follow `references/editing-rules.md`. Fill `outputs.reel.segments` and `outputs.story.segments` in `cut-plan.json` (format in `references/cut-plan.md`) so each part of the approved script gets its footage. For each segment, name its `subject` first (what the voice or step is about there: the dish, the ingredient going in, the dial being set), then pick the moment and `crop` that show it clearly, by the six points under "Show the subject clearly" in the editing rules. Leave out empty shots (an empty oven, pan or board), and steady every hand-held shot. Put the swipes on the first step and on the plate. The story is a separate, tighter cut timed to the approved voice-over, not the reel shortened, ending on the hero's bite shot when there is one. Keep each total under its limit: reel 100s, story 30s. A plan made before 2026-12-15 may still say `"maxSeconds": 59` for the reel; the 100s limit wins. A plan made before the `subject` field has none on its segments, and `apply` refuses it: add a `subject` to each segment first (the shot's content, or `"empty beat"`). Write `outputs.reel.captions` from the approved script, timed to the finished reel, with the clock over a long wait. Then go straight to rendering: the script approval covers the cuts.
+Follow `references/editing-rules.md`. Fill `outputs.reel.segments` and `outputs.story.segments` in `cut-plan.json` (format in `references/cut-plan.md`) so each part of the approved script gets its footage. For each segment, name its `subject` first (what the voice or step is about there: the dish, the ingredient going in, the dial being set), then pick the moment and `crop` that show it clearly, by the six points under "Show the subject clearly" in the editing rules. Leave out empty shots (an empty oven, pan or board), and start a hand-held shot after the camera settles; `apply` steadies shaky shots by itself. Put the swipes on the first step and on the plate. The story is a separate, tighter cut timed to the approved voice-over, not the reel shortened, ending on the hero's bite shot when there is one. Keep each total under its limit: reel 100s, story 30s. A plan made before 2026-12-15 may still say `"maxSeconds": 59` for the reel; the 100s limit wins. A plan made before the `subject` field has none on its segments, and `apply` refuses it: add a `subject` to each segment first (the shot's content, or `"empty beat"`). Write `outputs.reel.captions` from the approved script, timed to the finished reel, with the clock over a long wait. Then go straight to rendering: the script approval covers the cuts.
 
 ## Step 7. Render and check
 
-1. Run `npm run cirg:video -- apply <planFile>` (add `--only=reel` or `--only=story` for one). Each render is a new version, `output/<recipe>/videos/<reel|story>/v-N/<reel|story>.mp4` (H.264, 1080x1920, 30fps), with what made it in `v-N/assets/`. If it lists `problems`, fix the plan and run again; `failed` says why an output failed. If it lists `fixShake`, fix each sentence in that video's `shake` (steady the shot, use another part of the clip, or one shot instead of two) and render again. If it lists `fontsMissing`, tell the editor in one sentence which font was replaced and that the file goes in `assets/fonts/`.
-2. When `apply` returns `askUser` for music, ask which back sound the reel should have: three tracks from `assets/music/README.md` that fit the recipe (skip the Christmas and winter ones outside the season), plus "No music"; the editor may also give their own file (copy it into `assets/music/` first). The story gets music only if the editor asks. Set `outputs.<name>.music` and render that video again.
+1. Run `npm run cirg:video -- apply <planFile>` (add `--only=reel` or `--only=story` for one). Each render is a new version, `output/<recipe>/videos/<reel|story>/v-N/<reel|story>.mp4` (H.264, 1080x1920, 30fps), with what made it in `v-N/assets/`. If it lists `problems`, fix the plan and run again; `failed` says why an output failed. `steadied` lists the shots it steadied, with their shake before and after (20 or less is steady) and `movedTo` when it moved a shot to a steadier stretch of the clip. If it lists `checkSteadied`, look at those parts on the parts sheet in step 3: a moved shot must still show its subject, and rim labels on a steadied shot must still sit on the bowl (move the circle if not). If it lists `fixShake`, fix each sentence in that video's `shake` (another part of the clip, or one shot instead of two) and render again. If it lists `fontsMissing`, tell the editor in one sentence which font was replaced and that the file goes in `assets/fonts/`.
+2. When `apply` returns `askUser` for music, ask which back sound that video should have: three tracks from `assets/music/README.md` that fit the recipe (skip the Christmas and winter ones outside the season), with no "No music" option; the editor may also give their own file (copy it into `assets/music/` first). Ask about each video on its own, since the reel and story may use different tracks. A story with a voice-over gets music only if the editor asked for it; then ask the same way. Set `outputs.<name>.music` and render that video again.
 3. Run `npm run cirg:video -- frames <planFile> --rendered` and open the sheets. The parts sheet (`partsSheet`) has one picture from the middle of every segment, in the order of `parts`, which names each one's subject: check that every part shows its `subject` clearly (big enough, sharp, not blocked, whole, clear of the text, long enough), with no empty oven, pan or board outside the empty beat; the first and last pictures are the finished dish, no cut starts or ends mid-action, nothing important is cut off, the captions match the script, rim labels sit on the bowl's rim. Put the sheet beside the closest reel's frame sheet in `references/`: the rhythm, caption places and ending should look alike. Fix the plan and render again if not.
 
 ## Step 8. Summary
@@ -133,6 +135,11 @@ The plan file holds every choice, so change only what was asked, then render onl
 | add or remove a swipe | `transition` of the segment after the cut | `apply <plan> --only=<output>` |
 | a label sits off the bowl | its `rim` (`x`, `y`, `radius`) | `apply <plan> --only=<output>` |
 | keep the real sound on a part | `"sound": true` on that reel segment | `apply <plan> --only=reel` |
+| add music to the story | the story's `music` (ask which track, as in Step 7) | `apply <plan> --only=story` |
+| no music on the reel | the reel's `"music": false` (the clips' own sound plays instead) | `apply <plan> --only=reel` |
+| a voice-over on the reel | the reel's script (approved), then Step 4 with `--only=reel`, then the reel's cuts and captions to match | `apply <plan> --only=reel` |
+| a story without a voice-over | the story's `voiceover` to `null`, step captions for the steps, and a track (ask, as in Step 7) | `apply <plan> --only=story` |
+| a shot is steadied but should move as filmed | `"steady": false` on that segment | `apply <plan> --only=<output>` |
 | change what the voice-over says | the approved lines, then a new voice-over (Step 4), then the story's cuts to match | `apply <plan> --only=story` |
 | a new voice-over recording | put the file in the footage folder and set the story's `voiceover` to its name | `apply <plan> --only=story` |
 

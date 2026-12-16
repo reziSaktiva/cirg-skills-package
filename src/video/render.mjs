@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { probe, runFfmpeg } from './ffmpeg.mjs';
-import { DEFAULT_MUSIC_LUFS, VOICEOVER_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUT, OUTPUTS, SWIPE_SECONDS, keepsSound } from './plan.mjs';
+import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUT, OUTPUTS, SWIPE_SECONDS, keepsSound } from './plan.mjs';
 import { renderCaption, renderClock } from './captions.mjs';
 import { renderLogo } from './logo.mjs';
+import { STEADY, detectMotion, needsSteadying, shakeOf, steadiestStart, steadySettings, transformFilter } from './steady.mjs';
 
 // The team's end card: the website starts this much larger and eases down to its size, as in their reel.
 export const ZOOM_OUT = { from: 1.3, seconds: 1 };
@@ -34,11 +35,6 @@ export function gammaFor(yavg) {
   const g = Math.log(yavg / 255) / Math.log(GRADE.targetLuma / 255);
   return Math.round(Math.min(GRADE.gamma.max, Math.max(GRADE.gamma.min, g)) * 1000) / 1000;
 }
-
-// The stabiliser, only on segments with `steady: true` (the team steadies its hand-held hero shots, never a tripod shot).
-// Gentle: it averages the camera path over 10 frames each side, moves or turns a frame at most a little, and zooms in a
-// fixed 8% (the team's steadied shots are about 10% in) so a moved frame never shows an edge.
-const STAB = { smoothing: 10, maxshift: 20, maxangle: 0.02, zoom: 8 };
 
 /**
  * The crop of one part. With `pan` ({ left, top }: where the crop ends), the crop slides there in a straight line over
@@ -75,19 +71,16 @@ export function swipeFilter(seconds, { swipeIn = false, swipeOut = false } = {})
     `crop=${W}:${OUT.height}:'${x.join('')}':0`, `avgblur=sizeX=${SWIPE.blur}:sizeY=1:enable='${when}'`];
 }
 
-/** A path for an ffmpeg filter option: forward slashes, colons escaped. */
-const filterPath = (p) => p.replace(/\\/g, '/').replace(/:/g, '\\:');
-
 /**
- * The ffmpeg arguments that cut, steady, grade and scale one part. `look`: { gamma, trf } from measurePart() (the
- * stabiliser's motion file); without it the part is only graded. `swipeOut`: the next part swipes in, so this one
- * slides out at its end.
+ * The ffmpeg arguments that cut, steady, grade and scale one part. `look`: { gamma, trf, stab } from measurePart()
+ * (the stabiliser's motion file) and steadySettings(); without trf and stab the part is only graded. `swipeOut`: the
+ * next part swipes in, so this one slides out at its end.
  */
 export function segmentArgs(seg, clip, srcFile, outFile, look = {}, { swipeOut = false } = {}) {
   const frames = segmentFrames(seg);
   const vf = [
     cropFilter(seg, clip),
-    ...(look.trf ? [`vidstabtransform=input='${filterPath(look.trf)}':smoothing=${STAB.smoothing}:maxshift=${STAB.maxshift}:maxangle=${STAB.maxangle}:optzoom=0:zoom=${STAB.zoom}:interpol=bicubic`] : []),
+    ...(look.trf && look.stab ? [transformFilter(look.trf, look.stab)] : []),
     `scale=${OUT.width}:${OUT.height}:flags=lanczos`,
     `setsar=1`,
     `eq=contrast=${GRADE.contrast}:saturation=${GRADE.saturation}:gamma=${look.gamma ?? 1}`,
@@ -102,25 +95,92 @@ export function segmentArgs(seg, clip, srcFile, outFile, look = {}, { swipeOut =
 }
 
 /**
- * Reads one part once: its average brightness (for the gamma) and, only when the segment has `steady: true`, its
- * camera motion (for the stabiliser). Most of the team's shots are on a tripod and are left as filmed.
+ * Reads one part once: its average brightness (for the gamma) and its camera motion (the stabiliser's first pass,
+ * kept in `trf` for the second): { gamma, trf, steps }. Without a motion file the part is only graded.
  */
 export async function measurePart(seg, clip, srcFile, trf) {
   const c = resolveCrop(seg.crop, clip.width, clip.height);
-  const detect = seg.steady ? `vidstabdetect=shakiness=5:accuracy=15:result='${filterPath(trf)}',` : '';
-  const vf = `crop=${c.width}:${c.height}:${c.left}:${c.top},${detect}scale=160:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG`;
-  const r = await runFfmpeg(['-ss', String(seg.start), '-t', String(seg.end - seg.start), '-i', srcFile, '-an', '-vf', vf, '-f', 'null', '-']);
-  if (r.code !== 0) return { gamma: 1 }; // grade it plainly rather than fail the video
-  const ys = [...r.stderr.matchAll(/YAVG=(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
-  return { gamma: gammaFor(ys.reduce((a, b) => a + b, 0) / (ys.length || 1)), trf: seg.steady && fs.existsSync(trf) ? trf : undefined };
+  const bright = ',scale=160:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG';
+  const { steps, stderr } = await detectMotion(srcFile, c, seg.start, seg.end - seg.start, trf, bright);
+  let ys = [...stderr.matchAll(/YAVG=(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+  if (!ys.length) {
+    // The stabiliser's pass failed: the part is not steadied, but it is still graded from a brightness-only pass.
+    const r = await runFfmpeg(['-ss', String(seg.start), '-t', String(seg.end - seg.start), '-i', srcFile, '-an', '-vf', `crop=${c.width}:${c.height}:${c.left}:${c.top}${bright}`, '-f', 'null', '-']);
+    ys = [...r.stderr.matchAll(/YAVG=(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+    return { gamma: ys.length ? gammaFor(ys.reduce((a, b) => a + b, 0) / ys.length) : 1, steps: [] };
+  }
+  return { gamma: gammaFor(ys.reduce((a, b) => a + b, 0) / ys.length), trf: steps.length ? trf : undefined, steps };
+}
+
+/** How much a cut part still shakes, in pixels of the video. */
+async function partShake(file, seconds, trf) {
+  const { steps } = await detectMotion(file, { left: 0, top: 0, width: OUT.width, height: OUT.height }, 0, seconds, trf);
+  return shakeOf(steps, OUT.fps).shake;
+}
+
+/**
+ * Cuts one part to `part`, steadying it first when its raw clip needs it (see steady.mjs). May move `seg` (start and
+ * end, same length) to a steadier stretch of the clip, unless `keepPlace` (a rim label is drawn on it, placed for the
+ * planned picture). Returns the steadying report, or null for a part left as filmed. `label` names the part in errors.
+ */
+async function cutPart(seg, clip, src, part, { swipeIn, swipeOut, keepPlace = false }, tmp, label) {
+  const id = label.replace(/\W+/g, '-');
+  const cut = async (look, file = part, s = seg, out = swipeOut) => {
+    const r = await runFfmpeg(segmentArgs(s, clip, src, file, look, { swipeOut: out }));
+    if (r.code !== 0) throw new Error(`ffmpeg failed on ${label} (${seg.angle}/${seg.file}): ${tail(r)}`);
+  };
+  const seconds = segmentFrames(seg) / OUT.fps;
+  // A swipe moves the whole picture, so a part that swipes is measured from a copy cut without it.
+  const settle = async (look) => {
+    await cut(look);
+    if (!swipeIn && !swipeOut) return partShake(part, seconds, path.join(tmp, `check-${id}.trf`));
+    const plain = path.join(tmp, `check-${id}.mp4`);
+    await cut(look, plain, { ...seg, transition: undefined }, false);
+    return partShake(plain, seconds, path.join(tmp, `check-${id}.trf`));
+  };
+  const look = await measurePart(seg, clip, src, path.join(tmp, `part-${id}.trf`));
+  const need = await needsSteadying(seg, clip, src, tmp);
+  if (!need.steady || !look.trf) { await cut({ gamma: look.gamma }); return null; }
+  const crop = resolveCrop(seg.crop, clip.width, clip.height);
+  const fps = look.steps.length / (seg.end - seg.start);
+  let stab = steadySettings(0, look.steps, fps, crop);
+  const report = { why: need.why, before: shakeOf(look.steps, fps, { scale: OUT.width / crop.width }).shake, after: await settle({ gamma: look.gamma, trf: look.trf, stab }), zoom: stab.zoom, tries: 1 };
+  if (report.after > STEADY.maxShake) {
+    // Second try: the steadiest stretch close by (same take, same length), steadied harder.
+    const frames = segmentFrames(seg);
+    const best = keepPlace ? null : await steadiestStart(seg, clip, crop, src, path.join(tmp, `search-${id}.trf`));
+    let again = look;
+    if (best && Math.abs(best.start - seg.start) >= 0.05) {
+      const length = seg.end - seg.start;
+      report.moved = { from: [seg.start, seg.end] };
+      seg.start = best.start;
+      seg.end = Math.round((best.start + length) * 1000) / 1000;
+      while (segmentFrames(seg) < frames) seg.end = Math.round((seg.end + 0.001) * 1000) / 1000;
+      report.moved.to = [seg.start, seg.end];
+      again = await measurePart(seg, clip, src, path.join(tmp, `part-${id}-2.trf`));
+    }
+    if (again.trf) {
+      stab = steadySettings(1, again.steps, again.steps.length / (seg.end - seg.start), crop);
+      Object.assign(report, { after: await settle({ gamma: again.gamma, trf: again.trf, stab }), zoom: stab.zoom, tries: 2 });
+    }
+  }
+  report.steady = report.after <= STEADY.maxShake;
+  return report;
 }
 
 const SR = 44100;
 const tail = (r) => r.stderr.trim().split('\n').slice(-2).join(' ');
 
+// How the music makes room for a voice-over: it is compressed by the voice itself (a sidechain), so it dips by about
+// 8 to 10 dB within 20ms of the voice starting and comes back up over 400ms in the pauses. The threshold (a share of
+// full scale) sits well under the levelled voice, so every word counts.
+export const DUCK = { threshold: 0.02, ratio: 8, attack: 20, release: 400, knee: 4 };
+
 /**
  * The sound track for one output as an AAC file: each segment's own sound (silence where it is muted), joined,
- * with the chosen music under it, the story's voice-over and any sound effects on top. Returns null when there is none.
+ * with the chosen music under it, the voice-over and any sound effects on top. A voice-over is levelled to
+ * VOICE_LUFS, and the music and clip sound under it dip whenever it speaks (DUCK), so the voice stays clear.
+ * Returns null when there is none.
  */
 export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
   const o = plan.outputs[name];
@@ -133,7 +193,7 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
   segs.forEach((s, i) => {
     const clip = plan.clips.find((c) => c.angle === s.angle && c.file === s.file);
     const dur = segmentFrames(s) / OUT.fps;
-    if (wantClips && clip.hasAudio && keepsSound(s)) {
+    if (wantClips && clip.hasAudio && keepsSound(s, o)) {
       inputs.push('-ss', String(s.start), '-t', String(s.end - s.start), '-i', path.join(sourceRoot, s.angle, s.file));
       chains.push(`[${inputs.filter((a) => a === '-i').length - 1}:a]aresample=${SR},aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,apad=whole_dur=${dur},atrim=0:${dur},asetpts=PTS-STARTPTS[s${i}]`);
       heard++;
@@ -146,22 +206,39 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
   if (!heard && !o.music && !o.voiceover && !sfx.length) return null;
   const parts = heard ? [...chains] : []; // silent segments are only needed to space out clip sound
   const layers = [];
+  const bed = []; // the layers that make room for the voice-over
   const nextInput = () => inputs.filter((a) => a === '-i').length;
   const fit = `aresample=${SR},aformat=channel_layouts=stereo`;
   const pad = `apad=whole_dur=${seconds},atrim=0:${seconds},asetpts=PTS-STARTPTS`; // every layer runs the whole video
-  if (heard) { parts.push(`${labels.join('')}concat=n=${segs.length}:v=0:a=1,${pad}[clips]`); layers.push('[clips]'); }
+  if (heard) {
+    // Without music (the editor asked) the clip sound is the whole track: evened out and kept low.
+    const even = o.music === false ? `,dynaudnorm=f=250:g=15,loudnorm=I=${CLIP_SOUND_LUFS}:TP=-3:LRA=7` : '';
+    parts.push(`${labels.join('')}concat=n=${segs.length}:v=0:a=1${even},${pad}[clips]`);
+    bed.push('[clips]');
+  }
   if (o.music) {
     const mIdx = nextInput();
     inputs.push('-stream_loop', '-1', '-i', path.join(MUSIC_DIR, o.music));
     const fade = Math.min(2, seconds / 4);
     parts.push(`[${mIdx}:a]${fit},atrim=0:${seconds},asetpts=PTS-STARTPTS,loudnorm=I=${o.musicLoudness ?? (o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS)}:TP=-3:LRA=11,afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)},${pad}[music]`);
-    layers.push('[music]');
+    bed.push('[music]');
   }
   if (o.voiceover) {
     const vIdx = nextInput();
     inputs.push('-i', path.join(sourceRoot, o.voiceover));
-    parts.push(`[${vIdx}:a]${fit},${pad}[vo]`);
+    const level = `loudnorm=I=${VOICE_LUFS}:TP=-1.5:LRA=11,${fit}`; // loudnorm resamples; fit puts it back
+    if (bed.length) {
+      parts.push(`[${vIdx}:a]${fit},${level},${pad},asplit=2[vo][vokey]`);
+      const d = DUCK;
+      parts.push(`${bed.join('')}${bed.length > 1 ? `amix=inputs=${bed.length}:duration=first:normalize=0` : 'anull'}[bedin]`);
+      parts.push(`[bedin][vokey]sidechaincompress=threshold=${d.threshold}:ratio=${d.ratio}:attack=${d.attack}:release=${d.release}:knee=${d.knee}[ducked]`);
+      layers.push('[ducked]');
+    } else {
+      parts.push(`[${vIdx}:a]${fit},${level},${pad}[vo]`);
+    }
     layers.push('[vo]');
+  } else {
+    layers.push(...bed);
   }
   sfx.forEach((x, i) => {
     const sIdx = nextInput();
@@ -179,24 +256,36 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
 }
 
 /**
- * Renders one output (reel or story) from its segments. Returns the written file. With `clipsDir`, the cut and
- * scaled parts the video was joined from are kept there (part-001.mp4, ...), for the version's assets. `fonts`: the
- * caption fonts from captionFonts() (default: the bundled font).
+ * Renders one output (reel or story) from its segments. Returns { file, segments, steadied }: the written file, the
+ * segments as cut (a shaky one may have moved to a steadier stretch of its clip, same length), and one report per
+ * steadied part ({ segment, file, subject, why, before, after, zoom, tries, moved?, steady }; before and after are
+ * the shake in pixels of the video). With `clipsDir`, the cut and scaled parts the video was joined from are kept
+ * there (part-001.mp4, ...), for the version's assets. `fonts`: the caption fonts from captionFonts() (default: the
+ * bundled font).
  */
 export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir = null, fonts } = {}) {
-  const o = plan.outputs[name];
-  const segs = o.segments;
+  const o0 = plan.outputs[name];
+  const segs = o0.segments.map((s) => ({ ...s }));
+  const o = { ...o0, segments: segs };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-video-'));
   try {
     const parts = [];
+    const steadied = [];
+    const rims = (o.captions ?? []).filter((c) => c.rim);
+    let at = 0;
     for (const [i, s] of segs.entries()) {
       const clip = plan.clips.find((c) => c.angle === s.angle && c.file === s.file);
-      const part = path.join(tmp, `part-${String(i).padStart(3, '0')}.mp4`);
+      const id = String(i + 1).padStart(3, '0');
+      const part = path.join(tmp, `part-${id}.mp4`);
       const src = path.join(sourceRoot, s.angle, s.file);
-      const look = await measurePart(s, clip, src, path.join(tmp, `part-${String(i).padStart(3, '0')}.trf`));
-      const r = await runFfmpeg(segmentArgs(s, clip, src, part, look, { swipeOut: segs[i + 1]?.transition === 'swipe' }));
-      if (r.code !== 0) throw new Error(`ffmpeg failed on ${name} segment ${i + 1} (${s.angle}/${s.file}): ${tail(r)}`);
+      const seconds = segmentFrames(s) / OUT.fps;
+      // A rim label is placed on the bowl as planned: the shot under it is never moved to another stretch.
+      const rimOn = rims.some((c) => c.start < at + seconds && c.end > at);
+      const how = { swipeIn: s.transition === 'swipe', swipeOut: segs[i + 1]?.transition === 'swipe', keepPlace: rimOn };
+      const report = await cutPart(s, clip, src, part, how, tmp, `${name} segment ${i + 1}`);
+      if (report) steadied.push({ segment: i + 1, file: `${s.angle}/${s.file}`, subject: s.subject ?? null, ...report, ...(rimOn ? { rimLabels: true } : {}) });
       parts.push(part);
+      at += seconds;
     }
     const list = path.join(tmp, 'list.txt');
     fs.writeFileSync(list, parts.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'));
@@ -206,7 +295,7 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
     if (r.code !== 0) throw new Error(`ffmpeg failed joining ${name}: ${tail(r)}`);
     const seconds = Math.round((segs.reduce((t, s) => t + segmentFrames(s), 0) / OUT.fps) * 1000) / 1000;
 
-    const audio = await buildAudio(plan, name, sourceRoot, tmp, seconds);
+    const audio = await buildAudio({ ...plan, outputs: { ...plan.outputs, [name]: o } }, name, sourceRoot, tmp, seconds);
     const captions = o.captions ?? [];
     const args = ['-y', '-i', joined];
     const graph = [];
@@ -268,7 +357,7 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
       fs.mkdirSync(clipsDir, { recursive: true });
       parts.forEach((p, i) => fs.copyFileSync(p, path.join(clipsDir, `part-${String(i + 1).padStart(3, '0')}.mp4`)));
     }
-    return outFile;
+    return { file: outFile, segments: segs, steadied };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

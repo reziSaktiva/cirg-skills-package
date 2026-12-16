@@ -156,8 +156,9 @@ export function isJolt(a, b, w, h) {
 }
 
 /**
- * Warnings for one output, as plain sentences: shots whose camera moves without `steady`, and cuts that jolt
- * (two shots of the same view framed a little apart). A swipe hides a cut, so swiped cuts are not checked.
+ * Warnings for one output, as plain sentences: cuts that jolt (two shots of the same view framed a little apart). A
+ * swipe hides a cut, so swiped cuts are not checked. Shake inside a shot is found and steadied before the parts are
+ * joined (steady.mjs); only a shot the editor keeps as filmed (`steady: false`) is not.
  */
 export async function shakeWarnings(plan, name, sourceRoot, tmpDir) {
   const segs = plan.outputs[name].segments ?? [];
@@ -169,10 +170,6 @@ export async function shakeWarnings(plan, name, sourceRoot, tmpDir) {
     const tmp = path.join(tmpDir, `shake-${i}.raw`);
     const g = await greyFrames(src, s, clip, tmp);
     const at = `${name} segment ${i + 1} (${s.angle}/${s.file} ${s.start}-${s.end}s${s.subject ? `, ${s.subject}` : ''})`;
-    if (!s.steady) {
-      const m = cameraMoves(g.frames, g.w, g.h);
-      if (m.moves) warnings.push(`${at}: the camera moves in this shot (${Math.round(m.share * 100)}% of it). Set "steady": true, or use a still part of the clip.`);
-    }
     const prev = ends[i - 1];
     if (prev && s.transition !== 'swipe' && g.frames.length && prev.frame && prev.w === g.w && prev.h === g.h) {
       const j = isJolt(prev.frame, g.frames[0], g.w, g.h);
