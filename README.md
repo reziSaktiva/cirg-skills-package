@@ -32,6 +32,7 @@ Open **Terminal** (Mac) or **PowerShell** (Windows).
 | Tool | Mac | Windows |
 | --- | --- | --- |
 | Node 20 or newer | download from nodejs.org | download from nodejs.org |
+| ffmpeg (only for short videos) | `brew install ffmpeg-full` (Homebrew, brew.sh) | not needed: it comes with the package |
 
 Git is not needed.
 
@@ -110,7 +111,7 @@ npm test
 node bin/cirg.mjs --help
 ```
 
-Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Runtime dependencies: `sharp` and `opentype.js` (ADR 0011) and `ffmpeg-static` (ADR 0014); Node 20+. The package bundles the brand fonts (ADR 0013).
+Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Runtime dependencies: `sharp` and `opentype.js` (ADR 0011) and `ffmpeg-static` (ADR 0014; on macOS Homebrew's ffmpeg-full is used instead, ADR 0028); Node 20+. The package bundles the brand fonts (ADR 0013).
 Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-image-edit, cirg-create-short-videos, cirg-setup (onboarding).
 `cirg-create-recipe-draft` rules are ported (template, block markup, output format); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.
 
@@ -121,6 +122,6 @@ npm test
 # a version bump PR into staging is opened for you when you open the release PR; merge it first
 ```
 
-Open a PR into `staging` and test. The version follows semantic versioning (`MAJOR.MINOR.PATCH`) and is picked from the branch types merged since `main`: `feat/` = minor (new feature), `fix/` = patch, a breaking change (`feat!/…` or `BREAKING CHANGE` in a PR title) = major, and anything else (`docs`, `chore`, `style`, `refactor`, `test`, `ci`) = no bump, so no tag and no GitHub Release. A `minor` or `major` label on the release PR can raise it. Because `staging` only takes pull requests, the bump arrives as a PR named `chore: bump version to <version>`: merge it into `staging`, then merge the release PR. Merge `staging` into `main`: the "Tag release" GitHub Action creates tag `v<version>` and a GitHub Release with generated notes and the install file `cirg.tgz` (the output of `npm pack`: what `files` and the `.npmignore` files let through). It is skipped if the tag exists, so a merge with no feat or fix makes neither. Editors install only from these release files (ADR 0026): `releases/latest/download/cirg.tgz` for a new install, which `init` pins to the exact version; `cirg update` moves to a newer one; the doctor says when one exists. To roll back, install an older release file (`releases/download/v<version>/cirg.tgz`). To try unreleased work, set `CIRG_SPEC` (for example `github:reziSaktiva/cirg-skills-package#staging`) before running `init` in a test folder.
+Open a PR into `staging` and test. CI runs the tests on Windows, macOS and Ubuntu and installs the release file into an empty folder on each. Before merging `staging` into `main`, run `docs/SMOKE-CHECKLIST.md` on the Tier 1 agents and put the results in the release PR. The version follows semantic versioning (`MAJOR.MINOR.PATCH`) and is picked from the branch types merged since `main`: `feat/` = minor (new feature), `fix/` = patch, a breaking change (`feat!/…` or `BREAKING CHANGE` in a PR title) = major, and anything else (`docs`, `chore`, `style`, `refactor`, `test`, `ci`) = no bump, so no tag and no GitHub Release. A `minor` or `major` label on the release PR can raise it. Because `staging` only takes pull requests, the bump arrives as a PR named `chore: bump version to <version>`: merge it into `staging`, then merge the release PR. Merge `staging` into `main`: the "Tag release" GitHub Action creates tag `v<version>` and a GitHub Release with generated notes and the install file `cirg.tgz` (the output of `npm pack`: what `files` and the `.npmignore` files let through). It is skipped if the tag exists, so a merge with no feat or fix makes neither. Editors install only from these release files (ADR 0026): `releases/latest/download/cirg.tgz` for a new install, which `init` pins to the exact version; `cirg update` moves to a newer one; the doctor says when one exists. To roll back, install an older release file (`releases/download/v<version>/cirg.tgz`). To try unreleased work, set `CIRG_SPEC` (for example `github:reziSaktiva/cirg-skills-package#staging`) before running `init` in a test folder.
 
 The repo is public; there is no npm publish.

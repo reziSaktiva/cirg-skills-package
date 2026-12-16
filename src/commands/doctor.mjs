@@ -5,7 +5,7 @@ import { skillsInstalled } from './init.mjs';
 import { hasAgentsFile } from '../agent-files.mjs';
 import { loadEnv } from '../env.mjs';
 import { SERVICES, SKILL_SERVICES } from '../services.mjs';
-import { FFMPEG } from '../video/ffmpeg.mjs';
+import { FFMPEG, missingFilters, BREW_FFMPEG_INSTALL } from '../video/ffmpeg.mjs';
 import { readChosen } from '../chosen.mjs';
 import { latestRelease, ownVersion, compareVersions } from '../release.mjs';
 
@@ -17,18 +17,31 @@ const SKILL_LABELS = {
 };
 
 // Names only, never values. Each problem carries the one thing to do about it.
-export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVersion = process.versions.node, latest, version = ownVersion() } = {}) {
+export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVersion = process.versions.node, latest, version = ownVersion(), ffmpeg = FFMPEG, filters = missingFilters, platform = process.platform } = {}) {
+  // Only the skills the editor chose must be ready (ADR 0025). Nothing chosen yet: all of them.
+  const picked = readChosen(cwd);
   const base = [];
   const major = Number(nodeVersion.split('.')[0]);
   base.push({ id: 'node', ok: major >= 20, what: `Node ${nodeVersion}`, fix: 'Install Node 20 or newer from nodejs.org, then reopen the terminal.' });
   base.push({ id: 'skills', ok: skillsInstalled(cwd), what: 'Skills installed in an agent folder', fix: 'Run the install command from the README again in this folder.' });
   base.push({ id: 'agents-file', ok: hasAgentsFile(cwd), what: 'AGENTS.md (agent instructions)', fix: 'Run the install command from the README again in this folder.' });
   base.push({ id: 'gitignore', ok: fs.existsSync(path.join(cwd, '.gitignore')) && /^\/?\.env\s*$/m.test(fs.readFileSync(path.join(cwd, '.gitignore'), 'utf8')), what: '.env is ignored by git', fix: 'Run the install command from the README again in this folder.' });
-  base.push({ id: 'ffmpeg', ok: !!FFMPEG && fs.existsSync(FFMPEG), what: 'Video tool (ffmpeg)', fix: 'Reinstall the package without blocking its downloads, or ask the team lead.', only: ['cirg-create-short-videos'] });
+  base.push({ id: 'ffmpeg', ok: !!ffmpeg && fs.existsSync(ffmpeg), what: 'Video tool (ffmpeg)', fix: 'Reinstall the package without blocking its downloads, or ask the team lead.', only: ['cirg-create-short-videos'] });
+  // Steadying and subtitles need ffmpeg filters the bundled Mac build lacks, so Macs use Homebrew's ffmpeg-full (ADR 0028).
+  // Only checked when the videos job is chosen (it runs ffmpeg once).
+  const lacking = base.at(-1).ok && (!picked || picked.includes('cirg-create-short-videos')) ? filters(ffmpeg) : null;
+  if (lacking?.length) {
+    const cannot = [lacking.some((f) => f.startsWith('vidstab')) && 'steady shaky shots', lacking.includes('subtitles') && 'add the story subtitles'].filter(Boolean).join(' or ');
+    base.push({
+      id: 'ffmpeg-filters', ok: false, full: true, only: ['cirg-create-short-videos'],
+      what: `The video tool cannot ${cannot} (its ffmpeg has no ${lacking.join(', ')})`,
+      fix: platform === 'darwin'
+        ? `Install Homebrew's ffmpeg-full: your agent runs ${BREW_FFMPEG_INSTALL} (it asks first; a few minutes), then runs the doctor again. No Homebrew? Get it from brew.sh, or ask the team lead.`
+        : 'Reinstall the package without blocking its downloads, or ask the team lead.',
+    });
+  }
 
   const project = base.filter((b) => !b.ok && !b.only).map((b) => ({ what: `${b.what} is missing`, fix: b.fix }));
-  // Only the skills the editor chose must be ready (ADR 0025). Nothing chosen yet: all of them.
-  const picked = readChosen(cwd);
   const skills = [];
   for (const skill of Object.keys(SKILL_SERVICES)) {
     if (picked && !picked.includes(skill)) {
@@ -37,7 +50,7 @@ export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVer
     }
     const r = await check(skill, { cwd, offline, env });
     const issues = [];
-    for (const b of base) if (!b.ok && b.only?.includes(skill)) issues.push({ what: `${b.what} is missing`, fix: b.fix });
+    for (const b of base) if (!b.ok && b.only?.includes(skill)) issues.push({ what: b.full ? b.what : `${b.what} is missing`, fix: b.fix });
     for (const m of r.missing) issues.push({ what: `${SERVICES[m.service].label}: not connected (${m.vars.join(', ')})`, fix: m.fix });
     for (const i of r.invalid) issues.push({ what: `${SERVICES[i.service].label}: ${i.reason}`, fix: i.fix });
     for (const i of r.mcp?.issues ?? []) issues.push(i);

@@ -18,7 +18,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test --import ./scripts/test-temp.mjs test/"
+    "test": "node --test --import ./scripts/tests-temp-dir.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {

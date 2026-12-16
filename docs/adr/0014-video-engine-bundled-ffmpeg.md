@@ -1,5 +1,7 @@
 # 0014. Video editing uses a bundled ffmpeg (`ffmpeg-static`)
 
+Status: accepted, except on macOS, where Homebrew's ffmpeg-full is used (ADR 0028).
+
 `cirg video` cuts, joins, speeds up and encodes clips into the reel and story. We add `ffmpeg-static` (a prebuilt ffmpeg binary per platform) as a runtime dependency and call that binary, never the machine's own `ffmpeg`. Admins install nothing, and every machine encodes the same way, for the same reason as [0011](0011-image-engine-sharp.md).
 
 ## Considered Options
