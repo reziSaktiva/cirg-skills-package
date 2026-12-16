@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import ffmpegPath from 'ffmpeg-static';
 
-// Where Homebrew puts ffmpeg: Apple silicon, then Intel Macs.
-// Homebrew core's ffmpeg is a slim build with neither vidstab nor libass, so Macs install the homebrew-ffmpeg tap build:
-// libass is on by default there, vidstab is an option. It replaces core's ffmpeg at the same path (ADR 0028).
-export const BREW_FFMPEG_INSTALL = 'brew tap homebrew-ffmpeg/ffmpeg && (brew uninstall --ignore-dependencies ffmpeg || true) && brew install homebrew-ffmpeg/ffmpeg/ffmpeg --with-libvidstab';
-export const BREW_FFMPEG = ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg'];
+// Homebrew's plain ffmpeg is a slim build with neither vidstab nor libass, so Macs install ffmpeg-full (ADR 0028).
+// It is keg-only: it sits in opt/ffmpeg-full beside any plain ffmpeg and replaces nothing.
+export const BREW_FFMPEG_INSTALL = 'brew install ffmpeg-full';
+// Where Homebrew puts them, first match wins: ffmpeg-full (Apple silicon, Intel), then the plain ffmpeg (Apple silicon, Intel).
+export const BREW_FFMPEG = ['/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg', '/usr/local/opt/ffmpeg-full/bin/ffmpeg', '/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg'];
 
 // The bundled binary (ADR 0014), except on macOS: the bundled Mac build has no stabiliser (vidstab) and no subtitles
-// (libass), so the Homebrew ffmpeg (the homebrew-ffmpeg tap build) is used there when it is installed (ADR 0028). Never any other ffmpeg on the machine.
+// (libass), so Homebrew's ffmpeg-full is used there when it is installed (ADR 0028). Never any other ffmpeg on the machine.
 export function pickFfmpeg({ platform = process.platform, exists = fs.existsSync, bundled = ffmpegPath } = {}) {
   if (platform === 'darwin') {
     const brew = BREW_FFMPEG.find((f) => exists(f));
