@@ -115,6 +115,9 @@ export function foundFormat({ keywords, columns }) {
 
 export function foundNotion(found) {
   if (!found || typeof found !== 'object' || !found.columns || !found.rows) throw new Error('The found file needs "columns" and "rows" (see the format the first run printed).');
+  for (const [k, v] of Object.entries(found.rows)) {
+    if (v !== null && (typeof v !== 'object' || !v.page)) throw new Error(`The row for "${k}" in the found file needs its "page" (URL or ID), or null when the table has no such row.`);
+  }
   const rows = new Map(Object.entries(found.rows).map(([k, v]) => [normKey(k), v]));
   const writes = [];
   const plainOf = (rich) => (rich ?? []).map((t) => t.plain_text ?? t.text?.content ?? '').join('');

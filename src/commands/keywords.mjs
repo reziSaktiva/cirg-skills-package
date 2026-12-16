@@ -27,6 +27,10 @@ function askToRead({ cwd, table, keywords, columns, foundFile }) {
 }
 const readText = (cwd, f) => fs.readFileSync(path.resolve(cwd, f), 'utf8');
 const readJson = (cwd, f) => JSON.parse(readText(cwd, f));
+const readFound = (cwd, f) => {
+  if (typeof f !== 'string') throw new Error('--found needs the path of the found file, written as --found=<foundFile> (put -- before the flags: npm run cirg:keywords -- notion <runFile> <decisions file> --found=<foundFile>)');
+  return readJson(cwd, f);
+};
 const out = (o) => console.log(JSON.stringify(o, null, 2));
 const stampOf = (iso) => iso.replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 
@@ -154,7 +158,7 @@ export default async function keywords({ args, flags = {}, cwd }) {
     if (!token) {
       const foundFile = path.join(path.dirname(path.resolve(cwd, file)), 'notion-found.json');
       if (!flags.found) return askToRead({ cwd, table, keywords: rows.map((r) => r.keyword), columns: Object.values(COLUMNS), foundFile });
-      const notion = foundNotion(readJson(cwd, flags.found));
+      const notion = foundNotion(readFound(cwd, flags.found));
       const results = await pushToNotion({ notion, databaseId: table, rows });
       // Nothing is written yet: the agent makes each write, then reports Created / Updated from `writes`.
       out({ via: 'notion-mcp', step: 'write', table: tableUrl(table), writes: notion.writes, results: results.map((r) => ({ ...r, result: r.result.startsWith('Failed') ? r.result : `To ${r.result === 'Created' ? 'create' : 'update'}` })) });
@@ -186,7 +190,7 @@ export default async function keywords({ args, flags = {}, cwd }) {
     else {
       const foundFile = path.join(path.dirname(path.resolve(cwd, file)), 'notion-found-related.json');
       if (!flags.found) return askToRead({ cwd, table, keywords: Object.keys(picks), columns: [COLUMNS.keyword, COLUMNS.note, RELATED_COLUMN], foundFile });
-      notion = foundNotion(readJson(cwd, flags.found));
+      notion = foundNotion(readFound(cwd, flags.found));
     }
     const res = await saveRelated({ notion, databaseId: table, picks, mode: file2 });
     out(token ? res : { via: 'notion-mcp', step: res.needsChoice.length ? 'choose' : 'write', table: tableUrl(table), writes: notion.writes, ...res });

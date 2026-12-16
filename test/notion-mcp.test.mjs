@@ -61,7 +61,7 @@ test('check: no token + Notion MCP = ready once the table is saved; the token ro
   assert.equal(ok.invalid.some((m) => m.service === 'notion'), false, 'no live call without a token');
   assert.equal(ok.notVerified[0].service, 'notion');
   const draft = await check('cirg-create-recipe-draft', { cwd: d, offline: true, env: { NOTION_KEYWORDS_DB: ID } });
-  assert.deepEqual(draft.optional.find((o) => o.service === 'notion'), { service: 'notion', status: 'ready', via: 'mcp' });
+  assert.deepEqual(draft.optional.find((o) => o.service === 'notion'), { service: 'notion', status: 'ready', via: 'mcp', confirmed: false });
   const token = await check('cirg-keyword-research', { cwd: d, offline: true, env: { NOTION_TOKEN: 't' } });
   assert.equal(token.notion, 'token');
   assert.deepEqual(token.missing.find((m) => m.service === 'notion').vars, ['NOTION_KEYWORDS_DB'], 'token route still needs both fields');

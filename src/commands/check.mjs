@@ -55,7 +55,7 @@ const TABLE_FIX = 'Send your agent the link of the Notion keywords table (open i
 function mcpStatus(name, cwd, env) {
   if (name !== 'notion' || notionRoute(cwd, env) !== 'mcp') return null;
   if (!env.NOTION_KEYWORDS_DB) return { missing: { service: name, vars: ['NOTION_KEYWORDS_DB'], fix: TABLE_FIX } };
-  return { warning: 'Uses the Notion MCP sign-in in your agent; the agent confirms it with its Notion tools.' };
+  return { warning: 'Not confirmed: uses the Notion MCP sign-in, which only works in Claude Code, Cursor or Codex (the agent you are in now must be one of them). The agent confirms the sign-in by fetching the table with its Notion tools.' };
 }
 
 export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) }) {
@@ -93,7 +93,7 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
       const svc = SERVICES[name];
       const viaMcp = mcpStatus(name, cwd, env);
       if (viaMcp) {
-        out.optional.push(viaMcp.missing ? { service: name, status: 'missing', vars: viaMcp.missing.vars, fix: viaMcp.missing.fix } : { service: name, status: 'ready', via: 'mcp' });
+        out.optional.push(viaMcp.missing ? { service: name, status: 'missing', vars: viaMcp.missing.vars, fix: viaMcp.missing.fix } : { service: name, status: 'ready', via: 'mcp', confirmed: false });
         continue;
       }
       const absent = svc.fields.filter((f) => !env[f.key]).map((f) => f.key);

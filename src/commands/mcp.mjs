@@ -154,8 +154,9 @@ export default async function mcp({ args, flags, cwd }) {
   }
   if (sub === 'install') {
     const agents = args.slice(1).length ? args.slice(1) : Object.keys(MCP_AGENTS);
-    console.log(JSON.stringify({ ahrefs: installAhrefsMcpFor(cwd, agents), notion: installNotionMcpFor(cwd, agents) }, null, 2));
+    // One list, as before: the Ahrefs entries, then the Notion ones (marked server: 'notion').
+    console.log(JSON.stringify([...installAhrefsMcpFor(cwd, agents), ...installNotionMcpFor(cwd, agents).map((m) => ({ ...m, server: 'notion' }))], null, 2));
     return 0;
   }
-  throw new Error('Usage: cirg mcp ahrefs-header | install [claude cursor copilot codex gemini opencode] | env [--remove]');
+  throw new Error('Usage: cirg mcp ahrefs-header | install [claude cursor copilot codex gemini opencode] (adds Ahrefs, and Notion for claude, cursor, codex) | env [--remove]');
 }
