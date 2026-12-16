@@ -1,6 +1,6 @@
 # Video skill handoff
 
-**Status: unfinished.** The skill is marked unfinished in `SKILL.md`, the README and `templates/AGENTS.md`. It will be finished in a later PR; remove those markers then.
+**Status: ready for editors (2026-12-16).** The reel (captions, labels, music, swipes, steadying) and the story (approved script, ElevenLabs or Fish Audio voice-over, word-by-word subtitles, music ducked under the voice) are built and merged (#96 to #99). The "unfinished" markers are gone. The sections below are the history of how it got here; where an older section contradicts this one (for example "v1 is silent" or "story captions and voice-over: postponed"), this one wins. Still open: see "Next steps".
 
 Everything needed to continue `cirg-create-short-videos` on another computer. Written 2026-12-07. Decisions are in `CONTEXT.md` (terms) and [ADR 0014](adr/0014-video-engine-bundled-ffmpeg.md); this file is the status and the to-do list.
 
@@ -31,7 +31,7 @@ Examples the admin gave (Air Fryer Garlic Bread, both 1080x1920, 30fps): a 59s r
 
 ## Assumptions checked against real raw footage
 
-Written before any real footage existed. The first and second real runs below checked most of them (1080p, no rotation); the 4K/HEVC speed and rotated phone clips are still open:
+Written before any real footage existed. The first and second real runs below checked most of them (1080p, no rotation). 4K/HEVC speed and rotated phone clips were never checked and are not planned (all footage so far is 1080p).
 
 | Assumption | If wrong |
 | --- | --- |
@@ -113,8 +113,7 @@ Not yet tested on new raw footage: the admin will send a new recipe's raw clips 
 
 ## Next steps
 
-1. **Try footage that is still unchecked**: 4K or HEVC camera files (encode speed) and a rotated phone clip. Real 1080p footage has already gone through the whole flow twice (see the runs above).
-2. Decide how big the first real run is: edit `references/editing-rules.md` from what the admin says is wrong.
-3. **Story voice-over and subtitles (still open; reel captions are built).** Open decisions: who writes the caption and voice-over text (agent draft from the recipe draft plus the admin's approval was proposed, not decided); where the story voice comes from (text-to-speech with one fixed brand voice was proposed, not decided; it is unclear whether the example is a recording); caption look to copy (yellow bold step captions, small white labels for ingredients, word-by-word highlight on the story); end card ("For more recipes, visit our website" then COOKITREALGOOD.COM). Fonts: the brand fonts are already bundled for images (ADR 0013).
+1. **A full run of the finished flow on a new recipe's raw footage**, voice-over included, then fix `references/editing-rules.md` from what the editor says is wrong.
+2. **ElevenLabs key in setup.** The story voice-over needs `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` in `.env`, but the setup form and `cirg doctor` do not ask for or check them yet, so a missing key only shows when `voice` runs. `guides/START-HERE.md` tells editors to ask the team lead.
+3. **Subtitles for a recorded voice-over.** Only a generated voice-over gets subtitles; a recorded `voiceover.m4a` plays without them.
 4. Publish step-by-step images to WordPress (separate task, not part of the video skill).
-5. Add `cirg-create-short-videos` to `guides/START-HERE.md` and `cirg-setup` once the first real run works.
