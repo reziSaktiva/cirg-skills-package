@@ -1,6 +1,6 @@
 # Editing rules
 
-How the team cuts raw side and top footage into a reel and a story. The reel rules are taken from the team's ten published reels: nine legacy reels from different kinds of recipe and the Air Fryer Garlic Bread reel. Every reel's timeline is in `reel-examples.md`. The garlic bread reel sets the look: fonts, colours, logo and end card. The story rules come from the garlic bread story.
+How the team cuts raw side and top footage into a reel and a story. The reel rules are taken from the team's ten published reels: nine legacy reels from different kinds of recipe and the Air Fryer Garlic Bread reel. Every reel's timeline is in `reel-examples.md`. The garlic bread reel sets the look: fonts, colours, logo and end card. The story rules are taken the same way from the team's nine published stories, eight legacy stories and the garlic bread story; every story's timeline and script are in `story-examples.md`. The garlic bread story sets the story's look.
 
 ## Reel (up to 100s)
 
@@ -74,22 +74,40 @@ The last 4 to 7s, over the last plate shot: two step captions in turn, "For more
 
 ## Story (up to 30s)
 
-A separate, tighter cut with the same sections, copied from the team's garlic bread story. Aim for 29.5 to 29.95s; never over 30s.
+A separate, tighter cut of the same footage, with the reel's sections in the same order, timed to the approved voice-over. Open the closest story in `story-examples.md` first.
 
-| Section | Team's story | Shots |
+### Length
+
+**30s, never more.** Aim for 29.5 to 30s. The voice-over ends by about 27s, leaving about 3s for the plate and the end card. Three legacy stories run to 31.5 to 35.3s on a silent tail after the voice: that is the thing to avoid.
+
+### Script
+
+The voice-over is the only text that says the steps, so it is written like the stories in `story-examples.md`:
+
+- **Hook**: an opener that makes the viewer stay, with the recipe name in it, then one promise line. Copy the team's strongest openers: "Don't miss this air fryer garlic bread", "Easy way to make banana chips", "Start your day with oatmeal smoothies, and here's the recipe", "Gigi Hadid pasta, a creamy tomato pasta that blew up during 2020". The name alone ("Rosemary chicken.") is the weakest.
+- **Steps**: one short instruction per step, in cooking order, starting with the verb ("Cook the fettuccine pasta.", "Sear for 3 minutes per side."). A step whose ingredients the shots show one by one says "Add all the ingredients" ("Mix all the mentioned ingredients."), not the list; a step with only two or three ingredients may name them.
+- **Numbers**: the temperature once, in the recipe's unit, when there is a preheat ("Preheat the oven to 400 degrees Fahrenheit."); times and ranges as the recipe writes them ("Roast for 10 to 12 minutes."). Never invent one.
+- **Close**: a short line before the end card ("Enjoy!", "Serve warm.", "There you go!").
+- **Length**: 55 to 65 words, at about 2.5 words a second, so the voice ends by about 27s. The full recipe goes into 30s by dropping tips, doneness lines and garnish steps, never by talking faster.
+
+### Sections
+
+| Section | Length | Shots |
 | --- | --- | --- |
-| Hero | 0 to 4.5s | A hand taking a slice (crop sliding with the hand, `pan`), a close slice, then the hand-held plate shots (`steady`, cropped tight, one moving across the plate with `pan`), each 0.4 to 1.7s |
-| Preheat | 4.5 to 9s | The display, three jump cuts: temperature set, time set, the time showing |
-| Ingredients | 9 to 12.5s | Empty bowl, then one ingredient per cut, 0.5 to 0.7s each, each with its label |
-| Stir | 12.5 to 14.4s | The top camera, then a side shot of the mixture coming together |
-| Spread | 14.4 to 19s | Empty board, bare slice (label "Slices of French bread"), the spreading, the covered slice |
-| Basket | 19 to 22.4s | Four 0.5s jump cuts as the basket fills, then the basket pushed in |
-| Set the cook | 22.4 to 26.3s | The display: temperature, then the time and Start |
-| Ending | 26.3 to 30s | The plate from two or three angles, the crop sliding slowly; the end card on top |
+| Hero | 2.5 to 5s | The finished dish from the side camera, 2 or 3 shots: a fork or spoon lifting a bite (often the reel's last shot), a close shot, the garnish going on. Tripod shots stay as filmed; `steady` only a hand-held shot. The voice says the hook over it. Swipe into the first step. |
+| Preheat | 1 to 2.5s | Only for an appliance with a display or dial: the temperature set, then the time, cropped onto the dial or display. Never the empty oven: if the voice line runs longer than the dial shot, fill it with the ingredients laid out. |
+| Steps | the rest | Each step's best 1 or 2 shots, about 1s each: top camera for bowls and pans, side for the stir, the pour, the sear. Ingredients going in: empty bowl, then 0.3 to 0.6s jump cuts. |
+| Set the cook | 2.5 to 4.5s | Only for an appliance with a timer: the food in, the time set, a cut to the last seconds and "End", the food coming out. |
+| Empty beat | 0.3 to 0.8s | When the footage has one: the empty burner, board or slot. Swipe into the plate. |
+| Ending | 2 to 5s | The plate set down or from close, then **the hero's bite shot again** under the end card, when the footage has one, so the story loops back to its first frame. Otherwise the closest plate shot. |
 
-**Time each section to the voice-over.** The team starts a section a little before its words are spoken: preheat 0.5s before "Preheating", ingredients 1s before "Add", stir 0.5s before "Stir", spread 0.1s before "Spread", basket on "Place", set the cook and the ending on their words. Read the word times in `projects/<recipe>/videos/voiceover-<tool>.words.json`, move each section to start there, and stretch or shorten its shots to fill the gap to the next section (a display section keeps its shots and changes only the last one).
+**Time each section to the voice-over.** Each section starts on its words, at most 0.5s before them. Read the word times in `projects/<recipe>/videos/voiceover-<tool>.words.json`, move each section to start there, and let its shots run on to fill a pause before the next sentence. A wait the voice names ("Bake for about 30 minutes") gets the clock (`"style": "clock"`, about 1s) over the shot after the food goes in, as in the reel.
 
-Labels (style `label`, no `prefix`) go on the ingredient shots and the bare slice, as in the reel. No step captions: the subtitles say the steps. The end card is one step caption, "For more recipes, visit:\nCOOKITREALGOOD.COM", from 0.2s after the last spoken word (or 1s into the ending) to the end.
+### Text
+
+- **Subtitles** say the steps; no step captions.
+- **Labels** (style `label`, never a `prefix`) only on ingredients the voice does not name: the bowl filled under "Add all the ingredients" gets rim labels, or one-at-a-time labels when the bowl does not fit (see "Ingredient labels" above). An ingredient the voice names gets no label. A pasta that names every ingredient has none.
+- **End card**: the reel's end card, shortened: two step captions in turn, "For more recipes, visit:" from about 0.5s after the last spoken word for about 1s, then "COOKITREALGOOD.COM" with `"effect": "zoom-out"` to the end, at least 1.5s. Step captions draw in the same place, so the second starts where the first ends.
 
 ### Story subtitles
 
@@ -103,9 +121,31 @@ Labels (style `label`, no `prefix`) go on the ingredient shots and the bare slic
 
 ## Picture
 
-- **Steady only the hand-held shots**: the team steadies its hand-held hero shots of the finished dish (set `"steady": true` on those segments; it zooms in 8%) and leaves every tripod shot as filmed.
-- **Crop like the team**: tripod shots use the default centre crop. A hero shot may be cropped off-centre or tighter to frame the best part of the dish. The last plate shot may slide slowly across the plate: give it a `crop` and a `pan` (where the crop ends), about 300px over 4s.
-- **Framing**: footage that is not vertical is cropped to 9:16 around the centre. If the food or the hands would be cut off, set a `crop` on that segment around them.
+### Subject
+
+Every part of a reel or story has a **subject**: the thing the voice (story) or the step (reel) is about at that moment. It is the finished dish, an ingredient going in, how a tool or appliance is used (the dial being set, the tongs flipping), or the food at a stage (on the tray, out of the oven). Name the subject first, write it in the segment's `subject`, then pick the shot and crop that show it. `apply` refuses a segment without one; it does not check what the subject says, so keeping empty shots out is on you.
+
+- **No empty shots**: an empty oven, pan, tray or board has no subject and stays out. The one exception is the short empty beat before the plate (0.3 to 0.8s, `"subject": "empty beat"`).
+- **No matching shot**: when no clip shows the subject (no oven dial filmed, say), use the nearest shot that shows food: the ingredients laid out, the bowl, the dish. Tell the editor in one line which line had no matching shot, so they can reshoot or accept it.
+
+### Show the subject clearly
+
+A shot is used only when its subject is:
+
+1. **Big enough**: about a third of the vertical frame or more. If it is smaller, crop tighter, but no narrower than about 480px of a 1080p clip (a tighter crop goes soft).
+2. **Sharp**: in focus and without motion blur. Use the sharp moment of the clip.
+3. **Not blocked**: not hidden behind a hand, tongs or a glove for most of the shot.
+4. **Whole**: not cut off by the frame edge, unless it is a close-up on purpose.
+5. **Clear of the text**: in the middle of the frame, not under the subtitles or step text (lower third) or the labels and logo (top).
+6. **On screen long enough**: about 0.4s or more, so a pour or a flip is seen happening.
+
+**Crop onto the subject.** Landscape footage is cropped to 9:16 around the centre by default, which keeps only the middle 606px of a 1920x1080 clip. When the subject sits off-centre (an oven's dial at the right edge, a bowl at the left), set the segment's `crop` around it. The last plate shot may slide slowly across the plate: give it a `crop` and a `pan` (where the crop ends), about 300px over 4s.
+
+### No shake
+
+- **Steady every hand-held shot**: set `"steady": true` on any shot whose camera moves (it zooms in 8%), not only the hero, or use a still part of the clip. Tripod shots stay as filmed.
+- **No jolts between shots of one view**: two shots from the same camera framed a little apart (the camera nudged between takes, or two crops 100px apart) look like the camera shook at the cut. Cut between them only when the framing is exactly the same (the bowl jump cuts, where only the food changes) or clearly different (much tighter, or another angle). Otherwise use one of the two.
+- `apply` checks both and lists what it finds in each video's `shake`. Fix each in the plan and apply again, unless the move is meant.
 
 `apply` does these to every clip without being asked; nothing to set in the plan:
 

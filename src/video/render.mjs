@@ -286,3 +286,24 @@ export async function clipSheet(srcFile, clip, outFile, { scenes: findScenes = t
   const scenes = [...s.stderr.matchAll(/pts_time:(\d+(?:\.\d+)?)/g)].map((m) => Math.round(Number(m[1]) * 10) / 10);
   return { interval, scenes };
 }
+
+/**
+ * One picture from the middle of each segment of a finished video, 6 per row, so every part can be checked against its
+ * subject (the normal sheet's picture every 2s skips the short ones). Returns the parts in tile order.
+ */
+export async function partsSheet(videoFile, segments, outFile) {
+  let frame = 0;
+  const parts = segments.map((s, i) => {
+    const n = segmentFrames(s);
+    const mid = frame + Math.floor(n / 2);
+    frame += n;
+    return { tile: i, at: Math.round((mid / OUT.fps) * 100) / 100, frame: mid, subject: s.subject ?? null };
+  });
+  if (!parts.length) return [];
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+  const pick = parts.map((p) => `eq(n\\,${p.frame})`).join('+');
+  const rows = Math.ceil(parts.length / 6);
+  const r = await runFfmpeg(['-y', '-i', videoFile, '-an', '-vf', `select='${pick}',scale=180:-2,tile=6x${rows}`, '-frames:v', '1', '-q:v', '4', outFile]);
+  if (r.code !== 0) throw new Error(`Could not make the parts sheet for ${videoFile}`);
+  return parts.map(({ tile, at, subject }) => ({ tile, at, subject }));
+}

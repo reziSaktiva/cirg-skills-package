@@ -6,6 +6,7 @@ import path from 'node:path';
 import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
 import { buildPlan, findFootageFolders, listClips, listMusic, planDuration, recipeSlug, strayClipFolders, validatePlan } from '../src/video/plan.mjs';
 import { gammaFor, resolveCrop, segmentArgs, swipeFilter } from '../src/video/render.mjs';
+import { cameraMoves, isJolt } from '../src/video/shake.mjs';
 import video from '../src/commands/video.mjs';
 import { check } from '../src/commands/check.mjs';
 
@@ -106,26 +107,26 @@ test('validatePlan catches unknown clips, bad times, speed, crop and too-long vi
     outputs: { story: { maxSeconds: 30, segments: [] }, reel: { maxSeconds: 59, segments: [] } },
   };
   const bad = (seg, out = 'story') => { plan.outputs[out].segments = Array.isArray(seg) ? seg : [seg]; return validatePlan(plan); };
-  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5 }), []);
-  assert.match(bad({ angle: 'side', file: 'a.mp4', start: 0, end: 5 })[0], /not in the plan/);
-  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 5, end: 5 })[0], /start and end/);
-  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 11 })[0], /past the clip length/);
-  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, speed: 2 })[0], /normal speed/);
-  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, speed: 1 }), []);
-  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, steady: true }), []);
-  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, steady: 'yes' })[0], /steady/);
+  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5 }), []);
+  assert.match(bad({ angle: 'side', file: 'a.mp4', subject: 'food', start: 0, end: 5 })[0], /not in the plan/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', subject: 'food', start: 5, end: 5 })[0], /start and end/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 11 })[0], /past the clip length/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5, speed: 2 })[0], /normal speed/);
+  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5, speed: 1 }), []);
+  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5, steady: true }), []);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5, steady: 'yes' })[0], /steady/);
   const crop = { left: 0, top: 0, width: 540, height: 960 };
-  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, crop, pan: { left: 540, top: 960 } }), []);
-  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, pan: { left: 10, top: 0 } })[0], /pan needs a crop/);
-  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, crop, pan: { left: 600, top: 0 } })[0], /pan must keep/);
-  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, crop: { left: 0, top: 0, width: 2000, height: 100 } })[0], /crop/);
-  assert.match(bad({ angle: 'top', file: 'a.mp4', start: 0, end: 5, sound: 'on' })[0], /sound must be true or false/);
-  const seg = { angle: 'top', file: 'a.mp4', start: 0, end: 5 };
+  assert.deepEqual(bad({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5, crop, pan: { left: 540, top: 960 } }), []);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5, pan: { left: 10, top: 0 } })[0], /pan needs a crop/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5, crop, pan: { left: 600, top: 0 } })[0], /pan must keep/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5, crop: { left: 0, top: 0, width: 2000, height: 100 } })[0], /crop/);
+  assert.match(bad({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5, sound: 'on' })[0], /sound must be true or false/);
+  const seg = { angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5 };
   assert.deepEqual(bad([seg, { ...seg, transition: 'swipe' }]), []);
   assert.match(bad({ ...seg, transition: 'swipe' })[0], /first segment cannot swipe/);
   assert.match(bad([seg, { ...seg, transition: 'fade' }])[0], /transition must be "swipe"/);
   assert.match(bad([seg, { ...seg, end: 0.3, transition: 'swipe' }])[0], /at least 0.4s/);
-  const four = Array.from({ length: 4 }, () => ({ angle: 'top', file: 'a.mp4', start: 0, end: 10 }));
+  const four = Array.from({ length: 4 }, () => ({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 10 }));
   assert.match(bad(four)[0], /over the 30s limit/);
   assert.equal(planDuration(four), 40);
 });
@@ -146,9 +147,9 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   assert.equal(plan.clips.length, 2);
   plan.outputs.reel.segments = [
-    { angle: 'side', file: 'b1.mp4', start: 0, end: 2 },
-    { angle: 'top', file: 'a1.mp4', start: 1, end: 3 },
-    { angle: 'top', file: 'a1.mp4', start: 0, end: 2 },
+    { angle: 'side', file: 'b1.mp4', subject: 'food', start: 0, end: 2 },
+    { angle: 'top', file: 'a1.mp4', subject: 'food', start: 1, end: 3 },
+    { angle: 'top', file: 'a1.mp4', subject: 'food', start: 0, end: 2 },
   ];
   fs.writeFileSync(planFile, JSON.stringify(plan));
 
@@ -185,7 +186,7 @@ test('reel gets captions and music; story stays silent until it gets music', asy
   await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
   const planFile = planPath(cwd, 'r');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
-  const segs = [{ angle: 'side', file: 'a.mp4', start: 0, end: 2 }, { angle: 'top', file: 'b.mp4', start: 0, end: 2 }, { angle: 'side', file: 'a.mp4', start: 0, end: 1 }];
+  const segs = [{ angle: 'side', file: 'a.mp4', subject: 'food', start: 0, end: 2 }, { angle: 'top', file: 'b.mp4', subject: 'food', start: 0, end: 2 }, { angle: 'side', file: 'a.mp4', subject: 'food', start: 0, end: 1 }];
   plan.outputs.reel.segments = segs;
   plan.outputs.story.segments = segs;
   plan.outputs.reel.captions = [
@@ -228,7 +229,7 @@ test('story takes the voice-over from the footage folder and sound effects from 
   const planFile = planPath(cwd, 'soup');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   assert.equal(plan.outputs.story.voiceover, 'voiceover.m4a');
-  plan.outputs.story.segments = [{ angle: 'top', file: 'a.mp4', start: 0, end: 4 }];
+  plan.outputs.story.segments = [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 4 }];
   plan.outputs.story.sfx = [{ file: 'whoosh.m4a', at: 1.5 }];
   fs.writeFileSync(planFile, JSON.stringify(plan));
   const ap = await quiet(() => video({ args: ['apply', 'projects/soup'], flags: {}, cwd }));
@@ -250,7 +251,7 @@ test('story takes the voice-over from the footage folder and sound effects from 
 
 test('validatePlan checks sound effects and the voice-over', () => {
   const clips = [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1080, height: 1920 }];
-  const seg = [{ angle: 'top', file: 'a.mp4', start: 0, end: 4 }];
+  const seg = [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 4 }];
   assert.deepEqual(validatePlan({ clips, outputs: { story: { segments: seg, sfx: [{ file: 'pop.m4a', at: 1 }], voiceover: 'VO take 2.mov' } } }), []);
   const bad = validatePlan({ clips, outputs: { reel: { segments: seg, sfx: [{ file: 'boom.m4a', at: 1 }, { file: 'pop.m4a', at: 9 }], voiceover: 'voiceover.m4a' } } }).join(' | ');
   assert.match(bad, /sound effect 1: "boom.m4a" is not in/);
@@ -260,7 +261,7 @@ test('validatePlan checks sound effects and the voice-over', () => {
 
 test('validatePlan checks captions and music names', () => {
   const clips = [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1080, height: 1920 }];
-  const seg = [{ angle: 'top', file: 'a.mp4', start: 0, end: 4 }];
+  const seg = [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 4 }];
   const base = (o) => ({ clips, outputs: { reel: { segments: seg, ...o } } });
   assert.deepEqual(validatePlan(base({ captions: [{ start: 0, end: 2, text: 'Hi' }], music: listMusic()[0] })), []);
   const bad = validatePlan(base({ captions: [{ start: 3, end: 6, text: 'x' }, { start: 2, end: 1, text: 'y' }, { start: 0, end: 1, text: ' ' }, { start: 0, end: 1, text: 'z', prefix: 'Add' }], music: 'nope.m4a' })).join(' | ');
@@ -290,7 +291,7 @@ test('apply refuses a plan that is over the limit and renders nothing', async ()
   const planFile = planPath(cwd, 'r');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   plan.outputs.story.maxSeconds = 120; // editing the limit in the plan must not lift it
-  plan.outputs.story.segments = Array.from({ length: 8 }, () => ({ angle: 'top', file: 'a.mp4', start: 0, end: 4 }));
+  plan.outputs.story.segments = Array.from({ length: 8 }, () => ({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 4 }));
   fs.writeFileSync(planFile, JSON.stringify(plan));
   const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
   assert.equal(r.code, 1);
@@ -418,14 +419,14 @@ test('caption fonts come from fonts/ in the work folder, else the bundled Khula,
 
 test('the reel allows 100s, like the team\'s longest legacy reels', () => {
   const plan = { clips: [{ angle: 'top', file: 'a.mp4', duration: 60, width: 1080, height: 1920 }], outputs: { reel: { segments: [] } } };
-  plan.outputs.reel.segments = [{ angle: 'top', file: 'a.mp4', start: 0, end: 50 }, { angle: 'top', file: 'a.mp4', start: 0, end: 46 }];
+  plan.outputs.reel.segments = [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 50 }, { angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 46 }];
   assert.deepEqual(validatePlan(plan), []);
-  plan.outputs.reel.segments.push({ angle: 'top', file: 'a.mp4', start: 0, end: 5 });
+  plan.outputs.reel.segments.push({ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5 });
   assert.match(validatePlan(plan)[0], /over the 100s limit/);
 });
 
 test('validatePlan checks rim labels and clock icons', () => {
-  const plan = { clips: [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1080, height: 1920 }], outputs: { reel: { segments: [{ angle: 'top', file: 'a.mp4', start: 0, end: 10 }] } } };
+  const plan = { clips: [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1080, height: 1920 }], outputs: { reel: { segments: [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 10 }] } } };
   const bad = (c) => { plan.outputs.reel.captions = [c]; return validatePlan(plan); };
   const rim = { x: 540, y: 960, radius: 360, angle: -40 };
   assert.deepEqual(bad({ start: 0, end: 3, style: 'label', text: 'Lemon juice', rim }), []);
@@ -464,9 +465,9 @@ test('apply renders swipes, labels on a bowl rim and a clock icon', async () => 
   const planFile = planPath(cwd, 'r');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   plan.outputs.reel.segments = [
-    { angle: 'side', file: 'b.mp4', start: 0, end: 2 },
-    { angle: 'top', file: 'a.mp4', start: 0, end: 2, transition: 'swipe' },
-    { angle: 'side', file: 'b.mp4', start: 1, end: 3, transition: 'swipe' },
+    { angle: 'side', file: 'b.mp4', subject: 'food', start: 0, end: 2 },
+    { angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 2, transition: 'swipe' },
+    { angle: 'side', file: 'b.mp4', subject: 'food', start: 1, end: 3, transition: 'swipe' },
   ];
   plan.outputs.reel.captions = [
     { start: 2, end: 4, style: 'label', text: 'Lemon juice', rim: { x: 540, y: 960, radius: 380, angle: -35 } },
@@ -481,4 +482,78 @@ test('apply renders swipes, labels on a bowl rim and a clock icon', async () => 
   assert.equal(reel.hasAudio, false, 'clip sound stays muted without "sound": true');
   const srt = fs.readFileSync(path.join(cwd, 'output/r/videos/reel/v-1/assets/subtitles.srt'), 'utf8');
   assert.doesNotMatch(srt, /undefined/);
+  const fr = await quiet(() => video({ args: ['frames', planFile], flags: { rendered: true }, cwd }));
+  assert.equal(fr.code, 0, fr.out);
+  const finished = JSON.parse(fr.out)[0].clips.find((c) => c.parts);
+  assert.deepEqual(finished.parts.map((p) => [p.tile, p.subject]), [[0, 'food'], [1, 'food'], [2, 'food']]);
+  assert.ok(fs.existsSync(path.join(cwd, finished.partsSheet)), 'one picture per part');
+});
+
+test('validatePlan asks for the subject of every segment', () => {
+  const clips = [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1080, height: 1920 }];
+  const plan = (s) => ({ clips, outputs: { reel: { segments: [{ angle: 'top', file: 'a.mp4', start: 0, end: 2, ...s }] } } });
+  assert.match(validatePlan(plan({}))[0], /name its subject/);
+  assert.match(validatePlan(plan({ subject: '  ' }))[0], /name its subject/);
+  assert.deepEqual(validatePlan(plan({ subject: 'empty beat' })), []);
+});
+
+// A grey picture with detail everywhere (a seeded random pattern, smoothed a little), seen through a window at (ox, oy).
+function scene(w, h, ox = 0, oy = 0, seed = 7) {
+  const W = w + 80;
+  const H = h + 80;
+  const big = new Uint8Array(W * H);
+  let s = seed;
+  for (let i = 0; i < big.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; big[i] = (s >> 16) & 255; }
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const X = x + 40 + ox;
+    const Y = y + 40 + oy;
+    out[y * w + x] = (big[Y * W + X] + big[Y * W + X + 1] + big[(Y + 1) * W + X] + big[(Y + 1) * W + X + 1]) >> 2;
+  }
+  return out;
+}
+
+test('the shake check tells a moving camera from food moving in a still shot', () => {
+  const w = 160;
+  const h = 284;
+  // A tripod shot: the same view every look, with a block of "food" changing in the middle.
+  const still = Array.from({ length: 12 }, (_, i) => {
+    const f = scene(w, h);
+    const food = scene(w, h, 0, 0, 100 + i);
+    for (let y = 100; y < 190; y++) for (let x = 40; x < 120; x++) f[y * w + x] = food[y * w + x];
+    return f;
+  });
+  assert.equal(cameraMoves(still, w, h).moves, false);
+  // A hand-held shot: the whole view drifts a few pixels each look.
+  const handHeld = Array.from({ length: 12 }, (_, i) => scene(w, h, (i * 3) % 20 - 10, (i * 2) % 12 - 6));
+  assert.equal(cameraMoves(handHeld, w, h).moves, true);
+});
+
+test('the shake check flags a cut between the same view moved a little, not a jump cut or a new shot', () => {
+  const w = 160;
+  const h = 284;
+  const a = scene(w, h);
+  assert.equal(isJolt(a, scene(w, h, 24, 6), w, h).jolt, true, 'the same view moved: a jolt');
+  assert.equal(isJolt(a, scene(w, h), w, h).jolt, false, 'identical framing: a jump cut');
+  assert.equal(isJolt(a, scene(w, h).reverse(), w, h).jolt, false, 'another shot (the view turned round)');
+});
+
+test('apply warns when a cut jolts', async () => {
+  const cwd = tmp();
+  const file = path.join(cwd, 'f/r/side/a.mp4');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  await runFfmpeg(['-y', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30:duration=3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', file]);
+  await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
+  const planFile = planPath(cwd, 'r');
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  plan.outputs.reel.segments = [
+    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 0, end: 1, crop: { left: 400, top: 0, width: 404, height: 720 } },
+    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 1, end: 2, crop: { left: 460, top: 0, width: 404, height: 720 } },
+  ];
+  fs.writeFileSync(planFile, JSON.stringify(plan));
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel' }, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  const [r] = JSON.parse(ap.out);
+  assert.match(r.written[0].shake?.[0] ?? '', /segment 2 .*jolts/);
+  assert.match(r.fixShake, /reel/);
 });
