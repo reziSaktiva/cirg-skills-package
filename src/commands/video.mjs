@@ -136,8 +136,9 @@ async function checkShake(p, name, source) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-shake-'));
   try {
     return await shakeWarnings(p, name, source, tmp);
-  } catch {
-    return [];
+  } catch (e) {
+    console.error(`Shake check failed for ${name}: ${e.message}`);
+    return [`${name}: the shake check could not run (${e.message}), so shake was not checked.`];
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

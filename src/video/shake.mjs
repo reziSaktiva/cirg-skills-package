@@ -169,14 +169,14 @@ export async function shakeWarnings(plan, name, sourceRoot, tmpDir) {
     const tmp = path.join(tmpDir, `shake-${i}.raw`);
     const g = await greyFrames(src, s, clip, tmp);
     const at = `${name} segment ${i + 1} (${s.angle}/${s.file} ${s.start}-${s.end}s${s.subject ? `, ${s.subject}` : ''})`;
-    if (!s.steady && !s.pan) {
+    if (!s.steady) {
       const m = cameraMoves(g.frames, g.w, g.h);
       if (m.moves) warnings.push(`${at}: the camera moves in this shot (${Math.round(m.share * 100)}% of it). Set "steady": true, or use a still part of the clip.`);
     }
     const prev = ends[i - 1];
-    if (prev && s.transition !== 'swipe' && g.frames.length && prev.frame) {
+    if (prev && s.transition !== 'swipe' && g.frames.length && prev.frame && prev.w === g.w && prev.h === g.h) {
       const j = isJolt(prev.frame, g.frames[0], g.w, g.h);
-      if (j.jolt && prev.w === g.w && prev.h === g.h) {
+      if (j.jolt) {
         warnings.push(`${at}: the cut from segment ${i} jolts: it is the same view moved about ${Math.round(Math.max(Math.abs(j.dx), Math.abs(j.dy)) * 1080 / SHAKE.width)}px, so it looks like the camera shook. Use one of the two shots, frame them exactly alike, or make one clearly tighter.`);
       }
     }

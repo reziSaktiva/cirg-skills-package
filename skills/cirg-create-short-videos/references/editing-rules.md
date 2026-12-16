@@ -88,7 +88,7 @@ The voice-over is the only text that says the steps, so it is written like the s
 - **Steps**: one short instruction per step, in cooking order, starting with the verb ("Cook the fettuccine pasta.", "Sear for 3 minutes per side."). A step whose ingredients the shots show one by one says "Add all the ingredients" ("Mix all the mentioned ingredients."), not the list; a step with only two or three ingredients may name them.
 - **Numbers**: the temperature once, in the recipe's unit, when there is a preheat ("Preheat the oven to 400 degrees Fahrenheit."); times and ranges as the recipe writes them ("Roast for 10 to 12 minutes."). Never invent one.
 - **Close**: a short line before the end card ("Enjoy!", "Serve warm.", "There you go!").
-- **Length**: 55 to 75 words, at about 2.5 words a second. The full recipe goes into 30s by dropping tips, doneness lines and garnish steps, never by talking faster.
+- **Length**: 55 to 65 words, at about 2.5 words a second, so the voice ends by about 27s. The full recipe goes into 30s by dropping tips, doneness lines and garnish steps, never by talking faster.
 
 ### Sections
 
@@ -123,7 +123,7 @@ The voice-over is the only text that says the steps, so it is written like the s
 
 ### Subject
 
-Every part of a reel or story has a **subject**: the thing the voice (story) or the step (reel) is about at that moment. It is the finished dish, an ingredient going in, how a tool or appliance is used (the dial being set, the tongs flipping), or the food at a stage (on the tray, out of the oven). Name the subject first, write it in the segment's `subject`, then pick the shot and crop that show it. `apply` refuses a segment without one.
+Every part of a reel or story has a **subject**: the thing the voice (story) or the step (reel) is about at that moment. It is the finished dish, an ingredient going in, how a tool or appliance is used (the dial being set, the tongs flipping), or the food at a stage (on the tray, out of the oven). Name the subject first, write it in the segment's `subject`, then pick the shot and crop that show it. `apply` refuses a segment without one; it does not check what the subject says, so keeping empty shots out is on you.
 
 - **No empty shots**: an empty oven, pan, tray or board has no subject and stays out. The one exception is the short empty beat before the plate (0.3 to 0.8s, `"subject": "empty beat"`).
 - **No matching shot**: when no clip shows the subject (no oven dial filmed, say), use the nearest shot that shows food: the ingredients laid out, the bowl, the dish. Tell the editor in one line which line had no matching shot, so they can reshoot or accept it.
