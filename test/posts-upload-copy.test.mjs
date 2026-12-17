@@ -28,7 +28,17 @@ const setup = async (name = 'reel', opts = BIG) => {
   const flags = { found: writeFound(d), captions: writeCaptions(d, CAPTIONS) };
   return { d, flags, version: path.join(d, videoRel(name, 1)) };
 };
-const plan = (d, flags, limits) => capture(() => posts({ args: ['plan', RECIPE], flags, cwd: d, limits }));
+// The reel also has other targets (test/posts-networks.test.mjs), so a finished plan is narrowed to the Instagram Reel:
+// its posts, its refusals, and an exit code that follows them.
+const plan = async (d, flags, limits) => {
+  const r = await capture(() => posts({ args: ['plan', RECIPE], flags, cwd: d, limits }));
+  if (r.json?.step === 'post') {
+    r.json.posts = r.json.posts.filter((p) => p.target === 'instagram-reel');
+    r.json.refused = r.json.refused.filter((x) => x.target === 'instagram-reel');
+    r.code = r.json.refused.length ? 1 : 0;
+  }
+  return r;
+};
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const audioKbps = async (file) => Number((await runFfmpeg(['-i', file])).stderr.match(/Audio:.*?(\d+) kb\/s/)?.[1]);
 
