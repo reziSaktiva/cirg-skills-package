@@ -62,3 +62,13 @@ export default {
 ## Tests
 
 `test/posts-fixtures.mjs` builds a work folder with generated outputs and found files; use it, never a real render and never a real Buffer. It exports `workFolder`, `capture` (runs a command, returns `{ code, printed, json }`), `writeClip`, `writeImage`, `writeVideoVersion(d, 'reel', 2)`, `writeImageVersion`, `reelFolder`, `foundOf([...services])`, `channel`, `writeFound`, `writeCaptions`, and `lf`/`readLf` to compare text with CRLF turned into LF (checkouts on Windows may have CRLF). One test file per ticket, `test/posts-<topic>.test.mjs`, driving `posts({ args, flags, cwd, now, limits })`: pass `now` for time and `limits` for sizes.
+
+## Reel and story targets (#125)
+
+Targets `instagram-reel`, `tiktok`, `youtube-short`, `facebook-reel` (output `reel`) and `instagram-story`, `facebook-story` (output `story`). Each file holds its network's limits with their source. Shared helpers, each its own file: `caption.mjs` (`checkWords`: one text against a limit), `youtube-text.mjs` (title 100, description 5,000, no `<` `>`; the long-video target reuses it), `ai-label.mjs`, `cover.mjs`, `story.mjs`.
+
+- **Length**: `prepare/10-duration.mjs` probes each video and sets `upload.seconds`; `facebook-reel` returns `{ skip }` over 90 s, and the stories refuse over 60 s.
+- **Cover**: `cover.mjs` takes the middle of the first segment of `v-N/assets/cut-plan.json` (there is no "hero" field; the hero is the first shot of every reel and story). A version without that file gets no cover. It prints as `createPost.assets.videos[0].metadata.thumbnailOffset` in ms, only on `instagram-reel` and `tiktok`; the agent adds the uploaded file's ID to that entry. YouTube, Facebook and the stories take no frame.
+- **AI-generated label**: off. The editor's yes is `"aiGenerated": true` under the target in the captions file (read by `ai-label.mjs`); Instagram, TikTok and YouTube targets set `isAiGenerated`, the Facebook targets set nothing and say so in `summary`.
+- A story has no caption: its target builds no `text` and ignores any in the captions file.
+- Tests: `test/posts-networks.test.mjs`. `test/posts.test.mjs` narrows every plan to `instagram-reel`, since the reel now has four targets.
