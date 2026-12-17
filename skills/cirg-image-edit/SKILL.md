@@ -5,7 +5,7 @@ description: Turn an editor's recipe photos into the eight branded Cook It Real 
 
 # CIRG Image Edit
 
-The user is a content editor, not a developer: plain English, no raw JSON, command output, role names or tool names unless asked; explain any problem in one sentence with what to do. You look at the photos, choose the best one for each image and where to crop it. The `cirg images` command does the cropping, text and logo exactly the same way every time, and saves every image as a near-lossless JPEG so it keeps the quality of the raw photo. You never edit the original photos, never repaint or add anything to the food, Posting the finished pin and Instagram post is the job of `cirg-schedule-posts`, which you offer in Step 6 and which sends nothing until the editor says yes.
+The user is a content editor, not a developer: plain English, no raw JSON, command output, role names or tool names unless asked; explain any problem in one sentence with what to do. You look at the photos, choose the best one for each image and where to crop it. The `cirg images` command does the cropping, text and logo exactly the same way every time, and saves every image as a near-lossless JPEG so it keeps the quality of the raw photo. You never edit the original photos, never repaint or add anything to the food. Posting the finished pin and Instagram post is the job of `cirg-schedule-posts`, which you offer in Step 6 and which sends nothing until the editor says yes.
 
 The goal is that the editor gives a folder and gets finished images. Do the work yourself and ask only what is listed under "The only questions". Never stop on a warning: fix it, or finish and say what needs a look.
 
@@ -120,13 +120,7 @@ Then log it, once per recipe: `npm run cirg:log -- images projects/<recipe>`. It
 
 ## Step 6. Offer posting
 
-Right after Step 5, offer to post what was just approved, once per run: "Changing an image" and its new approval do not ask again in the same conversation, whatever the first answer was. Done when the editor has answered the question, or when you skipped it because posts is not READY or the run made nothing postable.
-
-1. Check readiness: run `npm run cirg:doctor -- --json --offline` and read the `skills` entry for `cirg-schedule-posts`. Posts is READY when that entry has `chosen` true and `ready` is true. (The command exits with an error when some other job is not ready; the entry is still printed, so read it anyway.) When it is not READY, ask no question and say nothing about posting.
-2. Work out what this run made and the editor approved: the Pinterest pin (`pinterest`) and the Instagram post (`instagram-post`), whichever were rendered. When it made neither, there is no question. Name only these, as "the Pinterest pin and the Instagram post", "the Pinterest pin" or "the Instagram post"; the other images are not part of this question.
-3. Ask: "Post these to social media?", naming them. Options: "Yes, make the drafts" (Recommended) and "Not now". Say in one sentence that the drafts only wait in Buffer and nothing goes live. In a bulk run ask once for all recipes, naming each recipe's outputs.
-4. "Not now": say "Ask me whenever you want them posted" and stop.
-5. "Yes, make the drafts": hand over to `cirg-schedule-posts` (open its `SKILL.md` and follow it from its Posting section) naming each recipe (its folder name) and the versions just approved, for example "garlic-bread: the Pinterest pin, version 2, and the Instagram post, version 1" (the `version` in the `apply` output). When the editor narrows it ("only the Pinterest pin"), hand over only that output.
+Right after Step 5, offer to post what was just approved, once per run ("Changing an image" and its new approval do not ask again in the same conversation), following `references/handover.md` in `cirg-schedule-posts` for the readiness check, the question and the hand-over. Name what this run made and the editor approved: the Pinterest pin (`pinterest`) and the Instagram post (`instagram-post`), whichever were rendered, as "the Pinterest pin and the Instagram post", "the Pinterest pin" or "the Instagram post"; the other images are not part of this question, and when the run made neither there is no question. Hand over each recipe and the `version` in the `apply` output, for example "garlic-bread: the Pinterest pin, version 2, and the Instagram post, version 1".
 
 ## Changing an image
 

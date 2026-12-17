@@ -75,12 +75,7 @@ On yes, log it: `npm run cirg:log -- add videos --title="<recipe name>" --type=f
 
 ## Step 8. Offer posting
 
-Right after the log line of Step 7, offer to post the video just approved, once per run: "Editing an existing video" and its new approval do not ask again, whatever the first answer was. Done when the editor has answered the question, or when you skipped it because posts is not READY, or because the editor stopped before approving.
-
-1. Check readiness: run `npm run cirg:doctor -- --json --offline` and read the `skills` entry for `cirg-schedule-posts`. Posts is READY when that entry has `chosen` true and `ready` is true. (The command exits with an error when some other job is not ready; the entry is still printed, so read it anyway.) When it is not READY, ask no question and say nothing about posting.
-2. Ask: "Post these to social media?", naming what was approved: "the full video". Options: "Yes, make the drafts" (Recommended) and "Not now". Say in one sentence that the draft only waits in Buffer as an unlisted YouTube test and nothing goes live.
-3. "Not now": say "Ask me whenever you want it posted" and stop.
-4. "Yes, make the drafts": hand over to `cirg-schedule-posts` (open its `SKILL.md` and follow it from its Posting section) naming the recipe (its folder name) and the version just approved, for example "garlic-bread: the full video, version 1" (the `v-N` of the file `apply` made).
+Right after the log line of Step 7, offer to post the video just approved, once per run ("Editing an existing video" and its new approval do not ask again), following `references/handover.md` in `cirg-schedule-posts` for the readiness check, the question and the hand-over. Skip it when the editor stopped before approving. Name "the full video", and say the draft only waits in Buffer as an unlisted YouTube test. Hand over the recipe and the `v-N` of the file `apply` made, for example "garlic-bread: the full video, version 1".
 
 ## Editing rules
 

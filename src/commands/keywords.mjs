@@ -8,7 +8,7 @@ import { buildRun, renderRun, splitBatch } from '../keywords/run.mjs';
 import { buildRelated, renderRelated } from '../keywords/related.mjs';
 import { buildRows, approvedRows, pushToNotion, saveRelated, renderSummary } from '../keywords/save.mjs';
 import { estimateUnits, relatedUnits, historyRange, COUNTRIES, normalizeKeyword, sendable, MAX_RELATED_SEEDS, RELATED_LIMIT } from '../keywords/rules.mjs';
-import { KEYWORD_RUNS } from '../paths.mjs';
+import { KEYWORD_RUNS, unix } from '../paths.mjs';
 
 const USAGE = 'Usage: cirg keywords check <list> | estimate <list> | run <list> <ahrefs.json> | related-estimate <list> | related <list> <ahrefs.json> | save <run.json> <decisions.json> | notion <run.json> <decisions.json> | related-save <picks.json> [add|replace] | related-notion <picks.json> [add|replace] | lookup <keyword>';
 
@@ -22,7 +22,7 @@ const tableUrl = (id) => `https://www.notion.so/${id}`;
 
 // Exit 5 = nothing written: read these rows with your Notion tools, save them to foundFile, then run the same command with --found=<foundFile>.
 function askToRead({ cwd, table, keywords, columns, foundFile }) {
-  out({ via: 'notion-mcp', step: 'read', table: tableUrl(table), foundFile: path.relative(cwd, foundFile).split(path.sep).join('/'), keywords, format: foundFormat({ keywords, columns }) });
+  out({ via: 'notion-mcp', step: 'read', table: tableUrl(table), foundFile: unix(path.relative(cwd, foundFile)), keywords, format: foundFormat({ keywords, columns }) });
   return 5;
 }
 const readText = (cwd, f) => fs.readFileSync(path.resolve(cwd, f), 'utf8');

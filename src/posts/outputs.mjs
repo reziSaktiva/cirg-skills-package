@@ -1,11 +1,11 @@
 // The finished outputs that can be posted, and where their newest version lives (ADR 0023). All five are defined here so a
-// later ticket adds a target file and never an output.
+// new target adds a file and never an output.
 //   reel, story, full  -> output/<recipe>/videos/<id>/v-N/<id>.mp4
 //   pinterest, instagram-post -> output/<recipe>/images/<id>/v-N/<id>.jpg
 // "story" here is the video; the 1080x1920 story image role is never posted.
 import fs from 'node:fs';
 import path from 'node:path';
-import { outputPath, latestVersion, versions } from '../paths.mjs';
+import { outputPath, latestVersion, versions, unix } from '../paths.mjs';
 
 export const OUTPUTS = {
   reel: { kind: 'video', folder: 'videos', ext: 'mp4', label: 'reel' },
@@ -14,8 +14,6 @@ export const OUTPUTS = {
   pinterest: { kind: 'image', folder: 'images', ext: 'jpg', label: 'Pinterest pin' },
   'instagram-post': { kind: 'image', folder: 'images', ext: 'jpg', label: 'Instagram post' },
 };
-
-const unix = (p) => p.split(path.sep).join('/');
 
 /**
  * The version of an output to post: the one asked for (a number) or the newest. Null when the recipe has none.

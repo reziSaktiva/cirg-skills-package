@@ -37,6 +37,16 @@ export async function capture(fn) {
   } finally { console.log = log; console.error = err; }
 }
 
+/**
+ * A finished plan seen as one target's: only its posts and refusals, and the exit code those give. Returns a new result and leaves
+ * `r` as it was. (`--outputs` cannot do this: the reel alone has four targets, and the file's captions are for one of them.)
+ */
+export function onlyTarget(r, target) {
+  if (r.json?.step !== 'post') return r;
+  const refused = r.json.refused.filter((x) => x.target === target);
+  return { ...r, code: refused.length ? 1 : 0, json: { ...r.json, posts: r.json.posts.filter((p) => p.target === target), refused } };
+}
+
 /** A small generated clip (a few seconds, tiny frame). noise: random pixels that do not compress, to make a file "big". */
 export async function writeClip(file, { w = 160, h = 284, secs = 2, rate = 10, noise = false, audio = true } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import posts from '../src/commands/posts.mjs';
 import { probe, runFfmpeg } from '../src/video/ffmpeg.mjs';
-import { RECIPE, capture, workFolder, writeVideoVersion, writeFound, writeCaptions, videoRel } from './posts-fixtures.mjs';
+import { RECIPE, capture, onlyTarget, workFolder, writeVideoVersion, writeFound, writeCaptions, videoRel } from './posts-fixtures.mjs';
 
 // A 4 s clip of random pixels: about 1.2 MB, which does not shrink by itself, so a lowered limit makes it "too big".
 const BIG = { secs: 4, rate: 15, noise: true };
@@ -19,17 +19,8 @@ const setup = async (name = 'reel', opts = BIG) => {
   const flags = { found: writeFound(d), captions: writeCaptions(d) };
   return { d, flags, version: path.join(d, videoRel(name, 1)) };
 };
-// The reel also has other targets (test/posts-networks.test.mjs), so a finished plan is narrowed to the Instagram Reel:
-// its posts, its refusals, and an exit code that follows them.
-const plan = async (d, flags, limits) => {
-  const r = await capture(() => posts({ args: ['plan', RECIPE], flags, cwd: d, limits }));
-  if (r.json?.step === 'post') {
-    r.json.posts = r.json.posts.filter((p) => p.target === 'instagram-reel');
-    r.json.refused = r.json.refused.filter((x) => x.target === 'instagram-reel');
-    r.code = r.json.refused.length ? 1 : 0;
-  }
-  return r;
-};
+// The reel also has other targets (test/posts-networks.test.mjs), so a finished plan is read as the Instagram Reel's alone.
+const plan = async (d, flags, limits) => onlyTarget(await capture(() => posts({ args: ['plan', RECIPE], flags, cwd: d, limits })), 'instagram-reel');
 const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const audioKbps = async (file) => Number((await runFfmpeg(['-i', file])).stderr.match(/Audio:.*?(\d+) kb\/s/)?.[1]);
 
@@ -90,6 +81,25 @@ test('a video whose copy cannot fit stops with a plain reason and no post', asyn
   assert.match(r.json.refused[0].reason, /even a smaller copy/i);
   assert.equal(sha(version), before);
   assert.deepEqual(fs.readdirSync(path.dirname(version)), ['reel.mp4'], 'no half-made copy is left behind');
+});
+
+test('no copy is made, or left behind, when nothing is going to be posted: a refusal or a duplicate warning', async () => {
+  const { d, flags, version } = await setup();
+  const folder = () => fs.readdirSync(path.dirname(version));
+  // Every reel target refuses: no approved words.
+  const none = await capture(() => posts({ args: ['plan', RECIPE], flags: { ...flags, captions: writeCaptions(d, {}) }, cwd: d, limits: { uploadBytes: LIMIT } }));
+  assert.equal(none.code, 1);
+  assert.deepEqual(folder(), ['reel.mp4']);
+  // The Instagram Reel was posted already, the rest still has no words: a warning and refusals only.
+  await capture(() => posts({ args: ['record', RECIPE], flags: { target: 'instagram-reel', channel: 'instagram-1', 'post-id': 'p-1', status: 'draft' }, cwd: d }));
+  const again = await capture(() => posts({ args: ['plan', RECIPE], flags: { found: flags.found, captions: writeCaptions(d, { 'instagram-reel': { text: 'Crispy garlic bread.' } }) }, cwd: d, limits: { uploadBytes: LIMIT } }));
+  assert.equal(again.json.needsYes.length, 1);
+  assert.deepEqual(again.json.posts, []);
+  assert.deepEqual(fs.readdirSync(path.dirname(version)).filter((f) => f !== 'buffer.json'), ['reel.mp4'], 'still no copy');
+  // A post that goes ahead gets its copy.
+  const go = await capture(() => posts({ args: ['plan', RECIPE], flags: { ...flags, again: 'instagram-reel' }, cwd: d, limits: { uploadBytes: LIMIT } }));
+  assert.equal(go.json.posts.length, 1, go.printed);
+  assert.ok(folder().includes('reel-upload.mp4'));
 });
 
 test('a video with no sound gets a copy with no sound', async () => {

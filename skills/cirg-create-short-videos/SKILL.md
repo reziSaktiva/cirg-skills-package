@@ -121,12 +121,7 @@ When the editor says yes, log it, once per video made: `npm run cirg:log -- add 
 
 ## Step 10. Offer posting
 
-Right after the log lines of Step 9, offer to post what was just approved, once per run: "Editing an existing video" and its new approval do not ask again, whatever the first answer was. Done when the editor has answered the question, or when you skipped it because posts is not READY.
-
-1. Check readiness: run `npm run cirg:doctor -- --json --offline` and read the `skills` entry for `cirg-schedule-posts`. Posts is READY when that entry has `chosen` true and `ready` is true. (The command exits with an error when some other job is not ready; the entry is still printed, so read it anyway.) When it is not READY, ask no question and say nothing about posting.
-2. Ask: "Post these to social media?", naming the videos approved in this run: "the reel and the story", "the reel" or "the story" (leave out a video that is partly done or failed). Options: "Yes, make the drafts" (Recommended) and "Not now". Say in one sentence that the drafts only wait in Buffer and nothing goes live.
-3. "Not now": say "Ask me whenever you want them posted" and stop.
-4. "Yes, make the drafts": hand over to `cirg-schedule-posts` (open its `SKILL.md` and follow it from its Posting section) naming the recipe (its folder name) and the versions just approved, for example "garlic-bread: the reel, version 2, and the story, version 1" (the `v-N` of each file `apply` made). When the editor narrows it ("only the reel", "just the story"), hand over only that output.
+Right after the log lines of Step 9, offer to post what was just approved, once per run ("Editing an existing video" and its new approval do not ask again), following `references/handover.md` in `cirg-schedule-posts` for the readiness check, the question and the hand-over. Name the videos approved in this run: "the reel and the story", "the reel" or "the story" (leave out a video that is partly done or failed). Hand over the recipe and the `v-N` of each file `apply` made, for example "garlic-bread: the reel, version 2, and the story, version 1".
 
 ## Editing an existing video
 

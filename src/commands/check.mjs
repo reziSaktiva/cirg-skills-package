@@ -4,7 +4,7 @@ import { loadEnv } from '../env.mjs';
 import { SERVICES, SKILL_SERVICES, SKILL_OPTIONAL_SERVICES, connectHint } from '../services.mjs';
 import { missingFonts } from '../images/text.mjs';
 import { readAgents } from '../chosen.mjs';
-import { MCP_AGENTS, BUFFER_MCP_AGENTS, hasAhrefsMcp, needsEnv, keyInFile, notionMcpAgents, bufferMcpAgents } from './mcp.mjs';
+import { MCP_AGENTS, BUFFER_MCP_AGENTS, USE_TIER_ONE_AGENT, agentKey, hasAhrefsMcp, needsEnv, keyInFile, notionMcpAgents, bufferMcpAgents } from './mcp.mjs';
 
 const REFERENCE_MAX_AGE_DAYS = 7;
 
@@ -48,9 +48,9 @@ export function bufferMcpStatus(cwd, { agents = readAgents(cwd) } = {}) {
   const found = bufferMcpAgents(cwd, agents);
   const issues = [];
   if (!found.length) {
-    const tierOne = (agents ?? []).some((a) => BUFFER_MCP_AGENTS[a === 'agents' ? 'codex' : a]);
+    const tierOne = (agents ?? []).some((a) => BUFFER_MCP_AGENTS[agentKey(a)]);
     issues.push(agents && !tierOne
-      ? { what: 'Posting needs Buffer in your agent, and your agent cannot use it', fix: 'Use Claude Code, Codex or Cursor for posting.' }
+      ? { what: 'Posting needs Buffer in your agent, and your agent cannot use it', fix: USE_TIER_ONE_AGENT }
       : { what: 'Buffer is not added to your agent', fix: 'npm run cirg:mcp -- buffer (your agent runs it), then quit and reopen the agent and sign in to Buffer.' });
   }
   return { agents: found, issues };

@@ -1,19 +1,19 @@
-// A video over Buffer's sign-in limit (100 MB, ADR 0030) is posted as an upload copy: <type>-upload.mp4 in the version's
-// folder, at most 95% of the limit (95 MB) with 128 kbps audio, which Instagram asks for. The version file is only read.
-// A copy already there that fits is reused. When even the smallest copy would not fit, this step refuses and no post is made.
-// Sets state.file, state.rel, state.name and state.bytes to the copy; 50-limit.mjs then checks the result.
+// An upload step (see README.md): runs only for an output that has a post to create, so a run that ends in a refusal or a
+// duplicate warning makes no copy. A video over Buffer's sign-in limit (100 MB, ADR 0030) is posted as an upload copy:
+// <type>-upload.mp4 in the version's folder, at most 95% of the limit (95 MB) with 128 kbps audio, which Instagram asks for.
+// The version file is only read. A copy already there that fits is reused. When even the smallest copy would not fit, this
+// step refuses and no post is made. Sets state.file, state.rel, state.name and state.bytes to the copy; 90-limit.mjs then
+// checks the result.
 import fs from 'node:fs';
 import path from 'node:path';
 import { probe, runFfmpeg } from '../../video/ffmpeg.mjs';
-import { UPLOAD_LIMIT_BYTES } from './50-limit.mjs';
+import { UPLOAD_LIMIT_BYTES, mb } from '../size.mjs';
+import { unix } from '../../paths.mjs';
 
 export const COPY_SHARE = 0.95;
 export const AUDIO_BPS = 128_000;
 const MIN_VIDEO_BPS = 150_000; // below this the picture is not worth posting
 const SAFETY = [0.93, 0.8, 0.65]; // share of the size budget given to the bitrate: encoders overshoot, containers add overhead
-
-const mb = (n) => { const v = n / 1e6; return v >= 10 ? String(Math.round(v)) : String(Math.round(v * 10) / 10); };
-const unix = (p) => p.split(path.sep).join('/');
 
 export default async function uploadCopy(state) {
   const { output, limits } = state;

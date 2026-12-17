@@ -9,11 +9,9 @@
 // A post goes out at once only through Buffer's "share now", which this command never prints.
 import { recipePosts } from '../history.mjs';
 import { saveRecord } from '../record.mjs';
-import { NEEDS, FORMAT, readFound } from '../found.mjs';
-import { parseWhen, checkZone, inZone, describe } from '../time.mjs';
-import { foundFile } from './plan.mjs';
-
-const out = (o) => console.log(JSON.stringify(o, null, 2));
+import { foundFile, readFor, readFound } from '../found.mjs';
+import { parseWhen, checkZone, inZone, describeTime } from '../time.mjs';
+import { out } from '../print.mjs';
 
 const ids = (flags) => {
   if (typeof flags.posts !== 'string' || !flags.posts.trim()) throw new Error('--posts needs the IDs of the posts the editor named, written as --posts=<post ID>,<post ID> (cirg posts list <recipe> shows them).');
@@ -65,8 +63,7 @@ export default async function schedule({ args, flags = {}, cwd, now = new Date()
 
   if (flags.at !== undefined && flags.found === undefined) {
     out({
-      via: 'buffer-mcp', step: 'read', recipe, read: [NEEDS.account, NEEDS.channels], foundFile: foundFile(recipe),
-      format: { account: FORMAT.account, channels: FORMAT.channels },
+      via: 'buffer-mcp', step: 'read', recipe, ...readFor(['account', 'channels']), foundFile: foundFile(recipe),
       next: `Save what you read to the found file, then run again with --found=${foundFile(recipe)} (a time is turned into the Buffer account's time zone).`,
     });
     return 5;
@@ -76,7 +73,7 @@ export default async function schedule({ args, flags = {}, cwd, now = new Date()
   if (flags.at !== undefined) {
     zone = checkZone(found.account?.timezone);
     due = parseWhen(flags.at, zone);
-    if (due.getTime() <= now.getTime()) throw new Error(`${describe(due, zone)} is already past. Choose a time in the future, or leave the time out to use Buffer's queue.`);
+    if (due.getTime() <= now.getTime()) throw new Error(`${describeTime(due, zone)} is already past. Choose a time in the future, or leave the time out to use Buffer's queue.`);
   }
 
   const refused = picked.map((p) => ({ p, reason: whyNot(p) })).filter((x) => x.reason)
@@ -88,7 +85,7 @@ export default async function schedule({ args, flags = {}, cwd, now = new Date()
     return {
       postId: p.postId, output: p.output, version: p.version, target: p.target, network: p.network, type: p.type,
       channelId: p.channelId, ...(channelName ? { channelName } : {}),
-      when: due ? describe(due, zone) : 'In Buffer\'s queue: the channel\'s next free slot',
+      when: due ? describeTime(due, zone) : 'In Buffer\'s queue: the channel\'s next free slot',
       ...(due ? { dueAt: editPost.dueAt } : {}),
       editPost,
       done: `npm run cirg:posts -- schedule ${recipe} --posts=${p.postId} --done --due=${due ? editPost.dueAt : '<the time Buffer gave the post, if it shows one>'}`,

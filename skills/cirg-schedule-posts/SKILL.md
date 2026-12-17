@@ -5,7 +5,7 @@ description: Post a Cook It Real Good editor's finished reel, story, full video 
 
 # CIRG Schedule Posts
 
-The user is a content editor, not a developer: plain English, no raw JSON, tool names or command output unless asked; explain any problem in one sentence with what to do. Posting goes through Buffer's own MCP server (`buffer`, added to the project by `cirg init`), which the editor signs in to once in their agent. There is no Buffer key and nothing secret to type.
+The user is a content editor, not a developer: speak plain English, describe each problem in one sentence with what to do, and show JSON, tool names or command output only when asked. Posting goes through Buffer's own MCP server (`buffer`, added to the project by `cirg init`), which the editor signs in to once in their agent. There is no Buffer key and nothing secret to type.
 
 Buffer is for drafts: create a draft for each output, and schedule one only after the editor has seen its text, channel and time and said "yes, schedule" for that post. A published post cannot be taken back, and one sign-in reaches every channel on the account, so leave Buffer's publish-now option (`shareNow`) and `delete_post` alone, and keep your agent's approval prompts for Buffer on.
 
@@ -20,6 +20,7 @@ Buffer is for drafts: create a draft for each output, and schedule one only afte
 | `references/reel-and-story.md` | The reel on TikTok, YouTube Shorts and Facebook Reels, the story on Instagram and Facebook: the captions and titles to approve, the AI label, the cover frame. |
 | `references/upload-copies.md` | A video over Buffer's 100 MB: the upload copy `cirg posts` makes, the note it prints, and what to say when even the copy is too big. |
 | `references/images.md` | The Instagram feed post and the Pinterest pin: limits, the board choice, the live article, how to write the title and description. |
+| `references/handover.md` | How a content skill offers posting after the editor approves its work: the readiness check, the question, the hand-over to this skill. Open it when you were handed over to, or to see what the editor was asked. |
 | `references/full-video.md` | The full video as an unlisted YouTube test: the title and description to approve, and when Buffer cannot post it, the title and description to paste in YouTube Studio and the `record` that names the route. |
 
 ## Step 1. Sign in and confirm
@@ -45,9 +46,13 @@ Say what happened in one sentence, then the one thing to do.
 | No `buffer` tools in your list | "Buffer is not loaded yet. Quit and reopen the agent, then try again." Still none: run Step 1.1. |
 | The browser page ends in an error, or the sign-in loops | "Buffer did not accept the sign-in. Sign in to buffer.com in your browser first, then try again." |
 | `get_account` says unauthorized or expired | "Your Buffer sign-in ran out. Let's sign in again." Repeat Step 1.2. |
-| The account is not the team's | "That is a different Buffer account. Sign out of it in your brow## Posting
+| The account is not the team's | "That is a different Buffer account. Sign out of it in your browser, and sign in with your work email." Repeat Step 1.2. |
+| You cannot reach any account, or they have none | "The team lead has to invite you to our Buffer team (guides/BUFFER-SETUP.md)." |
+| A later upload says the permission is missing | "Buffer needs you to sign in again to allow uploads." Repeat Step 1.2. |
 
-Posting needs Step 1 done. The flow is the same for every output; each network's own rules are in its file under `references/`. `cirg posts` prints a post for every output and network it can handle; for an output it prints no post for, say plainly that it is not ready yet and leave it out. Post nothing by hand with Buffer's tools.
+## Posting
+
+If the sign-in has not been confirmed in this conversation, do Step 1 first: reading the account is what confirms it. The flow is the same for every output; each network's own rules are in its file under `references/`. `cirg posts` prints a post for every network of the reel (Instagram Reel, TikTok, YouTube Short, Facebook Reel), the story (Instagram, Facebook), the full video, the Pinterest pin and the Instagram post, and you create posts in Buffer only from what it prints.
 
 ### Pick the versions
 
@@ -74,7 +79,7 @@ Done when the editor has said yes to every caption in chat and the captions file
 Done when the command exits 0 and prints a post for each network you asked for. Run `npm run cirg:posts -- plan <recipe> --found=<foundFile> --captions=<captionsFile>`.
 
 - Exit 1 with "refused": say each reason in one plain sentence and fix it (shorten the caption and ask the editor again, ask for the missing channel). Run again. Create nothing in Buffer until the run exits 0.
-- Exit 0: every post it prints is a draft with every value decided. Use its values exactly; do not add, change or leave out a setting, and do not use any Buffer option it did not print.
+- Exit 0: every post it prints is a draft with every value decided. Use its values exactly, with only the Buffer options it printed.
 - A skipped post comes with a note: pass the note on to the editor.
 
 ### Images: Instagram post and Pinterest pin

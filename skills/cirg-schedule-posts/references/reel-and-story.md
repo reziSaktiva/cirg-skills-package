@@ -51,7 +51,7 @@ When you attach the uploaded file in `assets`, build that video entry from the p
 
 ## Saving the captions
 
-One entry per target. A story alone needs a captions file too: save `{}`.
+One entry per target. A run of only stories needs no captions file; with a reel or any other output the file is needed, and an entry for each target that takes words.
 
 ```json
 {

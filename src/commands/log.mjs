@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PURPOSE_NAMES, ROLE_NAMES } from '../images/roles.mjs';
 import { latestImage, imageTypeDir } from './images.mjs';
+import { unix } from '../paths.mjs';
 
 // One log file per skill: logs/<skill>/log.md, one table row per run (per image or video for those two).
 // The code writes the rows so every run looks the same; the skill only passes the facts.
@@ -18,7 +19,6 @@ export function columns(skill) {
 
 const cell = (v) => String(v ?? '').replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim();
 const pad = (n) => String(n).padStart(2, '0');
-const slash = (p) => p.split(path.sep).join('/');
 
 export const logFile = (cwd, skill) => path.join(cwd, 'logs', skill, 'log.md');
 
@@ -66,7 +66,7 @@ function rowFromFlags(skill, flags, cwd) {
   const allowed = TYPED.includes(skill) ? STATUSES : STATUSES.filter((s) => s !== 'not made');
   if (!allowed.includes(status)) throw new Error(`--status must be one of: ${allowed.join(', ')}.`);
   const row = { title: text(flags, 'title', true), status, 'path results': text(flags, 'path', true), notes: text(flags, 'notes') };
-  if (path.isAbsolute(row['path results'])) row['path results'] = slash(path.relative(cwd, row['path results']));
+  if (path.isAbsolute(row['path results'])) row['path results'] = unix(path.relative(cwd, row['path results']));
   if (TYPED.includes(skill)) row.type = text(flags, 'type', true);
   else if (flags.type !== undefined) throw new Error(`--type is only for the images and videos logs.`);
   if (skill === 'keywords') {
@@ -93,7 +93,7 @@ export function imageRows(cwd, target, extraNotes = '', only = null) {
   if (!plan) throw new Error(`No crop-plan.json in ${target}. Give the recipe folder, like projects/<recipe>.`);
   const report = readJson(path.join(path.dirname(planFile), 'render-report.json')) ?? {};
   const title = plan.title || plan.recipe;
-  const rel = (f) => slash(path.relative(cwd, f));
+  const rel = (f) => unix(path.relative(cwd, f));
   return ROLE_NAMES.filter((r) => !only || only.includes(r)).map((role) => {
     const file = latestImage(cwd, plan.recipe, role);
     const base = { title, type: PURPOSE_NAMES[role] };
@@ -111,7 +111,7 @@ export default async function log({ args, flags, cwd }) {
   if (sub === 'add') {
     if (!LOG_SKILLS.includes(skill)) throw new Error(`Usage: cirg log add <${LOG_SKILLS.join('|')}> --title=... --status=... --path=...`);
     const file = appendRows(cwd, skill, [rowFromFlags(skill, flags, cwd)]);
-    console.log(JSON.stringify({ logged: 1, file: slash(path.relative(cwd, file)) }, null, 2));
+    console.log(JSON.stringify({ logged: 1, file: unix(path.relative(cwd, file)) }, null, 2));
     return 0;
   }
   if (sub === 'images') {
@@ -123,7 +123,7 @@ export default async function log({ args, flags, cwd }) {
     if (bad.length) throw new Error(`Unknown role(s): ${bad.join(', ')}. Known: ${ROLE_NAMES.join(', ')}`);
     const rows = imageRows(cwd, folder, text(flags, 'notes'), only);
     const file = appendRows(cwd, 'images', rows);
-    console.log(JSON.stringify({ logged: rows.length, notMade: rows.filter((r) => r.status === 'not made').length, file: slash(path.relative(cwd, file)) }, null, 2));
+    console.log(JSON.stringify({ logged: rows.length, notMade: rows.filter((r) => r.status === 'not made').length, file: unix(path.relative(cwd, file)) }, null, 2));
     return 0;
   }
   throw new Error('Usage: cirg log add <skill> --title=... --status=... --path=...  |  cirg log images <projects/recipe>');

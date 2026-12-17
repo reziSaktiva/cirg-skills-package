@@ -2,10 +2,9 @@
 //   cirg skills                 list each job skill and whether it is chosen
 //   cirg skills choose <jobs>   save the choice in cirg.json: keywords, recipe, images, videos, full-videos, posts (comma or space separated), or all
 import { JOB_SKILLS, readChosen, readAgents, resolveJobs, writeChosen, CONFIG_FILE } from '../chosen.mjs';
-import { installBufferMcpFor } from './mcp.mjs';
+import { installBufferMcpFor, USE_TIER_ONE_AGENT } from './mcp.mjs';
 
 const POSTS = 'cirg-schedule-posts';
-const TIER_ONE = 'Use Claude Code, Codex or Cursor for posting.';
 
 // `init` runs before the job question, so choosing posts adds Buffer's server here, for the agents already set up (ADR 0030).
 export function addBufferMcp(cwd) {
@@ -14,7 +13,7 @@ export function addBufferMcp(cwd) {
   if (changed.length) console.log(`Added the Buffer MCP to ${changed.map((m) => m.file).join(', ')} (the editor signs in to Buffer once in the agent; no secret). Quit and reopen the agent.`);
   const skipped = done.filter((m) => m.result === 'skipped');
   if (skipped.length) console.log(`Could not add the Buffer MCP to ${skipped.map((m) => m.file).join(', ')} (the file is not plain JSON or has its own MCP layout). Add it by hand: guides/BUFFER-SETUP.md.`);
-  if (!done.length) console.log(`Posting is not set up for the agent here. ${TIER_ONE}`);
+  if (!done.length) console.log(`Posting is not set up for the agent here. ${USE_TIER_ONE_AGENT}`);
 }
 
 export default async function skillsCommand({ args, cwd }) {

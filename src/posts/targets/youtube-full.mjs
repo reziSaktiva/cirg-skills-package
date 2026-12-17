@@ -6,10 +6,10 @@
 // Settings: category Howto & Style (26), not made for kids, the AI-generated label off unless asked. YouTube takes no cover
 // frame through Buffer. Title and description limits and "<" ">" are in youtube-text.mjs. The description is the post `text`.
 import { pickChannel } from '../found.mjs';
-import { checkYoutubeText } from '../youtube-text.mjs';
-import { askedAiLabel } from '../ai-label.mjs';
+import { checkYoutubeText, CATEGORY_HOWTO_AND_STYLE } from '../youtube-text.mjs';
+import { askedAiLabel, aiSummary } from '../ai-label.mjs';
 import { snippet } from '../caption.mjs';
-import { CATEGORY_HOWTO_AND_STYLE } from './youtube-short.mjs';
+import { draftPost } from '../draft.mjs';
 
 export default {
   id: 'youtube-full',
@@ -18,26 +18,20 @@ export default {
   type: 'regularVideo',
   needs: ['account', 'channels'],
   build({ found, captions }) {
-    const { channel, refuse } = pickChannel(found, 'youtube', 'YouTube');
+    const { channel, refuse } = pickChannel(found, 'youtube');
     if (refuse) return { refuse };
     const ai = askedAiLabel(captions, 'full video');
     if (ai.refuse) return { refuse: ai.refuse };
     const words = checkYoutubeText(captions, 'youtube-full');
     if (words.refuse) return { refuse: words.refuse };
-    return {
-      post: {
-        channelId: channel.id,
-        channelName: channel.name ?? null,
-        createPost: {
-          channelId: channel.id,
-          text: words.text,
-          saveToDraft: true,
-          metadata: {
-            youtube: { title: words.title, categoryId: CATEGORY_HOWTO_AND_STYLE, privacy: 'unlisted', madeForKids: false, type: 'regularVideo', isAiGenerated: ai.on },
-          },
-        },
-        summary: `Unlisted YouTube long-video test on ${channel.name ?? 'YouTube'}, titled "${snippet(words.title)}"${ai.on ? ', with the AI-generated label' : ''}`,
+    return draftPost({
+      channel,
+      network: 'youtube',
+      createPost: {
+        text: words.text,
+        metadata: { youtube: { title: words.title, categoryId: CATEGORY_HOWTO_AND_STYLE, privacy: 'unlisted', madeForKids: false, type: 'regularVideo', isAiGenerated: ai.on } },
       },
-    };
+      summary: (name) => `Unlisted YouTube long-video test on ${name}, titled "${snippet(words.title)}"${aiSummary(ai)}`,
+    });
   },
 };

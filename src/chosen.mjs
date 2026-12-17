@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { SKILL_SERVICES, SKILL_OPTIONAL_SERVICES } from './services.mjs';
+import { readJsonFile } from './json.mjs';
 
 export const CONFIG_FILE = 'cirg.json';
 export const JOB_SKILLS = Object.keys(SKILL_SERVICES);
@@ -28,7 +29,7 @@ export function resolveJobs(list) {
 
 export function readConfig(cwd) {
   try {
-    const cfg = JSON.parse(fs.readFileSync(path.join(cwd, CONFIG_FILE), 'utf8').replace(/^﻿/, ''));
+    const cfg = readJsonFile(path.join(cwd, CONFIG_FILE));
     return cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? cfg : {};
   } catch { return {}; }
 }

@@ -182,11 +182,12 @@ test('refused: a Facebook caption over 5,000 characters, a missing caption, a mi
 
 /** A work folder with a story (and its cut plan), the found file and, when given, the captions file. */
 async function storyWith({ captions = {}, found = foundOf(), secs, reel = false } = {}) {
+  // captions: null leaves out the captions file, as a run of only stories does.
   const d = workFolder();
   await writeVideoVersion(d, 'story', 1, secs ? { secs, rate: 5 } : undefined);
   writeCutPlan(d, 'story', 1, HERO);
   if (reel) await writeVideoVersion(d, 'reel', 1);
-  return { d, flags: { outputs: 'story', found: writeFound(d, found), captions: writeCaptions(d, captions) } };
+  return { d, flags: { outputs: 'story', found: writeFound(d, found), ...(captions === null ? {} : { captions: writeCaptions(d, captions) }) } };
 }
 const planStory = async (opts) => { const { d, flags } = await storyWith(opts); return plan(d, flags); };
 
@@ -221,6 +222,14 @@ test('story: no captions file entries are needed, but a missing channel is refus
   assert.deepEqual(r.json.posts.map((p) => p.target), ['instagram-story']);
   assert.equal(r.json.refused[0].target, 'facebook-story');
   assert.match(r.json.refused[0].reason, /no Facebook channel in the found file/);
+});
+
+test('story: a run of only stories needs no captions file; anything that needs a caption still does', async () => {
+  const r = await planStory({ captions: null });
+  assert.equal(r.code, 0, r.printed);
+  assert.deepEqual(r.json.posts.map((p) => p.target).sort(), ['facebook-story', 'instagram-story']);
+  const { d, flags } = await storyWith({ captions: null, reel: true });
+  await assert.rejects(() => plan(d, { ...flags, outputs: 'story,reel' }), /no captions file/i);
 });
 
 test('story: a story over 60 seconds is refused for both networks', async () => {

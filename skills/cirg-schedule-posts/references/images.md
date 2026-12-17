@@ -41,8 +41,12 @@ The pin links to the recipe's article, which `cirg posts` looks up on the public
 
 ## `createPost` it prints
 
-- Instagram feed: `saveToDraft: true`, `metadata.instagram` with `type` `post`, `shouldShareToFeed` `true`, `isAiGenerated` `false`.
+- Instagram feed: `saveToDraft: true`, `metadata.instagram` with `type` `post`, `shouldShareToFeed` `true`, `isAiGenerated` `false` unless the editor asked for the AI-generated label on this post (see below).
 - Pinterest: `text` is the description, `metadata.pinterest` has `boardServiceId`, `title` and `url`. Use them as printed. Upload the image from the post's `upload` as for any output.
+
+## The AI-generated label
+
+Off unless the editor asks for it on a post. Photos the team edited are real, so do not suggest it; if the editor asks, add `"aiGenerated": true` to that post's captions entry (`"instagram-post": { "text": "...", "aiGenerated": true }`), as `references/reel-and-story.md` describes for the video posts. The Instagram feed post takes it and prints `isAiGenerated: true`. Pinterest has no such flag through Buffer, so the pin ignores it.
 
 ## Writing the words
 

@@ -12,3 +12,12 @@ export function askedAiLabel(captions, label) {
 
 /** What a target without the flag says when the editor asked for it. */
 export const noAiLabelNote = (network) => ` (the editor asked for the AI-generated label, but ${network} has none through Buffer, so none is set)`;
+
+/**
+ * The end of a post's summary line for the label: nothing when it is off, "with the AI-generated label" when it is on, or the
+ * note that the network has none (`noFlagNetwork`, the network's name) when the editor asked on a network without it.
+ */
+export const aiSummary = (ai, noFlagNetwork) => {
+  if (!ai.on) return '';
+  return noFlagNetwork ? noAiLabelNote(noFlagNetwork) : ', with the AI-generated label';
+};

@@ -6,11 +6,17 @@ Run as `npm run cirg:posts -- <subcommand> <recipe> <flags>`. A flag with a valu
 
 | Command | Does |
 | --- | --- |
-| `plan <recipe> [--outputs=reel] [--versions=reel:2]` | Without `--found`: names the versions it will post and what to read from Buffer, exit 5. |
-| `plan <recipe> --found=<file> [--captions=<file>]` | Checks every value and prints the draft posts. Exit 0: all fine. Exit 1: something in `refused` must be fixed first. A plain error (no captions file, a bad found file) also exits 1. |
+| `plan <recipe> [--outputs=reel,story] [--versions=reel:2]` | Without `--found`: names the versions it will post and what to read from Buffer, exit 5. |
+| `plan <recipe> --found=<file> [--captions=<file>] [--again=<target>]` | Checks every value and prints the draft posts. Exit 0: all fine. Exit 1: something in `refused` must be fixed first. Exit 4: a version would go again to a channel it already went to (`needsYes`); run again with `--again=<target>` only after the editor's yes. A plain error (a bad found file, a missing captions file) also exits 1. |
 | `record <recipe> --target=<id> --post-id=<id> --channel=<id> [--status=draft] [--version=N] [--file=<name>] [--via=buffer] [--scheduled-at=<time>] [--notes=<text>]` | Writes the post into `buffer.json` of that version (the newest unless `--version`). The same `--post-id` again updates its entry. |
+| `schedule <recipe> --posts=<post IDs> [--at="<time>"] [--found=<file>]` | Prints the change that puts the named drafts in Buffer's queue, or at a named time. Exit 5: read the account first. Exit 1: a post cannot be scheduled, or the time is past. |
+| `schedule <recipe> --posts=<post IDs> --done [--due=<time>]` | After Buffer made the change: records the scheduled status and time. |
+| `list <recipe> [--status=scheduled]` | What was posted for the recipe and where each post stands, from the records. |
+| `board [--found=<file> --choose="<board name>"]` | Without flags: the saved default Pinterest board. With both: saves the board the editor picked. |
 
-Exit 5 means nothing was decided: read what it names, save the found file, run again.
+Exit 5 means nothing was decided: read what it names, save the found file, run again. Exit 4 means the editor must say yes first and nothing was printed to create for that post.
+
+Targets (the keys of the captions file and the values of `--target` and `--again`): `instagram-reel`, `tiktok`, `youtube-short` and `facebook-reel` (output `reel`); `instagram-story` and `facebook-story` (output `story`); `youtube-full` (output `full`); `instagram-post` and `pinterest` (the images of the same names). `--outputs` takes the outputs and `--versions` the output and a number, `reel:2`.
 
 ## Found file
 

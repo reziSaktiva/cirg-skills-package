@@ -74,6 +74,21 @@ test('without a found file: asks the agent to read the account, channels and Pin
   assert.equal(fs.existsSync(path.join(d, 'cirg.json')), false);
 });
 
+test('the AI-generated label on the Instagram feed post is off unless the editor asked for it, like the reel', async () => {
+  const flag = async (captions) => {
+    const { d, flags } = await folder({ images: ['instagram-post'], captions });
+    const r = await plan(d, flags);
+    return { r, label: r.json.posts?.[0]?.createPost.metadata.instagram.isAiGenerated };
+  };
+  assert.equal((await flag(CAPTIONS)).label, false);
+  const on = await flag({ ...CAPTIONS, 'instagram-post': { ...CAPTIONS['instagram-post'], aiGenerated: true } });
+  assert.equal(on.label, true);
+  assert.match(on.r.json.posts[0].summary, /AI-generated label/);
+  const bad = await flag({ ...CAPTIONS, 'instagram-post': { ...CAPTIONS['instagram-post'], aiGenerated: 'yes' } });
+  assert.equal(bad.r.code, 1);
+  assert.match(bad.r.json.refused[0].reason, /aiGenerated.*true or false/);
+});
+
 test('no default board: the Pinterest post is refused with the board names to ask the editor, other posts still print', async () => {
   const { d, flags } = await folder();
   const r = await plan(d, flags, site());
@@ -84,6 +99,21 @@ test('no default board: the Pinterest post is refused with the board names to as
   assert.match(refusal.reason, /Bread and baking/);
   assert.match(refusal.reason, /cirg:posts -- board/);
   assert.equal(fs.existsSync(path.join(d, 'cirg.json')), false, 'planning never saves a choice');
+});
+
+test('the article is not live and no board is saved yet: the pin waits first, the board question comes when it can be posted', async () => {
+  const { d, flags } = await folder();
+  const waiting = await plan(d, flags, site({}));
+  assert.equal(waiting.code, 0, waiting.printed);
+  assert.deepEqual(waiting.json.posts.map((p) => p.target), ['instagram-post']);
+  assert.deepEqual(waiting.json.refused, []);
+  assert.match(waiting.json.skipped[0].note, /not live yet/);
+  const offline = await plan(d, flags, { fetchFn: async () => { throw new Error('offline'); } });
+  assert.equal(offline.code, 0);
+  assert.match(offline.json.skipped[0].note, /could not check the site/i);
+  const live = await plan(d, flags, site());
+  assert.equal(live.code, 1, 'once the article is live the missing board is the thing to fix');
+  assert.match(live.json.refused[0].reason, /No default Pinterest board/);
 });
 
 test('the editor\'s board is saved in cirg.json, keeps the other keys, and the next run reuses it', async () => {
