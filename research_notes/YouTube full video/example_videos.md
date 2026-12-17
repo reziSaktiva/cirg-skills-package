@@ -61,3 +61,52 @@ About one cut every 4 to 6 seconds, and hard cuts throughout (no swipes seen). M
 - Each script row needs: the section, the recipe step it covers, what must be visible (the subject), the camera (top or side), and a target length. The caption text (ingredient + amount, the step) belongs in the script now, even though text is added to the video later, because it also decides which moment of the footage is used.
 - The ingredient rows can map to one continuous top take, so the script must allow one shot to cover several rows.
 - A typical result is 2 to 3 minutes with 20 to 40 shots.
+
+## Measured for version two: music and captions (2026-12-17)
+
+Measured on the target-style videos with ffmpeg (`ebur128` over the whole file and once a second, spectrograms) and frame by frame at 59.94 fps. Pixel values are at 1920x1080, from Glazed Carrots and Air Fryer Meatballs. These numbers are the basis for ADR 0031.
+
+### Music
+
+| Video | Integrated loudness | LRA |
+| --- | --- | --- |
+| Air Fryer Meatballs | −8.4 LUFS | 3.6 |
+| Air Fryer Chicken Drumsticks | −10.2 LUFS | 4.5 |
+| Savory Shrimp Fried Rice | −12.1 LUFS | 8.3 |
+| Chicken Florentine | −10.1 LUFS | 3.9 |
+| Glazed Carrots | −10.1 LUFS | 3.8 |
+
+- **A song throughout.** Momentary loudness stays at −7 to −11 LUFS from 1 s to the end, through the hero, the waits and the countdowns. It dips only at song-section changes and at the final fade-out.
+- **It is music, not kitchen sound.** The spectrograms show steady note lines, a beat about every 0.4 s and arrangement changes. Cuts cause no change in the sound.
+- **No clip sound is heard under the music.**
+- **For comparison:**
+  - Our clip-sound-only Glazed Carrots full video (v-3) averages about −25 LUFS.
+  - The reel's music default is −24 LUFS.
+  - The older-style Miso Salmon is −22.6 LUFS.
+
+### Caption look
+
+- **Font:** a hand-drawn, rounded, all-caps display font, probably from CapCut. None of the package's fonts matches it.
+- **Colour:** pure white with a soft, blurred grey or black drop shadow, offset down and to the right. No outline and no box.
+- **Size:** cap height about 46 to 48 px. A line with a comma or descender spans 54 px.
+- **Position:** left-aligned, with the left edge at x = 110. The first line's caps start at y = 82 to 86.
+- **Lines:** 94 px between line tops (83, 177, 271). Up to 3 lines, with the widest about 1,500 to 1,630 px (a right margin of 185 px or more). Lines wrap at natural phrase breaks.
+- **Animation:** opacity only, with no movement or scaling.
+  - The fade-in starts at the cut and lasts about 20 to 24 frames (0.35 to 0.4 s).
+  - The fade-out lasts about 10 to 12 frames (0.2 s) and ends at the next cut.
+
+### Caption wording and timing
+
+- **Wording:** the recipe's text word for word, in all caps, with the full stop and the amounts as written. Examples: "15 G UNSALTED BUTTER, MELTED", "220°C", "165°F (74°C)", "CONTINUE ROASTING FOR ANOTHER 10-12 MINUTES, OR UNTIL THE CARROTS ARE TENDER AND THE EDGES ARE CARAMELIZED."
+- **How long each caption stays:**
+  - Ingredients: 1.5 to 3 s each, back to back in one top take.
+  - Steps: 4 to 9 s each.
+- **Shots without a caption:**
+  - The opening hero, which has the title card instead.
+  - Often the mixing, tray and countdown-end shots.
+- **The garnish caption** sits over the plated dish in the final hero (Glazed Carrots, 97 to 105 s).
+
+### Music track lengths
+
+- Of the bundled tracks in `skills/cirg-create-short-videos/assets/music/`, 22 non-Christmas tracks run at least 2:10.
+- Only 5 run at least 3:30: babalawo, i-love-you-more, never-letting-go, say-everything and you-give.
