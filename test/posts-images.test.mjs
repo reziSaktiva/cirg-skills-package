@@ -101,6 +101,21 @@ test('no default board: the Pinterest post is refused with the board names to as
   assert.equal(fs.existsSync(path.join(d, 'cirg.json')), false, 'planning never saves a choice');
 });
 
+test('the article is not live and no board is saved yet: the pin waits first, the board question comes when it can be posted', async () => {
+  const { d, flags } = await folder();
+  const waiting = await plan(d, flags, site({}));
+  assert.equal(waiting.code, 0, waiting.printed);
+  assert.deepEqual(waiting.json.posts.map((p) => p.target), ['instagram-post']);
+  assert.deepEqual(waiting.json.refused, []);
+  assert.match(waiting.json.skipped[0].note, /not live yet/);
+  const offline = await plan(d, flags, { fetchFn: async () => { throw new Error('offline'); } });
+  assert.equal(offline.code, 0);
+  assert.match(offline.json.skipped[0].note, /could not check the site/i);
+  const live = await plan(d, flags, site());
+  assert.equal(live.code, 1, 'once the article is live the missing board is the thing to fix');
+  assert.match(live.json.refused[0].reason, /No default Pinterest board/);
+});
+
 test('the editor\'s board is saved in cirg.json, keeps the other keys, and the next run reuses it', async () => {
   const { d, flags } = await folder();
   fs.writeFileSync(path.join(d, 'cirg.json'), JSON.stringify({ skills: ['cirg-schedule-posts'], agents: ['claude'] }));
