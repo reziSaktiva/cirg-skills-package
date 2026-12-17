@@ -26,7 +26,7 @@ export function resolveJobs(list) {
   return JOB_SKILLS.filter((s) => out.includes(s)); // registry order, no duplicates
 }
 
-function readConfig(cwd) {
+export function readConfig(cwd) {
   try {
     const cfg = JSON.parse(fs.readFileSync(path.join(cwd, CONFIG_FILE), 'utf8').replace(/^﻿/, ''));
     return cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? cfg : {};
