@@ -190,7 +190,7 @@ export function copyGuides(cwd) {
 // The work folders (ADR 0023): footage/ (raw, only read), projects/ (working files) and output/ (finished work).
 // footage/ and output/ get a README so editors see what goes where; output/README.md is built from each skill's
 // output-README.md. Never overwrites a README that is already there.
-export const OUTPUT_SKILLS = ['cirg-keyword-research', 'cirg-create-recipe-draft', 'cirg-image-edit', 'cirg-create-short-videos'];
+export const OUTPUT_SKILLS = ['cirg-keyword-research', 'cirg-create-recipe-draft', 'cirg-image-edit', 'cirg-create-short-videos', 'cirg-create-full-videos'];
 
 const OUTPUT_INTRO = `# Your work
 

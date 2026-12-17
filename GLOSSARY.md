@@ -1,4 +1,4 @@
-# Context: CIRG admin skills
+# Glossary: CIRG admin skills
 
 Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 
@@ -9,7 +9,7 @@ Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 - **Agent**: the AI coding app the editor talks to, such as Claude Code, Codex or Cursor. **Tier 1** agents (Claude Code, Codex, Cursor) are smoke-tested every release; **Tier 2** agents (Gemini CLI, Copilot in VS Code, OpenCode, Windsurf, Amp) are supported from their docs (ADR 0024).
 - **Host app**: an app that runs agents for the editor, such as T3 Code, Conductor or Claude Squad. It is not an agent: setup installs for the agent inside it.
 - **Work folder**: the editor's (initially empty) folder where skills are installed and the agent is opened. One per editor; holds `.env`, `cirg.json` and their work.
-- **Job**: one kind of work an editor does: keyword research, recipe drafts, images from photos, short videos. Each job is one skill.
+- **Job**: one kind of work an editor does: keyword research, recipe drafts, images from photos, short videos, full videos, posts. Each job is one skill.
 - **Chosen skills**: the jobs an editor said they do, saved in `cirg.json`. Setup is done when every chosen skill is READY (ADR 0025).
 - **`.env`**: per-editor credentials and IDs, in the work folder, gitignored. Written by `cirg auth --watch` (or `--paste`); the agent never reads it.
 - **Link index**: internal-link list generated at runtime from the WordPress API (replaces `build-link-index.py`).
@@ -26,9 +26,16 @@ Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 - **Angle**: one of the two cameras, `side` or `top`. Both record the same moment, so a cut can switch angle without changing the moment.
 - **Clip**: one raw video file inside an angle folder.
 - **Cut plan**: the agent's per-video choice of which clip, start and end second, and angle, in order, saved as a reviewable file and applied exactly by `cirg video`. Dead moments (waiting, no hands in frame, repeated takes) are left out; long waits are cut to the timer's last seconds, never sped up.
-- **Reel**: the long vertical video for Reels/TikTok, at most 100s: about 8s of hero, about 3.5s per step caption, then the ending. Music only, cut like the team's published reels (`references/reel-examples.md`). Made from the same raw footage as the story, with a separate cut plan.
+- **Reel**: the long vertical video for Reels/TikTok, at most 100s: about 8s of hero, about 3.5s per step caption, then the ending. Music only, cut like the team's published reels (`references/reel-examples.md`). Made from the same raw footage as the story and the full video, with its own segments in the same cut plan.
 - **Story**: the short vertical video for Instagram/Facebook stories, at most 30s, cut to its voice-over. Stricter cuts than the reel.
-- **`output/<recipe>/videos/<reel|story>/v-N/`**: where `reel.mp4` and `story.mp4` are written (H.264, 1080x1920, 30fps), one folder per version.
+- **Full video**: the horizontal recipe video for YouTube, 2 to 3 minutes (up to about 3:30 for many steps), made from the same raw footage as the reel and story, cut to an approved **script**. In order: hero, preheat, ingredients and prep, steps, cook/wait, finish and plate, final hero. No separate ingredient line-up: each ingredient shows as it goes in. Captioned in the recipe's own words, with music in place of the **clip sound** (ADR 0031). _Avoid_: YouTube video, long video, long-form.
+- **Caption**: on-screen text taken from the approved **script**. On the reel, short step captions and ingredient labels; on the **full video**, the recipe's own words (each ingredient with its amount, each step) top-left. Not the same as subtitles, which show a voice-over word by word, or a post caption, the text that goes with a **post**.
+- **Clip sound**: the raw clips' own sound (sizzle, clinks), kept low and even. A video gets only clip sound when it has no music; on the full video music replaces it.
+- **Script**: the editor-approved map of a video, one row per section or recipe step: what we see (the shots wanted and their camera), seconds, and, when they apply, on-screen text, narration and sound. Written from the recipe before the footage is looked at; the cut plan turns it into shots.
+- **`output/<recipe>/videos/<reel|story>/v-N/`**: where `reel.mp4` and `story.mp4` are written (H.264, 1080x1920, 30fps), one folder per version. The **full video** goes to `output/<recipe>/videos/full/v-N/full.mp4` (1920x1080, at the footage's 59.94fps).
+- **Channel**: one social account connected to the team's Buffer account (Instagram, Facebook Page, TikTok, YouTube, Pinterest). Connected once by the team lead, or by the channel's owner for YouTube.
+- **Post**: one finished output version (a reel, story, full video or image) going to one **channel** through Buffer, with its caption and settings. A post is a draft until the editor says "yes, schedule" for it; it is never published at once. _Avoid_: upload (that is only sending the file to Buffer), publish (that is the network putting it live).
+- **Upload copy**: a smaller copy of a finished video made only for posting (lower video bitrate, 128 kbps audio), so it fits Buffer's 100 MB sign-in limit. Kept beside the version it was made from; the version itself never changes.
 - **Doctor**: `cirg doctor`, the one readiness check. Gives READY or NOT READY per skill, each problem with one fix. Never prints secret values.
 - **`AGENTS.md`**: the instructions file every agent reads in the working folder (secrets rules, run the doctor first). Platforms that do not read it get a pointer file (`CLAUDE.md`, `GEMINI.md`, and so on) holding a marked `cirg` block.
 - **Keys form**: the widget, saved HTML file or local page (`cirg auth --serve`, ADR 0021) where the editor types keys. It sends nothing to the chat: Save puts the keys on the clipboard and `cirg auth --watch` (or `--paste`) reads it, writes `.env` and clears it, or, on the local page, posts them to the `--serve` process, which writes `.env`; the doctor checks the keys next. The agent sees only ✓ or ✗.

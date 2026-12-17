@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { probe, runFfmpeg } from './ffmpeg.mjs';
-import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUT, OUTPUTS, SWIPE_SECONDS, keepsSound } from './plan.mjs';
+import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUTPUTS, SWIPE_SECONDS, keepsSound, rateOf, needsSideBars, screenScale } from './plan.mjs';
 import { renderCaption, renderClock } from './captions.mjs';
 import { renderLogo } from './logo.mjs';
 import { STEADY, detectMotion, needsSteadying, shakeOf, steadiestStart, steadySettings, transformFilter } from './steady.mjs';
@@ -12,17 +12,31 @@ export const ZOOM_OUT = { from: 1.3, seconds: 1 };
 
 const even = (n) => Math.max(2, Math.floor(n / 2) * 2);
 
-/** The picture area to keep: the given crop, or the largest centred 9:16 area. */
-export function resolveCrop(crop, width, height) {
+/** The picture area to keep: the given crop, or the largest centred area with the shape of `frame` (an output; default the reel's, 9:16). */
+export function resolveCrop(crop, width, height, frame = OUTPUTS.reel) {
   if (crop) return { left: Math.round(crop.left), top: Math.round(crop.top), width: even(crop.width), height: even(crop.height) };
-  const target = OUT.width / OUT.height;
+  if (frame.width > frame.height && height > width) return { left: 0, top: 0, width: even(width), height: even(height) }; // vertical clip in a landscape video: kept whole (see sideBars)
+  const target = frame.width / frame.height;
   const w = width / height > target ? even(height * target) : even(width);
   const h = width / height > target ? even(height) : even(width / target);
   return { left: Math.floor((width - w) / 2), top: Math.floor((height - h) / 2), width: w, height: h };
 }
 
+/**
+ * A vertical picture in a landscape video (full) is shown whole, centred over a blurred, enlarged copy of itself,
+ * instead of a thin cropped strip. `area` is the part of the clip being shown (resolveCrop); a crop narrower than 16:9 is fitted whole the same way.
+ */
+export { needsSideBars };
+export function sideBarsFilter(frame) {
+  const bw = Math.round(frame.width / 4), bh = Math.round(frame.height / 4);
+  return [`split=2[sb_a][sb_b]`,
+    `[sb_a]scale=${bw}:${bh}:force_original_aspect_ratio=increase,crop=${bw}:${bh},boxblur=10:3,scale=${frame.width}:${frame.height}[sb_bg]`,
+    `[sb_b]scale=${frame.width}:${frame.height}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos[sb_fg]`,
+    `[sb_bg][sb_fg]overlay=(W-w)/2:(H-h)/2`].join(';');
+}
+
 /** Whole frames only, rounded down, so a part is never longer than planned and the joined video stays under its cap. */
-export const segmentFrames = (seg) => Math.max(1, Math.floor((seg.end - seg.start) * OUT.fps + 1e-6));
+export const segmentFrames = (seg, frame = OUTPUTS.reel) => Math.max(1, Math.floor((seg.end - seg.start) * frame.fps + 1e-6));
 
 // The team's look, on every part: a little more contrast and colour and a light sharpen, so the food reads clearly.
 // The brightness part is automatic: gammaFor() lifts a dim part and tones down a bright one, within these bounds, so
@@ -40,8 +54,8 @@ export function gammaFor(yavg) {
  * The crop of one part. With `pan` ({ left, top }: where the crop ends), the crop slides there in a straight line over
  * the part, like the team's slow move across the plate at the end of the reel.
  */
-export function cropFilter(seg, clip) {
-  const c = resolveCrop(seg.crop, clip.width, clip.height);
+export function cropFilter(seg, clip, frame = OUTPUTS.reel) {
+  const c = resolveCrop(seg.crop, clip.width, clip.height, frame);
   if (!seg.pan) return `crop=${c.width}:${c.height}:${c.left}:${c.top}`;
   const d = seg.end - seg.start;
   const at = (a, b) => (a === b ? String(a) : `'${a}+(${b - a})*min(1\\,t/${d})'`);
@@ -57,18 +71,18 @@ export const SWIPE = { blur: 40 };
  * The filters that slide a part in (`swipeIn`: the segment says transition "swipe") and/or out (`swipeOut`: the next
  * segment does) over `seconds` (the part's length). Empty when it does neither.
  */
-export function swipeFilter(seconds, { swipeIn = false, swipeOut = false } = {}) {
+export function swipeFilter(seconds, { swipeIn = false, swipeOut = false } = {}, frame = OUTPUTS.reel) {
   if (!swipeIn && !swipeOut) return [];
-  const W = OUT.width;
+  const W = frame.width;
   const D = SWIPE_SECONDS;
   const leave = Math.round((seconds - D) * 1000) / 1000;
-  const out = Math.round((D - 1 / OUT.fps) * 1000) / 1000; // the last frame is at seconds - 1/fps: it must be fully slid
+  const out = Math.round((D - 1 / frame.fps) * 1000) / 1000; // the last frame is at seconds - 1/fps: it must be fully slid
   const x = [`${W}`];
   if (swipeIn) x.push(`-if(lt(t\,${D})\,${W}*pow(1-t/${D}\,2)\,0)`);
   if (swipeOut) x.push(`+if(gt(t\,${leave})\,${W}*pow(min(1\,(t-${leave})/${out})\,2)\,0)`);
   const when = [...(swipeIn ? [`lt(t\,${D})`] : []), ...(swipeOut ? [`gt(t\,${leave})`] : [])].join('+');
   return [`split=3[sw_a][sw_b][sw_c];[sw_b]hflip[sw_l];[sw_c]hflip[sw_r];[sw_l][sw_a][sw_r]hstack=inputs=3`,
-    `crop=${W}:${OUT.height}:'${x.join('')}':0`, `avgblur=sizeX=${SWIPE.blur}:sizeY=1:enable='${when}'`];
+    `crop=${W}:${frame.height}:'${x.join('')}':0`, `avgblur=sizeX=${SWIPE.blur}:sizeY=1:enable='${when}'`];
 }
 
 /**
@@ -76,30 +90,30 @@ export function swipeFilter(seconds, { swipeIn = false, swipeOut = false } = {})
  * (the stabiliser's motion file) and steadySettings(); without trf and stab the part is only graded. `swipeOut`: the
  * next part swipes in, so this one slides out at its end.
  */
-export function segmentArgs(seg, clip, srcFile, outFile, look = {}, { swipeOut = false } = {}) {
-  const frames = segmentFrames(seg);
+export function segmentArgs(seg, clip, srcFile, outFile, look = {}, { swipeOut = false } = {}, frame = OUTPUTS.reel) {
+  const frames = segmentFrames(seg, frame);
   const vf = [
-    cropFilter(seg, clip),
+    cropFilter(seg, clip, frame),
     ...(look.trf && look.stab ? [transformFilter(look.trf, look.stab)] : []),
-    `scale=${OUT.width}:${OUT.height}:flags=lanczos`,
+    ...(needsSideBars(resolveCrop(seg.crop, clip.width, clip.height, frame), clip, frame) ? [sideBarsFilter(frame)] : [`scale=${frame.width}:${frame.height}:flags=lanczos`]),
     `setsar=1`,
     `eq=contrast=${GRADE.contrast}:saturation=${GRADE.saturation}:gamma=${look.gamma ?? 1}`,
     `cas=strength=${GRADE.sharpen}`,
-    `fps=${OUT.fps}`,
+    `fps=${rateOf(frame)}`,
     'setpts=PTS-STARTPTS',
-    ...swipeFilter(frames / OUT.fps, { swipeIn: seg.transition === 'swipe', swipeOut }),
+    ...swipeFilter(frames / frame.fps, { swipeIn: seg.transition === 'swipe', swipeOut }, frame),
     'format=yuv420p',
   ].join(',');
   return ['-y', '-ss', String(seg.start), '-t', String(seg.end - seg.start), '-i', srcFile, '-an', '-vf', vf, '-frames:v', String(frames),
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', String(OUT.fps), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outFile];
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', rateOf(frame), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outFile];
 }
 
 /**
  * Reads one part once: its average brightness (for the gamma) and its camera motion (the stabiliser's first pass,
  * kept in `trf` for the second): { gamma, trf, steps }. Without a motion file the part is only graded.
  */
-export async function measurePart(seg, clip, srcFile, trf) {
-  const c = resolveCrop(seg.crop, clip.width, clip.height);
+export async function measurePart(seg, clip, srcFile, trf, frame = OUTPUTS.reel) {
+  const c = resolveCrop(seg.crop, clip.width, clip.height, frame);
   const bright = ',scale=160:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG';
   const { steps, stderr } = await detectMotion(srcFile, c, seg.start, seg.end - seg.start, trf, bright);
   let ys = [...stderr.matchAll(/YAVG=(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
@@ -113,9 +127,9 @@ export async function measurePart(seg, clip, srcFile, trf) {
 }
 
 /** How much a cut part still shakes, in pixels of the video. */
-async function partShake(file, seconds, trf) {
-  const { steps } = await detectMotion(file, { left: 0, top: 0, width: OUT.width, height: OUT.height }, 0, seconds, trf);
-  return shakeOf(steps, OUT.fps).shake;
+async function partShake(file, seconds, trf, frame) {
+  const { steps } = await detectMotion(file, { left: 0, top: 0, width: frame.width, height: frame.height }, 0, seconds, trf);
+  return shakeOf(steps, frame.fps).shake;
 }
 
 /**
@@ -123,41 +137,41 @@ async function partShake(file, seconds, trf) {
  * end, same length) to a steadier stretch of the clip, unless `keepPlace` (a rim label is drawn on it, placed for the
  * planned picture). Returns the steadying report, or null for a part left as filmed. `label` names the part in errors.
  */
-async function cutPart(seg, clip, src, part, { swipeIn, swipeOut, keepPlace = false }, tmp, label) {
+async function cutPart(seg, clip, src, part, { swipeIn, swipeOut, keepPlace = false }, tmp, label, frame) {
   const id = label.replace(/\W+/g, '-');
   const cut = async (look, file = part, s = seg, out = swipeOut) => {
-    const r = await runFfmpeg(segmentArgs(s, clip, src, file, look, { swipeOut: out }));
+    const r = await runFfmpeg(segmentArgs(s, clip, src, file, look, { swipeOut: out }, frame));
     if (r.code !== 0) throw new Error(`ffmpeg failed on ${label} (${seg.angle}/${seg.file}): ${tail(r)}`);
   };
-  const seconds = segmentFrames(seg) / OUT.fps;
+  const seconds = segmentFrames(seg, frame) / frame.fps;
   // A swipe moves the whole picture, so a part that swipes is measured from a copy cut without it.
   const settle = async (look) => {
     await cut(look);
-    if (!swipeIn && !swipeOut) return partShake(part, seconds, path.join(tmp, `check-${id}.trf`));
+    if (!swipeIn && !swipeOut) return partShake(part, seconds, path.join(tmp, `check-${id}.trf`), frame);
     const plain = path.join(tmp, `check-${id}.mp4`);
     await cut(look, plain, { ...seg, transition: undefined }, false);
-    return partShake(plain, seconds, path.join(tmp, `check-${id}.trf`));
+    return partShake(plain, seconds, path.join(tmp, `check-${id}.trf`), frame);
   };
-  const look = await measurePart(seg, clip, src, path.join(tmp, `part-${id}.trf`));
-  const need = await needsSteadying(seg, clip, src, tmp);
+  const look = await measurePart(seg, clip, src, path.join(tmp, `part-${id}.trf`), frame);
+  const need = await needsSteadying(seg, clip, src, tmp, frame);
   if (!need.steady || !look.trf) { await cut({ gamma: look.gamma }); return null; }
-  const crop = resolveCrop(seg.crop, clip.width, clip.height);
+  const crop = resolveCrop(seg.crop, clip.width, clip.height, frame);
   const fps = look.steps.length / (seg.end - seg.start);
   let stab = steadySettings(0, look.steps, fps, crop);
-  const report = { why: need.why, before: shakeOf(look.steps, fps, { scale: OUT.width / crop.width }).shake, after: await settle({ gamma: look.gamma, trf: look.trf, stab }), zoom: stab.zoom, tries: 1 };
+  const report = { why: need.why, before: shakeOf(look.steps, fps, { scale: screenScale(crop, clip, frame) }).shake, after: await settle({ gamma: look.gamma, trf: look.trf, stab }), zoom: stab.zoom, tries: 1 };
   if (report.after > STEADY.maxShake) {
     // Second try: the steadiest stretch close by (same take, same length), steadied harder.
-    const frames = segmentFrames(seg);
-    const best = keepPlace ? null : await steadiestStart(seg, clip, crop, src, path.join(tmp, `search-${id}.trf`));
+    const frames = segmentFrames(seg, frame);
+    const best = keepPlace ? null : await steadiestStart(seg, clip, crop, src, path.join(tmp, `search-${id}.trf`), frame);
     let again = look;
     if (best && Math.abs(best.start - seg.start) >= 0.05) {
       const length = seg.end - seg.start;
       report.moved = { from: [seg.start, seg.end] };
       seg.start = best.start;
       seg.end = Math.round((best.start + length) * 1000) / 1000;
-      while (segmentFrames(seg) < frames) seg.end = Math.round((seg.end + 0.001) * 1000) / 1000;
+      while (segmentFrames(seg, frame) < frames) seg.end = Math.round((seg.end + 0.001) * 1000) / 1000;
       report.moved.to = [seg.start, seg.end];
-      again = await measurePart(seg, clip, src, path.join(tmp, `part-${id}-2.trf`));
+      again = await measurePart(seg, clip, src, path.join(tmp, `part-${id}-2.trf`), frame);
     }
     if (again.trf) {
       stab = steadySettings(1, again.steps, again.steps.length / (seg.end - seg.start), crop);
@@ -168,7 +182,6 @@ async function cutPart(seg, clip, src, part, { swipeIn, swipeOut, keepPlace = fa
   return report;
 }
 
-const SR = 44100;
 const tail = (r) => r.stderr.trim().split('\n').slice(-2).join(' ');
 
 // How the music makes room for a voice-over: it is compressed by the voice itself (a sidechain), so it dips by about
@@ -183,16 +196,19 @@ export const DUCK = { threshold: 0.02, ratio: 8, attack: 20, release: 400, knee:
  * Returns null when there is none.
  */
 export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
-  const o = plan.outputs[name];
+  const frame = OUTPUTS[name];
+  // An output with clip sound only (full) is always levelled like a reel without music, whatever the plan says.
+  const o = frame.onlyClipSound ? { ...plan.outputs[name], music: false, voiceover: null, sfx: [] } : plan.outputs[name];
   const segs = o.segments;
-  const wantClips = OUTPUTS[name].clipSound;
+  const wantClips = frame.clipSound;
+  const SR = frame.sampleRate;
   const inputs = [];
   const chains = [];
   const labels = [];
   let heard = 0;
   segs.forEach((s, i) => {
     const clip = plan.clips.find((c) => c.angle === s.angle && c.file === s.file);
-    const dur = segmentFrames(s) / OUT.fps;
+    const dur = segmentFrames(s, frame) / frame.fps;
     if (wantClips && clip.hasAudio && keepsSound(s, o)) {
       inputs.push('-ss', String(s.start), '-t', String(s.end - s.start), '-i', path.join(sourceRoot, s.angle, s.file));
       chains.push(`[${inputs.filter((a) => a === '-i').length - 1}:a]aresample=${SR},aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,apad=whole_dur=${dur},atrim=0:${dur},asetpts=PTS-STARTPTS[s${i}]`);
@@ -250,7 +266,7 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
   let last = layers[0];
   if (layers.length > 1) { parts.push(`${layers.join('')}amix=inputs=${layers.length}:duration=first:normalize=0,alimiter=limit=0.9[mix]`); last = '[mix]'; }
   const file = path.join(tmp, 'audio.m4a');
-  const r = await runFfmpeg(['-y', ...inputs, '-filter_complex', parts.join(';'), '-map', last, '-t', String(seconds), '-c:a', 'aac', '-b:a', '192k', file]);
+  const r = await runFfmpeg(['-y', ...inputs, '-filter_complex', parts.join(';'), '-map', last, '-t', String(seconds), '-c:a', 'aac', '-ar', String(SR), '-b:a', '192k', file]);
   if (r.code !== 0) throw new Error(`ffmpeg failed building the ${name} sound: ${tail(r)}`);
   return file;
 }
@@ -264,6 +280,7 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
  * bundled font).
  */
 export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir = null, fonts } = {}) {
+  const frame = OUTPUTS[name];
   const o0 = plan.outputs[name];
   const segs = o0.segments.map((s) => ({ ...s }));
   const o = { ...o0, segments: segs };
@@ -278,11 +295,11 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
       const id = String(i + 1).padStart(3, '0');
       const part = path.join(tmp, `part-${id}.mp4`);
       const src = path.join(sourceRoot, s.angle, s.file);
-      const seconds = segmentFrames(s) / OUT.fps;
+      const seconds = segmentFrames(s, frame) / frame.fps;
       // A rim label is placed on the bowl as planned: the shot under it is never moved to another stretch.
       const rimOn = rims.some((c) => c.start < at + seconds && c.end > at);
       const how = { swipeIn: s.transition === 'swipe', swipeOut: segs[i + 1]?.transition === 'swipe', keepPlace: rimOn };
-      const report = await cutPart(s, clip, src, part, how, tmp, `${name} segment ${i + 1}`);
+      const report = await cutPart(s, clip, src, part, how, tmp, `${name} segment ${i + 1}`, frame);
       if (report) steadied.push({ segment: i + 1, file: `${s.angle}/${s.file}`, subject: s.subject ?? null, ...report, ...(rimOn ? { rimLabels: true } : {}) });
       parts.push(part);
       at += seconds;
@@ -293,7 +310,7 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
     const joined = path.join(tmp, 'joined.mp4');
     const r = await runFfmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', joined]);
     if (r.code !== 0) throw new Error(`ffmpeg failed joining ${name}: ${tail(r)}`);
-    const seconds = Math.round((segs.reduce((t, s) => t + segmentFrames(s), 0) / OUT.fps) * 1000) / 1000;
+    const seconds = Math.round((segs.reduce((t, s) => t + segmentFrames(s, frame), 0) / frame.fps) * 1000) / 1000;
 
     const audio = await buildAudio({ ...plan, outputs: { ...plan.outputs, [name]: o } }, name, sourceRoot, tmp, seconds);
     const captions = o.captions ?? [];
@@ -301,34 +318,36 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
     const graph = [];
     let v = '0:v';
     let inputs = 1;
-    const logo = await renderLogo();
-    fs.writeFileSync(path.join(tmp, 'logo.png'), logo.png);
-    args.push('-i', path.join(tmp, 'logo.png'));
-    graph.push(`[${v}][${inputs}:v]overlay=${logo.left}:${logo.top}[logo]`);
-    v = 'logo';
-    inputs++;
+    if (frame.logo !== false) {
+      const logo = await renderLogo(frame);
+      fs.writeFileSync(path.join(tmp, 'logo.png'), logo.png);
+      args.push('-i', path.join(tmp, 'logo.png'));
+      graph.push(`[${v}][${inputs}:v]overlay=${logo.left}:${logo.top}[logo]`);
+      v = 'logo';
+      inputs++;
+    }
     for (const [i, c] of captions.entries()) {
       if (c.style === 'clock') {
         // An animated icon: one picture per frame, shifted to its start time, shown only while it lasts.
-        const clock = await renderClock(c.end - c.start);
+        const clock = await renderClock(c.end - c.start, frame);
         const dir = path.join(tmp, `clock-${i}`);
         fs.mkdirSync(dir);
         clock.frames.forEach((png, k) => fs.writeFileSync(path.join(dir, `f-${String(k).padStart(4, '0')}.png`), png));
-        args.push('-framerate', String(OUT.fps), '-start_number', '0', '-i', path.join(dir, 'f-%04d.png'));
+        args.push('-framerate', rateOf(frame), '-start_number', '0', '-i', path.join(dir, 'f-%04d.png'));
         graph.push(`[${inputs}:v]format=rgba,setpts=PTS+${c.start}/TB[k${i}]`);
         graph.push(`[${v}][k${i}]overlay=${clock.left}:${clock.top}:eof_action=pass:enable='between(t,${c.start},${c.end})'[v${i}]`);
         v = `v${i}`;
         inputs++;
         continue;
       }
-      const img = await renderCaption(c, fonts);
+      const img = await renderCaption(c, fonts, frame);
       const file = path.join(tmp, `caption-${i}.png`);
       fs.writeFileSync(file, img.png);
       const on = `enable='between(t,${c.start},${c.end})'`;
       if (c.effect === 'zoom-out') {
         // Starts ZOOM_OUT.from times its size and eases down to it over ZOOM_OUT.seconds, centred on its place.
         const z = `(1+${ZOOM_OUT.from - 1}*pow(max(0,1-t/${ZOOM_OUT.seconds}),2))`;
-        args.push('-loop', '1', '-framerate', String(OUT.fps), '-t', String(c.end - c.start), '-i', file);
+        args.push('-loop', '1', '-framerate', rateOf(frame), '-t', String(c.end - c.start), '-i', file);
         graph.push(`[${inputs}:v]format=rgba,scale=w='trunc(iw*${z}/2)*2':h='trunc(ih*${z}/2)*2':eval=frame,setpts=PTS+${c.start}/TB[z${i}]`);
         graph.push(`[${v}][z${i}]overlay=x='${img.left + img.width / 2}-w/2':y='${img.top + img.height / 2}-h/2':eval=frame:${on}[v${i}]`);
       } else {
@@ -339,7 +358,9 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
       inputs++;
     }
     if (audio) args.push('-i', audio);
-    args.push('-filter_complex', graph.join(';'), '-map', `[${v}]`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', String(OUT.fps));
+    // Nothing is drawn on the picture (full video: no logo, no captions): the joined parts are used as they are.
+    if (graph.length) args.push('-filter_complex', graph.join(';'), '-map', `[${v}]`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', rateOf(frame));
+    else args.push('-map', '0:v', '-c:v', 'copy');
     if (audio) args.push('-map', `${inputs}:a`, '-c:a', 'copy', '-shortest');
     args.push('-t', String(seconds), '-movflags', '+faststart', outFile);
     const f = await runFfmpeg(args);
@@ -349,9 +370,9 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
       fs.rmSync(outFile, { force: true });
       throw new Error(`${name} came out ${made.duration}s, over the ${OUTPUTS[name].maxSeconds}s limit. Shorten some segments in the plan.`);
     }
-    if (made.width !== OUT.width || made.height !== OUT.height) {
+    if (made.width !== frame.width || made.height !== frame.height) {
       fs.rmSync(outFile, { force: true });
-      throw new Error(`${name} came out ${made.width}x${made.height}, not full HD (${OUT.width}x${OUT.height}).`);
+      throw new Error(`${name} came out ${made.width}x${made.height}, not the planned ${frame.width}x${frame.height}.`);
     }
     if (clipsDir) {
       fs.mkdirSync(clipsDir, { recursive: true });
@@ -380,13 +401,13 @@ export async function clipSheet(srcFile, clip, outFile, { scenes: findScenes = t
  * One picture from the middle of each segment of a finished video, 6 per row, so every part can be checked against its
  * subject (the normal sheet's picture every 2s skips the short ones). Returns the parts in tile order.
  */
-export async function partsSheet(videoFile, segments, outFile) {
-  let frame = 0;
+export async function partsSheet(videoFile, segments, outFile, frame = OUTPUTS.reel) {
+  let first = 0;
   const parts = segments.map((s, i) => {
-    const n = segmentFrames(s);
-    const mid = frame + Math.floor(n / 2);
-    frame += n;
-    return { tile: i, at: Math.round((mid / OUT.fps) * 100) / 100, frame: mid, subject: s.subject ?? null };
+    const n = segmentFrames(s, frame);
+    const mid = first + Math.floor(n / 2);
+    first += n;
+    return { tile: i, at: Math.round((mid / frame.fps) * 100) / 100, frame: mid, subject: s.subject ?? null };
   });
   if (!parts.length) return [];
   fs.mkdirSync(path.dirname(outFile), { recursive: true });

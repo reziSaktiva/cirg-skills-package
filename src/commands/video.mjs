@@ -87,7 +87,7 @@ async function plan({ args, flags, cwd }) {
     const stray = strayClipFolders(f);
     recipes.push({ recipe: p.recipe, planFile: path.relative(cwd, planFile), clips: p.clips.length, seconds: Math.round(p.clips.reduce((t, c) => t + c.duration, 0)), notes: p.notes, ...(stray.length ? { needsInput: stray.map((s) => `Clips in "${s}/" are neither side nor top. Ask what they are.`) } : {}) });
   }
-  console.log(JSON.stringify({ recipes, nextStep: 'Run: npm run cirg:video -- frames <planFile>. View the contact sheets, fill outputs.reel.segments and outputs.story.segments in the plan, then: npm run cirg:video -- apply <planFile or projects>' }, null, 2));
+  console.log(JSON.stringify({ recipes, nextStep: 'Run: npm run cirg:video -- frames <planFile>. View the contact sheets, fill outputs.reel.segments, outputs.story.segments and outputs.full.segments (the 16:9 full video) in the plan, then: npm run cirg:video -- apply <planFile or projects>' }, null, 2));
   return 0;
 }
 
@@ -122,7 +122,7 @@ async function frames({ args, flags, cwd }) {
         if (segs.length) {
           const partsFile = path.join(path.dirname(f), 'frames', `finished-${name}-${version}-parts.jpg`);
           entry.partsSheet = path.relative(cwd, partsFile);
-          entry.parts = await partsSheet(file, segs, partsFile);
+          entry.parts = await partsSheet(file, segs, partsFile, OUTPUTS[name]);
         }
         out.push(entry);
       }
@@ -201,7 +201,7 @@ async function applyOne(planFile, cwd, only) {
 async function apply({ args, flags, cwd }) {
   const target = path.resolve(cwd, args[0] ?? PROJECTS);
   if (!fs.existsSync(target)) throw new Error(`Not found: ${args[0] ?? PROJECTS}. Run: npm run cirg:video -- plan <footage-folder>`);
-  if (flags.only === true) throw new Error('Use --only=reel or --only=story (with an equals sign).');
+  if (flags.only === true) throw new Error('Use --only=reel, --only=story or --only=full (with an equals sign).');
   const only = typeof flags.only === 'string' ? flags.only.split(',').map((s) => s.trim()) : null;
   if (only) {
     const bad = only.filter((r) => !OUTPUTS[r]);
@@ -218,7 +218,7 @@ async function apply({ args, flags, cwd }) {
 /**
  * Reads each output's approved script with a voice tool, saves the voice-over and its word times, and writes the
  * subtitles. The story always has a script; the reel only when the editor asked for a voice-over on it.
- * `--only=reel` or `--only=story` limits it to one.
+ * `--only=reel` or `--only=story` limits it to one (the full video has no voice-over).
  */
 async function voice({ args, flags, cwd }) {
   const target = path.resolve(cwd, args[0] ?? PROJECTS);
@@ -226,7 +226,7 @@ async function voice({ args, flags, cwd }) {
   const env = loadEnv(cwd);
   const tool = typeof flags.tool === 'string' ? flags.tool : env.VOICE_TOOL || DEFAULT_VOICE_TOOL;
   if (!tool) throw new Error(`Say which voice tool: --tool=${Object.keys(VOICE_TOOLS).join(' or --tool=')}, or set VOICE_TOOL= in .env.`);
-  if (flags.only === true) throw new Error('Use --only=reel or --only=story (with an equals sign).');
+  if (flags.only === true) throw new Error('Use --only=reel or --only=story (with an equals sign; the full video has no voice-over).');
   const only = typeof flags.only === 'string' ? flags.only.split(',').map((s) => s.trim()) : null;
   const unknown = (only ?? []).filter((n) => !OUTPUTS[n]);
   if (unknown.length) throw new Error(`Unknown output(s): ${unknown.join(', ')}. Known: ${Object.keys(OUTPUTS).join(', ')}`);
@@ -267,5 +267,5 @@ export default async function video(ctx) {
   if (sub === 'frames') return frames(rest);
   if (sub === 'apply') return apply(rest);
   if (sub === 'voice') return voice(rest);
-  throw new Error('Usage: cirg video plan [footage-folder] | cirg video frames [plan.json|folder] | cirg video voice [plan.json|folder] --tool=elevenlabs|fish | cirg video apply [plan.json|folder] [--only=reel,story]');
+  throw new Error('Usage: cirg video plan [footage-folder] | cirg video frames [plan.json|folder] | cirg video voice [plan.json|folder] --tool=elevenlabs|fish | cirg video apply [plan.json|folder] [--only=reel,story,full]');
 }

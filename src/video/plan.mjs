@@ -7,7 +7,23 @@ export const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|webm|avi)$/i;
 export const ANGLES = ['side', 'top'];
 // clipSound: the reel may play a segment's own sound when it says `sound: true`; the story never does (it has a voice-over).
 // The reel limit comes from the team's legacy reels (36s to 96s, longer for recipes with more steps).
-export const OUTPUTS = { reel: { maxSeconds: 100, clipSound: true }, story: { maxSeconds: 30, clipSound: false } };
+// Each output carries its own frame: size in px, frame rate and sound rate (Hz). Everything that cuts, crops, steadies,
+// captions or checks a video reads the frame of the output it is making.
+const PORTRAIT = { width: 1080, height: 1920, fps: 30, sampleRate: 44100 };
+// The full video (ADR 0029): 16:9 at the footage's 59.94fps (`rate` is the exact fraction ffmpeg is given), 48 kHz sound, the
+// clips' own sound only (no music or voice-over in version one), no logo. Its limit is 3:30; the 2 to 3 minute target is the skill's.
+const LANDSCAPE = { width: 1920, height: 1080, fps: 60000 / 1001, rate: '60000/1001', sampleRate: 48000 };
+export const OUTPUTS = {
+  reel: { ...PORTRAIT, maxSeconds: 100, clipSound: true },
+  story: { ...PORTRAIT, maxSeconds: 30, clipSound: false },
+  full: { ...LANDSCAPE, maxSeconds: 210, clipSound: true, onlyClipSound: true, logo: false },
+};
+/** Whether a picture `area` (the part of `clip` shown) is drawn whole between side bars: a vertical clip in a landscape video, narrower than the frame. */
+export const needsSideBars = (area, clip, frame) => frame.width > frame.height && clip.height > clip.width && area.width / area.height < frame.width / frame.height - 0.01;
+/** How many pixels of the finished video one pixel of the shown area `area` covers: fitted by width, or by height when drawn whole between side bars. */
+export const screenScale = (area, clip, frame) => (needsSideBars(area, clip, frame) ? frame.height / area.height : frame.width / area.width);
+/** The frame rate as ffmpeg should be given it: the exact fraction when the output has one (59.94 is 60000/1001). */
+export const rateOf = (frame) => frame.rate ?? String(frame.fps);
 export const MUSIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/music');
 export const SFX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/sfx');
 export const MUSIC_EXT = /\.(m4a|mp3|aac|wav|mp4)$/i;
@@ -27,7 +43,7 @@ export const keepsSound = (seg, output = {}) => (output.music === false ? seg.so
  * The defaults: the reel always has music and no voice-over, the story always has a voice-over and no music. Either is
  * changed only when the editor asks. A video without a voice-over needs music, unless the editor said no music (reel).
  */
-export const needsMusic = (name, o) => o.music == null && (name === 'reel' || !o.voiceover);
+export const needsMusic = (name, o) => !OUTPUTS[name]?.onlyClipSound && o.music == null && (name === 'reel' || !o.voiceover);
 /** The voice-over file `cirg video voice` writes for an output: the story keeps the old name. */
 export const voiceoverName = (name, tool) => (name === 'story' ? `voiceover-${tool}.mp3` : `voiceover-${name}-${tool}.mp3`);
 /** How long each half of a swipe lasts: the old part leaves over its last SWIPE_SECONDS, the new one arrives over its first. */
@@ -40,7 +56,6 @@ export const CLOCK_SECONDS = { min: 0.5, max: 3 };
 export const listMusic = () => (fs.existsSync(MUSIC_DIR) ? fs.readdirSync(MUSIC_DIR).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
 export const listSfx = () => (fs.existsSync(SFX_DIR) ? fs.readdirSync(SFX_DIR).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
 export const findVoiceovers = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => VOICEOVER_FILE.test(f)).sort(natural) : []);
-export const OUT = { width: 1080, height: 1920, fps: 30 };
 
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 export { slugify } from '../paths.mjs';
@@ -113,10 +128,10 @@ const num = (v) => typeof v === 'number' && Number.isFinite(v);
 /** Problems that stop a render, as plain sentences. `only` limits which outputs are checked. */
 export function validatePlan(plan, only = null) {
   const problems = [];
-  if (!plan.outputs || typeof plan.outputs !== 'object') return ['The plan has no outputs section (reel and story with their segments). Put it back or plan again with --force.'];
+  if (!plan.outputs || typeof plan.outputs !== 'object') return ['The plan has no outputs section (reel, story and full with their segments). Put it back or plan again with --force.'];
   for (const [name, o] of Object.entries(plan.outputs)) {
     if (only && !only.includes(name)) continue;
-    if (!OUTPUTS[name]) { problems.push(`${name}: unknown output (use reel or story).`); continue; }
+    if (!OUTPUTS[name]) { problems.push(`${name}: unknown output (use ${Object.keys(OUTPUTS).join(', ')}).`); continue; }
     if (!o || typeof o !== 'object') { problems.push(`${name}: must be an object with a segments list.`); continue; }
     let total = 0;
     (o.segments ?? []).forEach((s, i) => {
@@ -131,7 +146,8 @@ export function validatePlan(plan, only = null) {
       if (s.steady !== undefined && typeof s.steady !== 'boolean') problems.push(`${at}: steady must be true or false (default false).`);
       if (s.sound !== undefined && typeof s.sound !== 'boolean') problems.push(`${at}: sound must be true or false (default false: the clip's own sound is muted).`);
       if (s.transition !== undefined) {
-        if (s.transition !== 'swipe') problems.push(`${at}: transition must be "swipe" (or left out for a hard cut).`);
+        if (OUTPUTS[name].onlyClipSound) problems.push(`${at}: the ${name} video has hard cuts only (no swipes). Remove "transition".`);
+        else if (s.transition !== 'swipe') problems.push(`${at}: transition must be "swipe" (or left out for a hard cut).`);
         else if (i === 0) problems.push(`${at}: the first segment cannot swipe in; put the swipe on the segment after the cut.`);
         else if (s.end - s.start < 2 * SWIPE_SECONDS || (o.segments[i - 1] && o.segments[i - 1].end - o.segments[i - 1].start < 2 * SWIPE_SECONDS)) problems.push(`${at}: a swipe needs this segment and the one before to last at least ${2 * SWIPE_SECONDS}s.`);
       }
@@ -167,7 +183,7 @@ export function validatePlan(plan, only = null) {
           // The middle of the label must leave room for half a label on each side, or its end runs off the picture.
           const mx = r.x + r.radius * Math.sin((r.angle * Math.PI) / 180);
           const my = r.y - r.radius * Math.cos((r.angle * Math.PI) / 180);
-          if (mx < RIM_MARGIN || mx > OUT.width - RIM_MARGIN || my < RIM_MARGIN || my > OUT.height - RIM_MARGIN) problems.push(`${at}: at angle ${r.angle} the label would run off the picture (its middle is at ${Math.round(mx)}, ${Math.round(my)}). Use an angle closer to 0 or a smaller radius.`);
+          if (mx < RIM_MARGIN || mx > OUTPUTS[name].width - RIM_MARGIN || my < RIM_MARGIN || my > OUTPUTS[name].height - RIM_MARGIN) problems.push(`${at}: at angle ${r.angle} the label would run off the picture (its middle is at ${Math.round(mx)}, ${Math.round(my)}). Use an angle closer to 0 or a smaller radius.`);
         }
       }
       if (c.highlight !== undefined && (c.style !== 'subtitle' || !Number.isInteger(c.highlight) || c.highlight < 0 || c.highlight >= c.text.split(/\s+/).filter(Boolean).length)) problems.push(`${at}: highlight is the number of the spoken word (from 0) and only works with style "subtitle".`);
@@ -185,7 +201,11 @@ export function validatePlan(plan, only = null) {
     if (o.voiceover !== undefined && o.voiceover !== null && (typeof o.voiceover !== 'string' || !VOICEOVER_FILE.test(o.voiceover))) {
       problems.push(`${name}: voiceover must be the file name of the voice-over in the footage folder, like voiceover.m4a.`);
     }
-    if (o.music === false) {
+    if (OUTPUTS[name].onlyClipSound) {
+      if ((o.captions ?? []).length) problems.push(`${name}: the ${name} video has no captions in version one. Remove "captions".`);
+      if ((o.sfx ?? []).length) problems.push(`${name}: the ${name} video has no sound effects in version one. Remove "sfx".`);
+      if (o.music || o.voiceover) problems.push(`${name}: version one has the clips' own sound only, no music or voice-over. Remove "music" and "voiceover".`);
+    } else if (o.music === false) {
       if (name !== 'reel') problems.push(`${name}: music false (no music, the clips' own sound instead) is only for the reel. Leave music out or null for no music.`);
     } else if (o.music !== undefined && o.music !== null) {
       if (typeof o.music !== 'string' || !listMusic().includes(o.music)) problems.push(`${name}: music "${o.music}" is not in skills/cirg-create-short-videos/assets/music/. See the README there for the list.`);

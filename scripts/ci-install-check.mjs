@@ -13,7 +13,7 @@ const npm = (args) => spawnSync('npm', args, { cwd: dir, encoding: 'utf8', shell
 const results = [];
 const check = (what, ok) => results.push([what, !!ok]);
 
-for (const skill of ['cirg-setup', 'cirg-keyword-research', 'cirg-create-recipe-draft', 'cirg-image-edit', 'cirg-create-short-videos']) {
+for (const skill of ['cirg-setup', 'cirg-keyword-research', 'cirg-create-recipe-draft', 'cirg-image-edit', 'cirg-create-short-videos', 'cirg-create-full-videos']) {
   check(`${skill} in .agents/skills and .claude/skills`, has(`.agents/skills/${skill}/SKILL.md`) && has(`.claude/skills/${skill}/SKILL.md`));
 }
 check('AGENTS.md and CLAUDE.md', has('AGENTS.md') && has('CLAUDE.md'));

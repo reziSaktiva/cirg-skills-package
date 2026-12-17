@@ -11,4 +11,4 @@ Status: accepted, except on macOS, where Homebrew's ffmpeg-full is used (ADR 002
 ## Consequences
 
 - The package grows by one ffmpeg binary per platform.
-- Output is always H.264, 1080x1920, 30fps (see `CONTEXT.md`: reel, story), so it plays everywhere.
+- Reel and story are always H.264, 1080x1920, 30fps (see `GLOSSARY.md`: reel, story), so they play everywhere. The full video is H.264, 1920x1080 at the footage's 59.94fps ([0029](0029-full-video-third-cut-plan-output.md)).

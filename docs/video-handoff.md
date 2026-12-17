@@ -2,7 +2,7 @@
 
 **Status: ready for editors (2026-12-16).** The reel (captions, labels, music, swipes, steadying) and the story (approved script, ElevenLabs or Fish Audio voice-over, word-by-word subtitles, music ducked under the voice) are built and merged (#96 to #99). The "unfinished" markers are gone. The sections below are the history of how it got here; where an older section contradicts this one (for example "v1 is silent" or "story captions and voice-over: postponed"), this one wins. Still open: see "Next steps".
 
-Everything needed to continue `cirg-create-short-videos` on another computer. Written 2026-12-07. Decisions are in `CONTEXT.md` (terms) and [ADR 0014](adr/0014-video-engine-bundled-ffmpeg.md); this file is the status and the to-do list.
+Everything needed to continue `cirg-create-short-videos` on another computer. The full video (16:9, YouTube) is its own skill, `cirg-create-full-videos`: the third output of the same `cirg video` command and cut plan, decided in [ADR 0029](adr/0029-full-video-third-cut-plan-output.md); its flow is in `skills/cirg-create-full-videos/SKILL.md` and its format in `references/cut-plan.md` ("The full video"). Written 2026-12-07. Decisions are in `GLOSSARY.md` (terms) and [ADR 0014](adr/0014-video-engine-bundled-ffmpeg.md); this file is the status and the to-do list.
 
 ## What the admin wants
 

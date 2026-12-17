@@ -1,13 +1,29 @@
 name: Test
 
 # Editors use Windows and macOS (fully supported) and sometimes Linux (best effort), ADR 0024.
-# `test`: the unit tests on each system, on Node 20 (the oldest supported) and, on Ubuntu, the newest LTS.
-# `install`: the editors' real install path from a release file (ADR 0026): npm pack, install the file into an empty
-# folder, run init, then check the skills, the cirg scripts, ffmpeg, sharp and the doctor (scripts/ci-install-check.mjs).
+# `test`: the unit tests on Windows and macOS on Node 24 (what setup installs), and on Ubuntu on Node 20 (the oldest supported).
+# `install`: the editors' real install path from a release file (ADR 0026) on Windows and macOS: npm pack, install the
+# file into an empty folder, run init, then check the skills, the cirg scripts, ffmpeg, sharp and the doctor
+# (scripts/ci-install-check.mjs).
+# Skipped when a PR changes only files that are not in the package and that no test reads: ADRs and dev docs, research
+# notes, the repo's own README, CLAUDE.md and GLOSSARY.md. guides/, skills/ and templates/ ship, and test/dev-skills-sync reads
+# .agents, .claude and .cursor, so changes there still run.
 on:
   pull_request:
     branches: [staging, main]
+    paths-ignore:
+      - 'docs/**'
+      - 'research_notes/**'
+      - 'README.md'
+      - 'CLAUDE.md'
+      - 'GLOSSARY.md'
+      - 'skills-lock.json'
   workflow_dispatch:
+
+# A new push to the same PR stops the run for the old one.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -15,11 +31,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        node: [20]
         include:
-          - os: ubuntu-latest
-            node: 24
+          - { os: windows-latest, node: 24 }
+          - { os: macos-latest, node: 24 }
+          - { os: ubuntu-latest, node: 20 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -38,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
