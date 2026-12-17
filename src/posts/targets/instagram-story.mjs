@@ -13,6 +13,7 @@ export default {
   network: 'instagram',
   type: 'story',
   needs: ['account', 'channels'],
+  needsCaptions: false, // a story has no caption, so a run of only stories needs no captions file
   build({ found, captions, upload }) {
     const { channel, refuse } = pickChannel(found, 'instagram', 'Instagram');
     if (refuse) return { refuse };

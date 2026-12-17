@@ -8,10 +8,15 @@ import { projectPath } from '../paths.mjs';
 
 export const captionsFile = (recipe) => projectPath(recipe, 'posts', 'captions.json');
 
-export function readCaptions(cwd, recipe, flag) {
+/**
+ * The captions as an object keyed by target. A run whose targets all take no caption (stories) may have no file: `optional`
+ * gives {} for the default file when it is not there. A file named with --captions must exist.
+ */
+export function readCaptions(cwd, recipe, flag, { optional = false } = {}) {
   if (flag !== undefined && typeof flag !== 'string') throw new Error('--captions needs the path of the captions file, written as --captions=<captionsFile>');
   const file = flag ?? captionsFile(recipe).split(path.sep).join('/');
   const full = path.resolve(cwd, file);
+  if (!fs.existsSync(full) && optional && flag === undefined) return {};
   if (!fs.existsSync(full)) throw new Error(`There is no captions file (${file}). Write the captions in the brand voice, get the editor to approve them in chat, then save them there as { "<target>": { "text": "..." } }.`);
   let captions;
   try { captions = JSON.parse(fs.readFileSync(full, 'utf8').replace(/^﻿/, '')); } catch { throw new Error(`The captions file ${file} is not valid JSON.`); }

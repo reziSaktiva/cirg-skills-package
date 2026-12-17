@@ -71,7 +71,8 @@ export default async function plan({ args, flags = {}, cwd, now = new Date(), li
   }
 
   const found = readFound(cwd, flags.found);
-  const captions = readCaptions(cwd, recipe, flags.captions);
+  const noCaptions = chosen.every((c) => c.targets.every((t) => t.needsCaptions === false));
+  const captions = readCaptions(cwd, recipe, flags.captions, { optional: noCaptions });
   const steps = await loadAll('prepare');
   const again = parseAgain(flags.again, targets);
   const posts = []; const skipped = []; const refused = []; const needsYes = [];
