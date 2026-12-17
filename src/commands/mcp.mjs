@@ -1,4 +1,4 @@
-// The agent's MCP connections: Ahrefs (key in .env, never in a config file) and Notion (the editor signs in; no key).
+// The agent's MCP connections: Ahrefs (key in .env, never in a config file), and Notion and Buffer (the editor signs in; no key).
 //   cirg mcp ahrefs-header   print {"Authorization":"Bearer <key>"} from .env: Claude Code runs it as the MCP server's headersHelper
 //   cirg mcp install [agents]  add the "ahrefs" server (and "notion" for Claude Code, Cursor and Codex) to each agent's project MCP file (keeps every other entry)
 //   cirg mcp buffer [agents]    add the "buffer" server (Claude Code, Cursor, Codex) for the posts job; no key, the editor signs in once in the agent
