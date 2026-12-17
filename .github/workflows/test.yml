@@ -5,14 +5,15 @@ name: Test
 # `install`: the editors' real install path from a release file (ADR 0026) on Windows and macOS: npm pack, install the
 # file into an empty folder, run init, then check the skills, the cirg scripts, ffmpeg, sharp and the doctor
 # (scripts/ci-install-check.mjs).
-# Skipped when a PR changes only files that are not in the package and that no test reads: ADRs and dev docs, the
-# repo's own README, CLAUDE.md and GLOSSARY.md. guides/, skills/ and templates/ ship, and test/dev-skills-sync reads
+# Skipped when a PR changes only files that are not in the package and that no test reads: ADRs and dev docs, research
+# notes, the repo's own README, CLAUDE.md and GLOSSARY.md. guides/, skills/ and templates/ ship, and test/dev-skills-sync reads
 # .agents, .claude and .cursor, so changes there still run.
 on:
   pull_request:
     branches: [staging, main]
     paths-ignore:
       - 'docs/**'
+      - 'research_notes/**'
       - 'README.md'
       - 'CLAUDE.md'
       - 'GLOSSARY.md'
