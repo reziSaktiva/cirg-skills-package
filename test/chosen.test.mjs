@@ -33,6 +33,7 @@ test('resolveJobs takes short names, full names, commas and all, in a fixed orde
   assert.deepEqual(resolveJobs(['all']), JOB_SKILLS);
   assert.deepEqual(resolveJobs(['images', 'image-edit']), ['cirg-image-edit']);
   assert.throws(() => resolveJobs(['cooking']), /Unknown job "cooking"/);
+  assert.throws(() => resolveJobs(['cooking']), /full-videos/, 'the error lists the full-video job');
   assert.throws(() => resolveJobs([]), /Unknown job/);
 });
 
@@ -102,4 +103,40 @@ test('cirg skills choose saves the jobs; a bad name saves nothing', async () => 
   await assert.rejects(() => skillsCommand({ args: ['choose', 'nope'], cwd: d }), /Unknown job/);
   assert.deepEqual(readChosen(d), ['cirg-image-edit', 'cirg-create-short-videos']);
   assert.equal(await quiet(() => skillsCommand({ args: [], cwd: d })), 0);
+});
+
+test('full videos is its own job, chosen by full-videos, full-video or youtube, and needs no service keys', () => {
+  for (const name of ['full-videos', 'full-video', 'youtube']) assert.deepEqual(resolveJobs([name]), ['cirg-create-full-videos']);
+  assert.deepEqual(resolveJobs(['videos']), ['cirg-create-short-videos'], 'videos still means the short videos');
+  assert.deepEqual(resolveJobs(['youtube,videos']), ['cirg-create-short-videos', 'cirg-create-full-videos']);
+  assert.ok(resolveJobs(['all']).includes('cirg-create-full-videos'));
+  assert.deepEqual(servicesFor(['cirg-create-full-videos']), []);
+  assert.deepEqual(defaultServices([], ['cirg-create-full-videos']), []);
+});
+
+test('doctor: the full-video job is READY with a working ffmpeg and no keys, NOT READY when the steadying filters are missing', async () => {
+  const d = workFolder();
+  writeChosen(d, ['cirg-create-full-videos']);
+  const ok = await doctor({ cwd: d, offline: true, env: {}, ffmpeg: process.execPath, filters: () => [] });
+  const full = ok.skills.find((s) => s.skill === 'cirg-create-full-videos');
+  assert.deepEqual(full.issues, []);
+  assert.equal(full.label, 'Full videos');
+  assert.equal(ok.ready, true);
+  assert.match(format(ok), /^READY: every skill you chose can be used\./);
+  assert.equal(ok.skills.find((s) => s.skill === 'cirg-create-short-videos').chosen, false, 'short videos not chosen, so not asked for ElevenLabs');
+
+  const lacking = await doctor({ cwd: d, offline: true, env: {}, ffmpeg: process.execPath, filters: () => ['vidstabdetect'], platform: 'linux' });
+  assert.equal(lacking.ready, false);
+  assert.ok(lacking.skills.find((s) => s.skill === 'cirg-create-full-videos').issues.some((i) => /steady shaky shots/.test(i.what)));
+
+  const noTool = await doctor({ cwd: d, offline: true, env: {}, ffmpeg: path.join(d, 'nope') });
+  assert.ok(noTool.skills.find((s) => s.skill === 'cirg-create-full-videos').issues.some((i) => /Video tool \(ffmpeg\)/.test(i.what)));
+});
+
+test('doctor: choosing only short videos does not need the full-video job, and the ffmpeg check still follows it', async () => {
+  const d = workFolder();
+  writeChosen(d, ['cirg-create-short-videos']);
+  const r = await doctor({ cwd: d, offline: true, env: { ELEVENLABS_API_KEY: 'k', ELEVENLABS_VOICE_ID: 'v' }, ffmpeg: process.execPath, filters: () => ['vidstabdetect'], platform: 'linux' });
+  assert.equal(r.skills.find((s) => s.skill === 'cirg-create-full-videos').chosen, false);
+  assert.ok(r.skills.find((s) => s.skill === 'cirg-create-short-videos').issues.some((i) => /steady shaky shots/.test(i.what)));
 });

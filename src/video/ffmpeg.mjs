@@ -72,6 +72,7 @@ export async function probe(file) {
     width,
     height,
     fps: fps ? Number(fps[1]) : null,
+    sampleRate: Number(stderr.match(/Audio:.*?(\d+) Hz/)?.[1]) || null,
     hasAudio: /Stream #\d+:\d+.*Audio:/.test(stderr),
   };
 }

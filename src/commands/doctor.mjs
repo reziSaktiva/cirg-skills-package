@@ -9,11 +9,15 @@ import { FFMPEG, missingFilters, BREW_FFMPEG_INSTALL } from '../video/ffmpeg.mjs
 import { readChosen } from '../chosen.mjs';
 import { latestRelease, ownVersion, compareVersions } from '../release.mjs';
 
+// Skills that cut video with ffmpeg: they need it and its steadying filters (ADR 0028, 0029).
+const VIDEO_SKILLS = ['cirg-create-short-videos', 'cirg-create-full-videos'];
+
 const SKILL_LABELS = {
   'cirg-keyword-research': 'Keyword research',
   'cirg-create-recipe-draft': 'Recipe draft',
   'cirg-image-edit': 'Image edit',
   'cirg-create-short-videos': 'Short videos',
+  'cirg-create-full-videos': 'Full videos',
 };
 
 // Names only, never values. Each problem carries the one thing to do about it.
@@ -26,14 +30,14 @@ export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVer
   base.push({ id: 'skills', ok: skillsInstalled(cwd), what: 'Skills installed in an agent folder', fix: 'Run the install command from the README again in this folder.' });
   base.push({ id: 'agents-file', ok: hasAgentsFile(cwd), what: 'AGENTS.md (agent instructions)', fix: 'Run the install command from the README again in this folder.' });
   base.push({ id: 'gitignore', ok: fs.existsSync(path.join(cwd, '.gitignore')) && /^\/?\.env\s*$/m.test(fs.readFileSync(path.join(cwd, '.gitignore'), 'utf8')), what: '.env is ignored by git', fix: 'Run the install command from the README again in this folder.' });
-  base.push({ id: 'ffmpeg', ok: !!ffmpeg && fs.existsSync(ffmpeg), what: 'Video tool (ffmpeg)', fix: 'Reinstall the package without blocking its downloads, or ask the team lead.', only: ['cirg-create-short-videos'] });
+  base.push({ id: 'ffmpeg', ok: !!ffmpeg && fs.existsSync(ffmpeg), what: 'Video tool (ffmpeg)', fix: 'Reinstall the package without blocking its downloads, or ask the team lead.', only: VIDEO_SKILLS });
   // Steadying and subtitles need ffmpeg filters the bundled Mac build lacks, so Macs use Homebrew's ffmpeg-full (ADR 0028).
   // Only checked when the videos job is chosen (it runs ffmpeg once).
-  const lacking = base.at(-1).ok && (!picked || picked.includes('cirg-create-short-videos')) ? filters(ffmpeg) : null;
+  const lacking = base.at(-1).ok && (!picked || picked.some((s) => VIDEO_SKILLS.includes(s))) ? filters(ffmpeg) : null;
   if (lacking?.length) {
-    const cannot = [lacking.some((f) => f.startsWith('vidstab')) && 'steady shaky shots', lacking.includes('subtitles') && 'add the story subtitles'].filter(Boolean).join(' or ');
+    const cannot = [lacking.some((f) => f.startsWith('vidstab')) && 'steady shaky shots', lacking.includes('subtitles') && 'add subtitles'].filter(Boolean).join(' or ');
     base.push({
-      id: 'ffmpeg-filters', ok: false, full: true, only: ['cirg-create-short-videos'],
+      id: 'ffmpeg-filters', ok: false, full: true, only: VIDEO_SKILLS,
       what: `The video tool cannot ${cannot} (its ffmpeg has no ${lacking.join(', ')})`,
       fix: platform === 'darwin'
         ? `Install Homebrew's ffmpeg-full: your agent runs ${BREW_FFMPEG_INSTALL} (it asks first; a few minutes), then runs the doctor again. No Homebrew? Get it from brew.sh, or ask the team lead.`
