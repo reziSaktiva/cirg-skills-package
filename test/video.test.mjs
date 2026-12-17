@@ -850,3 +850,58 @@ test('the full video\'s clip sound is as low and even as a reel without music', 
   const [reel, full] = [await level('reel'), await level('full')];
   assert.ok(Math.abs(reel - full) < 2, `reel ${reel} dB, full ${full} dB`);
 });
+
+// Full video: steadied, graded and checked like the reel (#118).
+async function wobbleFixture() {
+  const cwd = tmp();
+  const dir = path.join(cwd, 'footage/Pasta/side');
+  fs.mkdirSync(dir, { recursive: true });
+  const still = path.join(cwd, 'still.png');
+  assert.equal((await runFfmpeg(['-y', '-f', 'lavfi', '-i', 'mandelbrot=size=960x540:start_scale=0.3:end_scale=0.3:end_pts=1', '-frames:v', '1', still])).code, 0);
+  const wob = await runFfmpeg(['-y', '-loop', '1', '-framerate', '30', '-t', '3', '-i', still, '-vf', "crop=640:360:'160+12*sin(t*9)':'90+10*sin(t*13)'", '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(dir, 'a.mp4')]);
+  assert.equal(wob.code, 0, wob.stderr);
+  await clip(path.join(dir, 'b.mp4'), { w: 640, h: 360, secs: 3 });
+  await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
+  const planFile = planPath(cwd, 'pasta');
+  return { cwd, planFile, plan: JSON.parse(fs.readFileSync(planFile, 'utf8')) };
+}
+
+test('full: a shaky shot is steadied and listed, a tripod shot is left, "steady": false keeps it as filmed', async () => {
+  const { cwd, planFile, plan } = await wobbleFixture();
+  plan.outputs.full.segments = [seg('side', 'a.mp4', 0.5, 2), seg('side', 'b.mp4', 0, 1.5)];
+  save(planFile, plan);
+  let ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  const w = JSON.parse(ap.out)[0].written[0];
+  assert.equal(w.steadied?.length, 1, ap.out);
+  assert.equal(w.steadied[0].segment, 1);
+  assert.ok(w.steadied[0].shakeAfter < w.steadied[0].shakeBefore * 0.9, JSON.stringify(w.steadied[0]));
+  assert.equal(w.steadied[0].steady, w.steadied[0].shakeAfter <= STEADY.maxShake);
+  plan.outputs.full.segments[0].steady = false;
+  save(planFile, plan);
+  ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
+  assert.equal(JSON.parse(ap.out)[0].written[0].steadied, undefined, 'steady false keeps the shot as filmed');
+});
+
+test('full: parts are graded in the render, and frames --rendered makes a parts sheet timed at 59.94fps', async () => {
+  const { cwd, planFile, plan } = await fullFixture();
+  plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 2), seg('top', 't1.mp4', 1, 3.5)];
+  save(planFile, plan);
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  const fr = await quiet(() => video({ args: ['frames', planFile], flags: { rendered: true }, cwd }));
+  assert.equal(fr.code, 0, fr.out);
+  const e = JSON.parse(fr.out)[0].clips.find((c) => /full/.test(c.clip));
+  assert.ok(fs.existsSync(path.join(cwd, e.partsSheet)));
+  assert.equal(e.parts.length, 2);
+  // 2s = 119 frames at 59.94fps, middle frame 59 (0.98s); 2.5s = 149 frames, middle frame 119+74=193 (3.22s).
+  assert.deepEqual(e.parts.map((x) => x.at), [0.98, 3.22]);
+});
+
+test('full: a part is graded like the reel, at 1920x1080 and 59.94fps', () => {
+  const args = segmentArgs({ start: 0, end: 2 }, { width: 1920, height: 1080 }, 'in.mp4', 'out.mp4', { gamma: 1.1 }, {}, OUTPUTS.full);
+  const vf = args[args.indexOf('-vf') + 1];
+  assert.match(vf, /eq=contrast=1.08:saturation=1.2:gamma=1\.1,cas=/);
+  assert.match(vf, /fps=60000\/1001/);
+  assert.match(vf, /1920/);
+});
