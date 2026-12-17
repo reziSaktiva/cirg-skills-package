@@ -41,7 +41,7 @@ export default {
 
 ## Add a prepare step
 
-`src/posts/prepare/<nn>-<name>.mjs`, run on each output's file in file-name order, before any target builds. Export `default async function (state)` and return `{ refuse: 'plain reason' }` to stop, or nothing. `state` is `{ cwd, recipe, output, file, rel, name, bytes, notes, limits }`; a step that makes a smaller file sets `file`, `rel`, `name` and `bytes` (and never touches the version's own file). `50-limit.mjs` refuses what is over Buffer's 100 MB, so an upload copy goes in an earlier file such as `20-upload-copy.mjs`. The `limits` object comes from the command's `limits` option; tests pass small limits (`posts({ ..., limits: { uploadBytes: 100 } })`) so no test needs a 100 MB file.
+`src/posts/prepare/<nn>-<name>.mjs`, run on each output's file in file-name order, before any target builds. Export `default async function (state)` and return `{ refuse: 'plain reason' }` to stop, or nothing. `state` is `{ cwd, recipe, output, file, rel, name, bytes, notes, limits }`; a step that makes a smaller file sets `file`, `rel`, `name` and `bytes` (and never touches the version's own file). `50-limit.mjs` refuses what is over Buffer's 100 MB, so an upload copy goes in an earlier file: `20-upload-copy.mjs` makes `<type>-upload.mp4` (95% of the limit, 128 kbps audio) for a video over the limit, reuses one that fits, and refuses when even the copy would not fit (`test/posts-upload-copy.test.mjs`). The `limits` object comes from the command's `limits` option; tests pass small limits (`posts({ ..., limits: { uploadBytes: 100 } })`) so no test needs a 100 MB file.
 
 ## Add a subcommand
 
