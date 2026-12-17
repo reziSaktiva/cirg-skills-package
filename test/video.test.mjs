@@ -19,9 +19,9 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-vid-'));
 const planPath = (cwd, slug) => path.join(cwd, 'projects', slug, 'videos', 'cut-plan.json');
 const videoPath = (cwd, slug, name, v = 1) => path.join(cwd, 'output', slug, 'videos', name, `v-${v}`, `${name}.mp4`);
 
-async function clip(file, { w = 320, h = 568, secs = 3, audio = false, madeAt = null } = {}) {
+async function clip(file, { w = 320, h = 568, secs = 3, audio = false, madeAt = null, noise = false } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const args = ['-y', '-f', 'lavfi', '-i', `testsrc=size=${w}x${h}:rate=30:duration=${secs}`];
+  const args = ['-y', '-f', 'lavfi', '-i', noise ? `nullsrc=size=${w}x${h}:rate=30:duration=${secs},geq=random(1)*255:128:128` : `testsrc=size=${w}x${h}:rate=30:duration=${secs}`];
   if (audio) args.push('-f', 'lavfi', '-i', `sine=frequency=440:duration=${secs}`);
   args.push('-pix_fmt', 'yuv420p', '-c:v', 'libx264', ...(audio ? ['-c:a', 'aac'] : []), ...(madeAt ? ['-metadata', `creation_time=${madeAt}`] : []), file);
   const r = await runFfmpeg(args);
@@ -849,4 +849,52 @@ test('the full video\'s clip sound is as low and even as a reel without music', 
   };
   const [reel, full] = [await level('reel'), await level('full')];
   assert.ok(Math.abs(reel - full) < 2, `reel ${reel} dB, full ${full} dB`);
+});
+
+// Vertical clips in the full video: shown whole over blurred side bars, never a thin cropped strip.
+async function sharpness(file, x0, x1) {
+  const raw = path.join(path.dirname(file), `px-${x0}.gray`);
+  const r = await runFfmpeg(['-y', '-ss', '0.5', '-i', file, '-frames:v', '1', '-vf', 'format=gray', '-f', 'rawvideo', raw]);
+  assert.equal(r.code, 0, r.stderr);
+  const px = fs.readFileSync(raw);
+  const W = 1920;
+  let sum = 0; let n = 0;
+  for (let y = 0; y < 1080; y += 4) for (let x = x0; x < x1 - 1; x++) { sum += Math.abs(px[y * W + x + 1] - px[y * W + x]); n++; }
+  return sum / n;
+}
+
+async function verticalFull(extra = {}) {
+  const cwd = tmp();
+  await clip(path.join(cwd, 'footage/Pasta/side/v1.mp4'), { w: 360, h: 640, secs: 3, noise: true });
+  await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
+  const planFile = planPath(cwd, 'pasta');
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  plan.outputs.full.segments = [seg('side', 'v1.mp4', 0, 2, extra)];
+  save(planFile, plan);
+  const r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
+  return { r, file: videoPath(cwd, 'pasta', 'full') };
+}
+
+test('a vertical clip in full is shown whole in the middle of 1920x1080, with blurred bars at the sides', async () => {
+  const { r, file } = await verticalFull();
+  assert.equal(r.code, 0, r.out);
+  const info = await probe(file);
+  assert.deepEqual([info.width, info.height], [1920, 1080]);
+  const centre = await sharpness(file, 700, 1200);
+  const bar = await sharpness(file, 50, 550);
+  assert.ok(centre > 4 * bar, `centre ${centre} vs bar ${bar}`);
+  assert.ok(bar > 0, 'the bars show a blurred copy, not black');
+});
+
+test('a segment crop on a vertical clip in full is honoured: the cropped area is shown whole', async () => {
+  const { r, file } = await verticalFull({ crop: { left: 0, top: 0, width: 360, height: 320 } });
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual([(await probe(file)).width, (await probe(file)).height], [1920, 1080]);
+  // The 9:8 crop is 1215px wide, so x 380..500 is picture here; with the whole 9:16 clip it would be bar.
+  assert.ok(await sharpness(file, 400, 700) > 3 * await sharpness(file, 20, 320));
+});
+
+test('a vertical clip in the reel is still cropped, not barred', () => {
+  assert.deepEqual(resolveCrop(null, 360, 640), { left: 0, top: 0, width: 360, height: 640 });
+  assert.ok(!segmentArgs(seg('side', 'v1.mp4', 0, 2), { width: 360, height: 640 }, 'a.mp4', 'o.mp4').join(' ').includes('overlay'));
 });
