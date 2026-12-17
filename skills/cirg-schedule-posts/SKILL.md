@@ -14,6 +14,8 @@ Buffer is for drafts: create a draft for each output, and schedule one only afte
 | File | Use |
 | --- | --- |
 | `guides/BUFFER-SETUP.md` | For the team lead: the Team account, the five channels, posting schedules, inviting editors. Point to it when the account or a channel is missing. |
+| `references/formats.md` | The `cirg posts` commands and flags, exit codes, the found file, the captions file and `buffer.json`. Open it before saving a found file or a captions file. |
+| `references/instagram-reel.md` | The reel as an Instagram Reel: caption limit, what `cirg` prints, how to write the caption. |
 
 ## Step 1. Sign in and confirm
 
@@ -38,10 +40,53 @@ Say what happened in one sentence, then the one thing to do.
 | No `buffer` tools in your list | "Buffer is not loaded yet. Quit and reopen the agent, then try again." Still none: run Step 1.1. |
 | The browser page ends in an error, or the sign-in loops | "Buffer did not accept the sign-in. Sign in to buffer.com in your browser first, then try again." |
 | `get_account` says unauthorized or expired | "Your Buffer sign-in ran out. Let's sign in again." Repeat Step 1.2. |
-| The account is not the team's | "That is a different Buffer account. Sign out of it in your browser, and sign in with your work email." Repeat Step 1.2. |
-| You cannot reach any account, or they have none | "The team lead has to invite you to our Buffer team (guides/BUFFER-SETUP.md)." |
-| A later upload says the permission is missing | "Buffer needs you to sign in again to allow uploads." Repeat Step 1.2. |
+| The account is not the team's | "That is a different Buffer account. Sign out of it in your brow## Posting
 
-## Posting
+Posting needs Step 1 done. The flow is the same for every output; each network's own rules are in its file under `references/`. Today the reel goes to Instagram as a Reel; the other outputs and networks are added to this skill one by one, and until then say plainly that they are not ready yet. Do not post them by hand with Buffer's tools.
 
-This first version covers the sign-in. When the editor asks to post something now, say Buffer is connected (once Step 1 is done) and that posting itself is not ready in this version yet; do not create posts with Buffer's tools by hand.
+### Pick the versions
+
+Done when you can name, in one sentence, the output and version you will post, and the editor has not corrected it.
+
+1. Take the recipe's folder name from the editor's words or from `output/`. Run `npm run cirg:posts -- plan <recipe>` (add `--versions=reel:2` when the editor names a version). With no found file it exits 5 and prints the newest version of each output it can post, what to read from Buffer, and where to save it.
+2. Tell the editor in plain words which version it will post ("the newest reel, version 3, from yesterday") and ask to correct it before going on. If the command says nothing is finished for that recipe, say so and offer the skill that makes it.
+
+### Read Buffer
+
+Done when the found file is saved. Read what the command named with Buffer's tools (`get_account`, `list_channels`) and save it to the found file it named, in the format in `references/formats.md`. Read only that. If a channel the output needs is missing, tell the editor the team lead connects it in Buffer (`guides/BUFFER-SETUP.md`) and stop for that network.
+
+### Write and approve the captions
+
+Done when the editor has said yes to every caption in chat and the captions file is saved.
+
+1. Write each caption the way `references/<network>.md` says, from the recipe's draft (`projects/<recipe>/draft/draft.json`) and keyword, in the brand voice.
+2. Show the editor each caption under its network's name, as plain text, and ask once: "Are these captions good to go?" ("Yes, use them" / "I want to change something"). Change what they ask and show it again.
+3. Save the approved words, exactly as approved, in the captions file (`references/formats.md`). Never change a word after approval; ask again if a limit forces a change.
+
+### Run cirg posts
+
+Done when the command exits 0 and prints a post for each network you asked for. Run `npm run cirg:posts -- plan <recipe> --found=<foundFile> --captions=<captionsFile>`.
+
+- Exit 1 with "refused": say each reason in one plain sentence and fix it (shorten the caption and ask the editor again, ask for the missing channel). Run again. Create nothing in Buffer until the run exits 0.
+- Exit 0: every post it prints is a draft with every value decided. Use its values exactly; do not add, change or leave out a setting, and do not use any Buffer option it did not print.
+- A skipped post comes with a note: pass the note on to the editor.
+
+### Upload and create the drafts
+
+Done when every printed post exists in Buffer as a draft and you hold its post ID. Do this one post at a time, in the order printed.
+
+1. Upload the file named in the post's `upload` (`upload_asset` with that file; the shell sends it with one `PUT`). The command refuses a file over Buffer's 100 MB limit before this point, so never try to upload a bigger one.
+2. Call `create_post` with the post's `createPost` object exactly as printed, and attach the uploaded file in `assets` the way `create_post` describes. It is already a draft (`saveToDraft: true`); leave out any publishing mode.
+3. If Buffer rejects it, tell the editor in one sentence, make no second attempt with changed values, and say what was created and what was not.
+
+### Record the posts
+
+Done when each created post is recorded. Right after each `create_post` succeeds, run the `record` command printed with that post (fill in the post ID Buffer returned). A record that is missing lets the same version be posted twice.
+
+### Schedule after "yes, schedule"
+
+Scheduling is not ready yet. Posts stay drafts. Tell the editor the drafts are in Buffer and that they can schedule them there. Do not call `edit_post` or choose a time.
+
+### What to tell the editor
+
+Plain words, no JSON, IDs or tool names: which version you posted, which networks now have a draft ("The garlic bread reel is waiting as an Instagram Reel draft in Buffer, shown in the grid, with the caption you approved"), what was skipped or refused and why, and that nothing is live. Say "I saved a record" at most.

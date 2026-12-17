@@ -80,7 +80,7 @@ test('init installs the posts skill in both skill folders, whatever the job', as
   const d = tmp();
   await capture(() => init({ flags: { agent: 'claude', 'no-install': true }, cwd: d }));
   for (const dir of ['.agents/skills', '.claude/skills']) {
-    assert.match(read(d, `${dir}/${POSTS}/SKILL.md`), new RegExp(`^---\\nname: ${POSTS}\\n`));
+    assert.match(read(d, `${dir}/${POSTS}/SKILL.md`).replace(/\r\n/g, '\n'), new RegExp(`^---\\nname: ${POSTS}\\n`)); // CRLF-tolerant: git autocrlf on Windows
   }
 });
 
