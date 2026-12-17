@@ -74,6 +74,21 @@ test('without a found file: asks the agent to read the account, channels and Pin
   assert.equal(fs.existsSync(path.join(d, 'cirg.json')), false);
 });
 
+test('the AI-generated label on the Instagram feed post is off unless the editor asked for it, like the reel', async () => {
+  const flag = async (captions) => {
+    const { d, flags } = await folder({ images: ['instagram-post'], captions });
+    const r = await plan(d, flags);
+    return { r, label: r.json.posts?.[0]?.createPost.metadata.instagram.isAiGenerated };
+  };
+  assert.equal((await flag(CAPTIONS)).label, false);
+  const on = await flag({ ...CAPTIONS, 'instagram-post': { ...CAPTIONS['instagram-post'], aiGenerated: true } });
+  assert.equal(on.label, true);
+  assert.match(on.r.json.posts[0].summary, /AI-generated label/);
+  const bad = await flag({ ...CAPTIONS, 'instagram-post': { ...CAPTIONS['instagram-post'], aiGenerated: 'yes' } });
+  assert.equal(bad.r.code, 1);
+  assert.match(bad.r.json.refused[0].reason, /aiGenerated.*true or false/);
+});
+
 test('no default board: the Pinterest post is refused with the board names to ask the editor, other posts still print', async () => {
   const { d, flags } = await folder();
   const r = await plan(d, flags, site());
