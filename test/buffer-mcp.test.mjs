@@ -177,3 +177,59 @@ test('init copies the team-lead Buffer guide into the work folder', async () => 
   const guide = read(d, 'guides/BUFFER-SETUP.md');
   for (const word of ['Team', 'YouTube', 'schedule', 'Invite']) assert.match(guide, new RegExp(word));
 });
+
+// "Post it?" after approval (#128): the wording of the two content skills, read as an installed work folder holds them.
+const lfText = (s) => s.replace(/\r\n/g, '\n');
+const section = (text, heading) => {
+  const start = text.indexOf(heading);
+  assert.ok(start >= 0, `${heading} is there`);
+  const rest = text.slice(start + heading.length);
+  const next = rest.search(/\n## /);
+  return heading + (next < 0 ? rest : rest.slice(0, next));
+};
+const POST_IT = [
+  { skill: 'cirg-create-short-videos', heading: '## Step 10. Offer posting', both: 'the reel and the story', only: 'only the reel', outputs: ['the reel', 'the story'], other: [] },
+  { skill: 'cirg-image-edit', heading: '## Step 6. Offer posting', both: 'the Pinterest pin and the Instagram post', only: 'only the Pinterest pin', outputs: ['the Pinterest pin', 'the Instagram post'], other: [/Facebook cover/, /TikTok cover/, /blog featured/i, /ingredient image/i, /Pinterest hidden/i, /Instagram story/i] },
+];
+
+for (const p of POST_IT) {
+  test(`${p.skill} asks "Post these to social media?" once, after approval, only when posts is READY`, async () => {
+    const d = tmp();
+    await capture(() => init({ flags: { agent: 'claude', 'no-install': true }, cwd: d }));
+    for (const dir of ['.agents/skills', '.claude/skills']) {
+      const installed = lfText(read(d, `${dir}/${p.skill}/SKILL.md`));
+      assert.equal(installed, lfText(fs.readFileSync(new URL(`../skills/${p.skill}/SKILL.md`, import.meta.url), 'utf8')), `${dir} copy matches skills/`);
+    }
+    const text = lfText(fs.readFileSync(new URL(`../skills/${p.skill}/SKILL.md`, import.meta.url), 'utf8'));
+    const step = section(text, p.heading);
+    assert.ok(text.indexOf(p.heading) > text.indexOf('Happy with'), 'it comes after the final approval');
+    assert.match(step, /Post these to social media\?/);
+    assert.match(step, /"Yes, make the drafts"/);
+    assert.match(step, /"Not now"/);
+    assert.match(step, /once per run/i);
+    assert.match(step, /npm run cirg:doctor -- --json/);
+    assert.match(step, /cirg-schedule-posts/);
+    assert.match(step, /`ready` is true/, 'asks only when the posts job is READY');
+    assert.match(step, /no question|do not ask|skip/i, 'and nothing at all when it is not');
+    assert.ok(step.includes(p.both), 'names the outputs of the run');
+    assert.ok(step.includes(p.only), 'the editor can narrow it');
+    assert.match(step, /recipe/);
+    assert.match(step, /version/);
+    for (const o of p.other) assert.doesNotMatch(step, o, 'images that are not posted are not mentioned');
+    assert.doesNotMatch(text, /never upload anything\./, 'the intro no longer contradicts posting');
+  });
+}
+
+test('short videos: the summary leaves post captions and covers to the posts skill', () => {
+  const text = lfText(fs.readFileSync(new URL('../skills/cirg-create-short-videos/SKILL.md', import.meta.url), 'utf8'));
+  const summary = section(text, '## Step 8. Summary');
+  assert.doesNotMatch(summary, /Caption for posting/);
+  assert.doesNotMatch(summary, /\*\*Cover\*\*/);
+  assert.match(text, /captions for posting are written by `cirg-schedule-posts`/);
+});
+
+test('keyword research, recipe draft and setup do not ask "Post these to social media?"', () => {
+  for (const s of ['cirg-keyword-research', 'cirg-create-recipe-draft', 'cirg-setup']) {
+    assert.doesNotMatch(fs.readFileSync(new URL(`../skills/${s}/SKILL.md`, import.meta.url), 'utf8'), /Post these to social media/, s);
+  }
+});
