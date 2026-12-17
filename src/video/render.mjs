@@ -15,10 +15,24 @@ const even = (n) => Math.max(2, Math.floor(n / 2) * 2);
 /** The picture area to keep: the given crop, or the largest centred area with the shape of `frame` (an output; default the reel's, 9:16). */
 export function resolveCrop(crop, width, height, frame = OUTPUTS.reel) {
   if (crop) return { left: Math.round(crop.left), top: Math.round(crop.top), width: even(crop.width), height: even(crop.height) };
+  if (frame.width > frame.height && height > width) return { left: 0, top: 0, width: even(width), height: even(height) }; // vertical clip in a landscape video: kept whole (see sideBars)
   const target = frame.width / frame.height;
   const w = width / height > target ? even(height * target) : even(width);
   const h = width / height > target ? even(height) : even(width / target);
   return { left: Math.floor((width - w) / 2), top: Math.floor((height - h) / 2), width: w, height: h };
+}
+
+/**
+ * A vertical picture in a landscape video (full) is shown whole, centred over a blurred, enlarged copy of itself,
+ * instead of a thin cropped strip. `area` is the part of the clip being shown (resolveCrop); a crop narrower than 16:9 is fitted whole the same way.
+ */
+export const needsSideBars = (area, clip, frame) => frame.width > frame.height && clip.height > clip.width && area.width / area.height < frame.width / frame.height - 0.01;
+export function sideBarsFilter(frame) {
+  const bw = Math.round(frame.width / 4), bh = Math.round(frame.height / 4);
+  return [`split=2[sb_a][sb_b]`,
+    `[sb_a]scale=${bw}:${bh}:force_original_aspect_ratio=increase,crop=${bw}:${bh},boxblur=10:3,scale=${frame.width}:${frame.height}[sb_bg]`,
+    `[sb_b]scale=${frame.width}:${frame.height}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos[sb_fg]`,
+    `[sb_bg][sb_fg]overlay=(W-w)/2:(H-h)/2`].join(';');
 }
 
 /** Whole frames only, rounded down, so a part is never longer than planned and the joined video stays under its cap. */
@@ -81,7 +95,7 @@ export function segmentArgs(seg, clip, srcFile, outFile, look = {}, { swipeOut =
   const vf = [
     cropFilter(seg, clip, frame),
     ...(look.trf && look.stab ? [transformFilter(look.trf, look.stab)] : []),
-    `scale=${frame.width}:${frame.height}:flags=lanczos`,
+    ...(needsSideBars(resolveCrop(seg.crop, clip.width, clip.height, frame), clip, frame) ? [sideBarsFilter(frame)] : [`scale=${frame.width}:${frame.height}:flags=lanczos`]),
     `setsar=1`,
     `eq=contrast=${GRADE.contrast}:saturation=${GRADE.saturation}:gamma=${look.gamma ?? 1}`,
     `cas=strength=${GRADE.sharpen}`,
