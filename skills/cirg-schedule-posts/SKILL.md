@@ -16,6 +16,7 @@ Buffer is for drafts: create a draft for each output, and schedule one only afte
 | `guides/BUFFER-SETUP.md` | For the team lead: the Team account, the five channels, posting schedules, inviting editors. Point to it when the account or a channel is missing. |
 | `references/formats.md` | The `cirg posts` commands and flags, exit codes, the found file, the captions file and `buffer.json`. Open it before saving a found file or a captions file. |
 | `references/instagram-reel.md` | The reel as an Instagram Reel: caption limit, what `cirg` prints, how to write the caption. |
+| `references/scheduling.md` | `schedule`, `list` and `--again`: the queue, a named time, the record after, the warning before a post goes to a channel twice. Open it before scheduling. |
 | `references/reel-and-story.md` | The reel on TikTok, YouTube Shorts and Facebook Reels, the story on Instagram and Facebook: the captions and titles to approve, the AI label, the cover frame. |
 | `references/upload-copies.md` | A video over Buffer's 100 MB: the upload copy `cirg posts` makes, the note it prints, and what to say when even the copy is too big. |
 | `references/full-video.md` | The full video as an unlisted YouTube test: the title and description to approve, and when Buffer cannot post it, the title and description to paste in YouTube Studio and the `record` that names the route. |
@@ -93,7 +94,17 @@ Done when each created post is recorded. Right after each `create_post` succeeds
 
 ### Schedule after "yes, schedule"
 
-Scheduling is not ready yet. Posts stay drafts. Tell the editor the drafts are in Buffer and that they can schedule them there. Do not call `edit_post` or choose a time.
+Done when every post the editor named is scheduled in Buffer and recorded, or the editor has declined. Posts stay drafts until the editor says "yes, schedule" for them by name; "post them" or "looks good" is not that yes. The commands, flags and the duplicate warning are in `references/scheduling.md`.
+
+1. Ask which posts and when: Buffer's queue (the default) or a time they name. Ask nothing about "now": a post goes out only at a queued or named time.
+2. Run `npm run cirg:posts -- schedule <recipe> --posts=<post IDs> [--at="<time>" --found=<foundFile>]` for only the posts they named (`npm run cirg:posts -- list <recipe>` gives the IDs). Exit 5: read the account as it says, save the found file, run again. A refusal or a past time: say why in one sentence and ask again.
+3. Show, for each post, its channel, its text (read it with `get_post`, since the text in Buffer is what goes out) and its time exactly as `schedule` printed it, then ask once: "Ready to schedule these?" ("Yes, schedule" / "Not yet"). Only "Yes, schedule" goes on; for any other answer change nothing.
+4. For each post, call `edit_post` with the printed `editPost` object exactly, and nothing else. Never add or use `shareNow`, `shareNext` or `delete_post`. If Buffer rejects it, tell the editor in one sentence and leave that post a draft.
+5. Right after each success, run the post's printed `done` command (fill in the time Buffer shows for a queued post, if it shows one). A missing record means "what's scheduled?" is wrong.
+
+When the editor asks what is scheduled for a recipe, run `npm run cirg:posts -- list <recipe>` and answer from it by channel and time; it reads the records, not Buffer.
+
+If `plan` exits 4, a version would go again to a channel it already went to: tell the editor in one sentence what went there and when, and run `plan` again with `--again=<target>` only after their yes.
 
 ### What to tell the editor
 
