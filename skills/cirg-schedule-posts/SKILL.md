@@ -45,7 +45,11 @@ Say what happened in one sentence, then the one thing to do.
 | No `buffer` tools in your list | "Buffer is not loaded yet. Quit and reopen the agent, then try again." Still none: run Step 1.1. |
 | The browser page ends in an error, or the sign-in loops | "Buffer did not accept the sign-in. Sign in to buffer.com in your browser first, then try again." |
 | `get_account` says unauthorized or expired | "Your Buffer sign-in ran out. Let's sign in again." Repeat Step 1.2. |
-| The account is not the team's | "That is a different Buffer account. Sign out of it in your brow## Posting
+| The account is not the team's | "That is a different Buffer account. Sign out of it in your browser, and sign in with your work email." Repeat Step 1.2. |
+| You cannot reach any account, or they have none | "The team lead has to invite you to our Buffer team (guides/BUFFER-SETUP.md)." |
+| A later upload says the permission is missing | "Buffer needs you to sign in again to allow uploads." Repeat Step 1.2. |
+
+## Posting
 
 Posting needs Step 1 done. The flow is the same for every output; each network's own rules are in its file under `references/`. `cirg posts` prints a post for every output and network it can handle; for an output it prints no post for, say plainly that it is not ready yet and leave it out. Post nothing by hand with Buffer's tools.
 
