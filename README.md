@@ -1,6 +1,6 @@
 # Cook It Real Good – admin skills (`cirg`)
 
-One npm package with the skills and the CLI for the CIRG editorial team. Decisions: `docs/adr/`. Vocabulary: `CONTEXT.md`.
+One npm package with the skills and the CLI for the CIRG editorial team. Decisions: `docs/adr/`. Vocabulary: `GLOSSARY.md`.
 
 ## Install and start using the skills
 

@@ -1,4 +1,4 @@
-# Context: CIRG admin skills
+# Glossary: CIRG admin skills
 
 Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 
