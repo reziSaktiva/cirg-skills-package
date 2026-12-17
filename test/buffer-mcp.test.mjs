@@ -178,7 +178,8 @@ test('init copies the team-lead Buffer guide into the work folder', async () => 
   for (const word of ['Team', 'YouTube', 'schedule', 'Invite']) assert.match(guide, new RegExp(word));
 });
 
-// "Post it?" after approval (#128): the wording of the two content skills, read as an installed work folder holds them.
+// "Post it?" after approval (#128): the three content skills each say when to ask and which outputs to name, and the rules
+// they share (readiness, the question, the hand-over) are once in cirg-schedule-posts/references/handover.md.
 const lfText = (s) => s.replace(/\r\n/g, '\n');
 const section = (text, heading) => {
   const start = text.indexOf(heading);
@@ -187,14 +188,15 @@ const section = (text, heading) => {
   const next = rest.search(/\n## /);
   return heading + (next < 0 ? rest : rest.slice(0, next));
 };
+const HANDOVER = 'references/handover.md';
 const POST_IT = [
-  { skill: 'cirg-create-full-videos', heading: '## Step 8. Offer posting', both: 'the full video', only: null, outputs: ['the full video'], other: [/the reel/, /the story/, /Pinterest/] },
-  { skill: 'cirg-create-short-videos', heading: '## Step 10. Offer posting', both: 'the reel and the story', only: 'only the reel', outputs: ['the reel', 'the story'], other: [] },
-  { skill: 'cirg-image-edit', heading: '## Step 6. Offer posting', both: 'the Pinterest pin and the Instagram post', only: 'only the Pinterest pin', outputs: ['the Pinterest pin', 'the Instagram post'], other: [/Facebook cover/, /TikTok cover/, /blog featured/i, /ingredient image/i, /Pinterest hidden/i, /Instagram story/i] },
+  { skill: 'cirg-create-full-videos', heading: '## Step 8. Offer posting', both: 'the full video', other: [/the reel/, /the story/, /Pinterest/] },
+  { skill: 'cirg-create-short-videos', heading: '## Step 10. Offer posting', both: 'the reel and the story', other: [] },
+  { skill: 'cirg-image-edit', heading: '## Step 6. Offer posting', both: 'the Pinterest pin and the Instagram post', other: [/Facebook cover/, /TikTok cover/, /blog featured/i, /ingredient image/i, /Pinterest hidden/i, /Instagram story/i] },
 ];
 
 for (const p of POST_IT) {
-  test(`${p.skill} asks "Post these to social media?" once, after approval, only when posts is READY`, async () => {
+  test(`${p.skill} offers posting once, after approval, naming its outputs and following the shared hand-over rules`, async () => {
     const d = tmp();
     await capture(() => init({ flags: { agent: 'claude', 'no-install': true }, cwd: d }));
     for (const dir of ['.agents/skills', '.claude/skills']) {
@@ -204,22 +206,35 @@ for (const p of POST_IT) {
     const text = lfText(fs.readFileSync(new URL(`../skills/${p.skill}/SKILL.md`, import.meta.url), 'utf8'));
     const step = section(text, p.heading);
     assert.ok(text.indexOf(p.heading) > text.indexOf('Happy with'), 'it comes after the final approval');
-    assert.match(step, /Post these to social media\?/);
-    assert.match(step, /"Yes, make the drafts"/);
-    assert.match(step, /"Not now"/);
     assert.match(step, /once per run/i);
-    assert.match(step, /npm run cirg:doctor -- --json/);
     assert.match(step, /cirg-schedule-posts/);
-    assert.match(step, /`ready` is true/, 'asks only when the posts job is READY');
-    assert.match(step, /no question|do not ask|skip/i, 'and nothing at all when it is not');
+    assert.ok(step.includes(HANDOVER), 'points at the shared rules instead of copying them');
     assert.ok(step.includes(p.both), 'names the outputs of the run');
-    if (p.only) assert.ok(step.includes(p.only), 'the editor can narrow it');
     assert.match(step, /recipe/);
-    assert.match(step, /version/);
+    assert.match(step, /version|`v-N`/);
+    for (const copied of [/Post these to social media\?/, /"Not now"/, /npm run cirg:doctor/]) assert.doesNotMatch(step, copied, 'the shared rules are not copied into the skill');
     for (const o of p.other) assert.doesNotMatch(step, o, 'images that are not posted are not mentioned');
     assert.doesNotMatch(text, /never upload anything\./, 'the intro no longer contradicts posting');
   });
 }
+
+test('the hand-over reference holds the readiness check, the question and the hand-over once', () => {
+  const text = lfText(fs.readFileSync(new URL(`../skills/cirg-schedule-posts/${HANDOVER}`, import.meta.url), 'utf8'));
+  assert.match(text, /Post these to social media\?/);
+  assert.match(text, /"Yes, make the drafts"/);
+  assert.match(text, /"Not now"/);
+  assert.match(text, /once per run/i);
+  assert.match(text, /npm run cirg:doctor -- --json/);
+  assert.match(text, /`ready` is true/, 'asks only when the posts job is READY');
+  assert.match(text, /no question and say nothing/i, 'and nothing at all when it is not');
+  assert.match(text, /"only the reel"/, 'the editor can narrow it');
+  assert.match(text, /Posting section/);
+  assert.match(text, /recipe/);
+  assert.match(text, /version/);
+  const skill = lfText(fs.readFileSync(new URL('../skills/cirg-schedule-posts/SKILL.md', import.meta.url), 'utf8'));
+  assert.ok(skill.includes(HANDOVER), 'the posts skill lists the file');
+  assert.match(skill, /## Posting\n\nIf the sign-in has not been confirmed in this conversation, do Step 1 first/, 'a hand-over starts with the sign-in when it is not confirmed');
+});
 
 test('the output READMEs of the skills that offer posting no longer say nothing is uploaded', () => {
   for (const s of ['cirg-create-short-videos', 'cirg-image-edit', 'cirg-create-full-videos']) {
