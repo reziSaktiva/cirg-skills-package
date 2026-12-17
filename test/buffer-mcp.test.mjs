@@ -188,6 +188,7 @@ const section = (text, heading) => {
   return heading + (next < 0 ? rest : rest.slice(0, next));
 };
 const POST_IT = [
+  { skill: 'cirg-create-full-videos', heading: '## Step 8. Offer posting', both: 'the full video', only: null, outputs: ['the full video'], other: [/the reel/, /the story/, /Pinterest/] },
   { skill: 'cirg-create-short-videos', heading: '## Step 10. Offer posting', both: 'the reel and the story', only: 'only the reel', outputs: ['the reel', 'the story'], other: [] },
   { skill: 'cirg-image-edit', heading: '## Step 6. Offer posting', both: 'the Pinterest pin and the Instagram post', only: 'only the Pinterest pin', outputs: ['the Pinterest pin', 'the Instagram post'], other: [/Facebook cover/, /TikTok cover/, /blog featured/i, /ingredient image/i, /Pinterest hidden/i, /Instagram story/i] },
 ];
@@ -212,13 +213,31 @@ for (const p of POST_IT) {
     assert.match(step, /`ready` is true/, 'asks only when the posts job is READY');
     assert.match(step, /no question|do not ask|skip/i, 'and nothing at all when it is not');
     assert.ok(step.includes(p.both), 'names the outputs of the run');
-    assert.ok(step.includes(p.only), 'the editor can narrow it');
+    if (p.only) assert.ok(step.includes(p.only), 'the editor can narrow it');
     assert.match(step, /recipe/);
     assert.match(step, /version/);
     for (const o of p.other) assert.doesNotMatch(step, o, 'images that are not posted are not mentioned');
     assert.doesNotMatch(text, /never upload anything\./, 'the intro no longer contradicts posting');
   });
 }
+
+test('the output READMEs of the skills that offer posting no longer say nothing is uploaded', () => {
+  for (const s of ['cirg-create-short-videos', 'cirg-image-edit', 'cirg-create-full-videos']) {
+    const text = lfText(fs.readFileSync(new URL(`../skills/${s}/output-README.md`, import.meta.url), 'utf8'));
+    assert.doesNotMatch(text, /nothing is uploaded/i, s);
+    assert.match(text, /never changed/, s);
+    assert.match(text, /Buffer/, `${s} says where the posting goes`);
+    assert.match(text, /until you say yes/, `${s} says nothing is posted before the editor's yes`);
+  }
+});
+
+test('the posts skill no longer says only the reel is posted, and explains the full video test', () => {
+  const skill = lfText(fs.readFileSync(new URL('../skills/cirg-schedule-posts/SKILL.md', import.meta.url), 'utf8'));
+  assert.doesNotMatch(skill, /Today the reel goes to Instagram/);
+  assert.match(skill, /references\/full-video\.md/);
+  const ref = lfText(fs.readFileSync(new URL('../skills/cirg-schedule-posts/references/full-video.md', import.meta.url), 'utf8'));
+  for (const w of [/unlisted/, /YouTube Studio/, /title and (the )?description/, /--via=youtube-studio/, /youtube-full/]) assert.match(ref, w);
+});
 
 test('short videos: the summary leaves post captions and covers to the posts skill', () => {
   const text = lfText(fs.readFileSync(new URL('../skills/cirg-create-short-videos/SKILL.md', import.meta.url), 'utf8'));

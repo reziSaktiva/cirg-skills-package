@@ -72,3 +72,7 @@ Targets `instagram-reel`, `tiktok`, `youtube-short`, `facebook-reel` (output `re
 - **AI-generated label**: off. The editor's yes is `"aiGenerated": true` under the target in the captions file (read by `ai-label.mjs`); Instagram, TikTok and YouTube targets set `isAiGenerated`, the Facebook targets set nothing and say so in `summary`.
 - A story has no caption: its target builds no `text` and ignores any in the captions file.
 - Tests: `test/posts-networks.test.mjs`. `test/posts.test.mjs` narrows every plan to `instagram-reel`, since the reel now has four targets.
+
+## Full video (#129)
+
+Target `youtube-full` (output `full`, type `regularVideo`): an **unlisted** YouTube long-video draft, category 26, not made for kids, title and description through `youtube-text.mjs`, AI label off unless `"aiGenerated": true`. The captions key is `youtube-full` (`title`, `text`). A big file gets `full-upload.mp4` from the same prepare step as the reel. Whether Buffer can post a 16:9 video as a long video is untested (ADR 0030), so the skill has a YouTube Studio route (`skills/cirg-schedule-posts/references/full-video.md`): `record --via=youtube-studio` needs no `--post-id` (it makes `youtube-studio-<time>`) and no `--channel`, and the status defaults to `sent`. Tests: `test/posts-full.test.mjs`.
