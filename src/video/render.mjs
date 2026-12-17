@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { probe, runFfmpeg } from './ffmpeg.mjs';
-import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUTPUTS, SWIPE_SECONDS, keepsSound } from './plan.mjs';
+import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUTPUTS, SWIPE_SECONDS, keepsSound, rateOf } from './plan.mjs';
 import { renderCaption, renderClock } from './captions.mjs';
 import { renderLogo } from './logo.mjs';
 import { STEADY, detectMotion, needsSteadying, shakeOf, steadiestStart, steadySettings, transformFilter } from './steady.mjs';
@@ -85,13 +85,13 @@ export function segmentArgs(seg, clip, srcFile, outFile, look = {}, { swipeOut =
     `setsar=1`,
     `eq=contrast=${GRADE.contrast}:saturation=${GRADE.saturation}:gamma=${look.gamma ?? 1}`,
     `cas=strength=${GRADE.sharpen}`,
-    `fps=${frame.fps}`,
+    `fps=${rateOf(frame)}`,
     'setpts=PTS-STARTPTS',
     ...swipeFilter(frames / frame.fps, { swipeIn: seg.transition === 'swipe', swipeOut }, frame),
     'format=yuv420p',
   ].join(',');
   return ['-y', '-ss', String(seg.start), '-t', String(seg.end - seg.start), '-i', srcFile, '-an', '-vf', vf, '-frames:v', String(frames),
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', String(frame.fps), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outFile];
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', rateOf(frame), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outFile];
 }
 
 /**
@@ -182,10 +182,11 @@ export const DUCK = { threshold: 0.02, ratio: 8, attack: 20, release: 400, knee:
  * Returns null when there is none.
  */
 export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
-  const o = plan.outputs[name];
-  const segs = o.segments;
-  const wantClips = OUTPUTS[name].clipSound;
   const frame = OUTPUTS[name];
+  // An output with clip sound only (full) is always levelled like a reel without music, whatever the plan says.
+  const o = frame.onlyClipSound ? { ...plan.outputs[name], music: false, voiceover: null, sfx: [] } : plan.outputs[name];
+  const segs = o.segments;
+  const wantClips = frame.clipSound;
   const SR = frame.sampleRate;
   const inputs = [];
   const chains = [];
@@ -251,7 +252,7 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
   let last = layers[0];
   if (layers.length > 1) { parts.push(`${layers.join('')}amix=inputs=${layers.length}:duration=first:normalize=0,alimiter=limit=0.9[mix]`); last = '[mix]'; }
   const file = path.join(tmp, 'audio.m4a');
-  const r = await runFfmpeg(['-y', ...inputs, '-filter_complex', parts.join(';'), '-map', last, '-t', String(seconds), '-c:a', 'aac', '-b:a', '192k', file]);
+  const r = await runFfmpeg(['-y', ...inputs, '-filter_complex', parts.join(';'), '-map', last, '-t', String(seconds), '-c:a', 'aac', '-ar', String(SR), '-b:a', '192k', file]);
   if (r.code !== 0) throw new Error(`ffmpeg failed building the ${name} sound: ${tail(r)}`);
   return file;
 }
@@ -303,12 +304,14 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
     const graph = [];
     let v = '0:v';
     let inputs = 1;
-    const logo = await renderLogo(frame);
-    fs.writeFileSync(path.join(tmp, 'logo.png'), logo.png);
-    args.push('-i', path.join(tmp, 'logo.png'));
-    graph.push(`[${v}][${inputs}:v]overlay=${logo.left}:${logo.top}[logo]`);
-    v = 'logo';
-    inputs++;
+    if (frame.logo !== false) {
+      const logo = await renderLogo(frame);
+      fs.writeFileSync(path.join(tmp, 'logo.png'), logo.png);
+      args.push('-i', path.join(tmp, 'logo.png'));
+      graph.push(`[${v}][${inputs}:v]overlay=${logo.left}:${logo.top}[logo]`);
+      v = 'logo';
+      inputs++;
+    }
     for (const [i, c] of captions.entries()) {
       if (c.style === 'clock') {
         // An animated icon: one picture per frame, shifted to its start time, shown only while it lasts.
@@ -316,7 +319,7 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
         const dir = path.join(tmp, `clock-${i}`);
         fs.mkdirSync(dir);
         clock.frames.forEach((png, k) => fs.writeFileSync(path.join(dir, `f-${String(k).padStart(4, '0')}.png`), png));
-        args.push('-framerate', String(frame.fps), '-start_number', '0', '-i', path.join(dir, 'f-%04d.png'));
+        args.push('-framerate', rateOf(frame), '-start_number', '0', '-i', path.join(dir, 'f-%04d.png'));
         graph.push(`[${inputs}:v]format=rgba,setpts=PTS+${c.start}/TB[k${i}]`);
         graph.push(`[${v}][k${i}]overlay=${clock.left}:${clock.top}:eof_action=pass:enable='between(t,${c.start},${c.end})'[v${i}]`);
         v = `v${i}`;
@@ -330,7 +333,7 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
       if (c.effect === 'zoom-out') {
         // Starts ZOOM_OUT.from times its size and eases down to it over ZOOM_OUT.seconds, centred on its place.
         const z = `(1+${ZOOM_OUT.from - 1}*pow(max(0,1-t/${ZOOM_OUT.seconds}),2))`;
-        args.push('-loop', '1', '-framerate', String(frame.fps), '-t', String(c.end - c.start), '-i', file);
+        args.push('-loop', '1', '-framerate', rateOf(frame), '-t', String(c.end - c.start), '-i', file);
         graph.push(`[${inputs}:v]format=rgba,scale=w='trunc(iw*${z}/2)*2':h='trunc(ih*${z}/2)*2':eval=frame,setpts=PTS+${c.start}/TB[z${i}]`);
         graph.push(`[${v}][z${i}]overlay=x='${img.left + img.width / 2}-w/2':y='${img.top + img.height / 2}-h/2':eval=frame:${on}[v${i}]`);
       } else {
@@ -341,7 +344,9 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
       inputs++;
     }
     if (audio) args.push('-i', audio);
-    args.push('-filter_complex', graph.join(';'), '-map', `[${v}]`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', String(frame.fps));
+    // Nothing is drawn on the picture (full video: no logo, no captions): the joined parts are used as they are.
+    if (graph.length) args.push('-filter_complex', graph.join(';'), '-map', `[${v}]`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', rateOf(frame));
+    else args.push('-map', '0:v', '-c:v', 'copy');
     if (audio) args.push('-map', `${inputs}:a`, '-c:a', 'copy', '-shortest');
     args.push('-t', String(seconds), '-movflags', '+faststart', outFile);
     const f = await runFfmpeg(args);
