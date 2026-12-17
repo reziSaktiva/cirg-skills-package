@@ -19,6 +19,7 @@ Buffer is for drafts: create a draft for each output, and schedule one only afte
 | `references/scheduling.md` | `schedule`, `list` and `--again`: the queue, a named time, the record after, the warning before a post goes to a channel twice. Open it before scheduling. |
 | `references/reel-and-story.md` | The reel on TikTok, YouTube Shorts and Facebook Reels, the story on Instagram and Facebook: the captions and titles to approve, the AI label, the cover frame. |
 | `references/upload-copies.md` | A video over Buffer's 100 MB: the upload copy `cirg posts` makes, the note it prints, and what to say when even the copy is too big. |
+| `references/images.md` | The Instagram feed post and the Pinterest pin: limits, the board choice, the live article, how to write the title and description. |
 
 ## Step 1. Sign in and confirm
 
@@ -74,6 +75,10 @@ Done when the command exits 0 and prints a post for each network you asked for. 
 - Exit 1 with "refused": say each reason in one plain sentence and fix it (shorten the caption and ask the editor again, ask for the missing channel). Run again. Create nothing in Buffer until the run exits 0.
 - Exit 0: every post it prints is a draft with every value decided. Use its values exactly; do not add, change or leave out a setting, and do not use any Buffer option it did not print.
 - A skipped post comes with a note: pass the note on to the editor.
+
+### Images: Instagram post and Pinterest pin
+
+The newest `instagram-post` image is posted to the Instagram feed and the newest `pinterest` image to Pinterest, with the steps above. Open `references/images.md` before writing their captions: a pin needs a title, a description, a board and a live article. Done when each pin is created, or the editor knows why it is waiting (no article yet) or what they must choose (the board).
 
 ### Upload and create the drafts
 
