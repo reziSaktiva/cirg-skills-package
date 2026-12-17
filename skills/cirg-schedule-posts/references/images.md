@@ -36,7 +36,7 @@ Buffer has no default board, so the editor picks one the first time and it is sa
 
 The pin links to the recipe's article, which `cirg posts` looks up on the public site by the post's slug (`projects/<recipe>/draft/draft.json`, or the recipe's folder name when there is no draft). No sign-in is involved.
 
-- Not live yet: the pin is `skipped` with a note, and the other posts are printed as usual (exit 0). Tell the editor the pin waits for the article to be published, then run `plan` again once it is. Do not create a pin without the link.
+- The article is not live yet: the pin is `skipped` with a note, and the other posts are printed as usual (exit 0). Tell the editor the pin waits for the article to be published, then run `plan` again once it is. Do not create a pin without the link.
 - The site could not be asked: the pin waits too, and the note says so. Run it again in a moment.
 
 ## `createPost` it prints
