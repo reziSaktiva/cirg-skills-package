@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
-import { buildPlan, findFootageFolders, keepsSound, listClips, listMusic, needsMusic, planDuration, recipeSlug, strayClipFolders, validatePlan, voiceoverName } from '../src/video/plan.mjs';
+import { buildPlan, findFootageFolders, keepsSound, listClips, listMusic, listSfx, needsMusic, planDuration, recipeSlug, strayClipFolders, validatePlan, voiceoverName } from '../src/video/plan.mjs';
 import { OUTPUTS } from '../src/video/plan.mjs';
 import { gammaFor, resolveCrop, segmentArgs, swipeFilter } from '../src/video/render.mjs';
 import { STEADY, readMotion, shakeOf, steadySettings } from '../src/video/steady.mjs';
@@ -952,4 +952,90 @@ test('full: a part is graded like the reel, at 1920x1080 and 59.94fps', () => {
   assert.match(vf, /eq=contrast=1.08:saturation=1.2:gamma=1\.1,cas=/);
   assert.match(vf, /fps=60000\/1001/);
   assert.match(vf, /1920/);
+});
+
+// Review fixes for the full video.
+test('full: captions and sound effects are plan problems, not silently dropped', () => {
+  const plan = { clips: [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1920, height: 1080 }], outputs: { full: { segments: [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5 }], captions: [{ text: 'Step 1', start: 0, end: 2 }], sfx: [{ file: listSfx()[0], at: 1 }] } } };
+  const problems = validatePlan(plan);
+  assert.ok(problems.some((p) => /full: .*no captions/.test(p)), problems.join('\n'));
+  assert.ok(problems.some((p) => /full: .*no sound effects/.test(p)), problems.join('\n'));
+  plan.outputs.full.captions = [];
+  plan.outputs.full.sfx = [];
+  assert.deepEqual(validatePlan(plan), []);
+});
+
+test('full: an unknown clip and bad times stop the render and name the segment', async () => {
+  const { cwd, planFile, plan } = await fullFixture();
+  plan.outputs.full.segments = [seg('side', 'nope.mp4', 0, 2), seg('top', 't1.mp4', 3, 2)];
+  save(planFile, plan);
+  const r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /full segment 1: clip side\/nope\.mp4 is not in the plan/);
+  assert.match(r.out, /full segment 2: start and end must be numbers/);
+  assert.ok(!fs.existsSync(videoPath(cwd, 'pasta', 'full')));
+});
+
+async function joltFixture(w, h, name) {
+  const cwd = tmp();
+  const file = path.join(cwd, 'f/r/side/a.mp4');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  await runFfmpeg(['-y', '-f', 'lavfi', '-i', `testsrc2=size=${w}x${h}:rate=30:duration=3`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', file]);
+  await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
+  const planFile = planPath(cwd, 'r');
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  return { cwd, planFile, plan, name };
+}
+
+test('full: apply warns when a cut jolts, as it does for the reel', async () => {
+  const { cwd, planFile, plan } = await joltFixture(1280, 720);
+  plan.outputs.full.segments = [
+    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 0, end: 1, crop: { left: 0, top: 0, width: 1216, height: 684 } },
+    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 1, end: 2, crop: { left: 60, top: 30, width: 1216, height: 684 } },
+  ];
+  save(planFile, plan);
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  const [r] = JSON.parse(ap.out);
+  assert.match(r.written[0].shake?.[0] ?? '', /full segment 2 .*jolts/);
+  assert.match(r.fixShake, /full/);
+});
+
+test('full: the jolt size for a vertical clip drawn whole is measured on screen, fitted by height', async () => {
+  const { cwd, planFile, plan } = await joltFixture(360, 640);
+  // Both parts are drawn whole between side bars: 1080px tall for 568 source pixels, so 30 source pixels are about 57px.
+  plan.outputs.full.segments = [
+    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 0, end: 1, crop: { left: 0, top: 0, width: 320, height: 568 } },
+    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 1, end: 2, crop: { left: 30, top: 0, width: 320, height: 568 } },
+  ];
+  save(planFile, plan);
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  const msg = JSON.parse(ap.out)[0].written[0].shake?.[0] ?? '';
+  const px = Number(/about (\d+)px/.exec(msg)?.[1]);
+  assert.ok(px >= 40 && px <= 80, msg);
+});
+
+test('full: a vertical clip drawn whole reports its shake at the size it is shown, so before and after compare', async () => {
+  const wob = async (w, h) => {
+    const cwd = tmp();
+    const dir = path.join(cwd, 'footage/Pasta/side');
+    fs.mkdirSync(dir, { recursive: true });
+    const still = path.join(cwd, 'still.png');
+    assert.equal((await runFfmpeg(['-y', '-f', 'lavfi', '-i', 'mandelbrot=size=1280x1280:start_scale=0.3:end_scale=0.3:end_pts=1', '-frames:v', '1', still])).code, 0);
+    const r = await runFfmpeg(['-y', '-loop', '1', '-framerate', '30', '-t', '3', '-i', still, '-vf', `crop=${w}:${h}:'(1280-${w})/2+12*sin(t*9)':'(1280-${h})/2+10*sin(t*13)'`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(dir, 'a.mp4')]);
+    assert.equal(r.code, 0, r.stderr);
+    await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
+    const planFile = planPath(cwd, 'pasta');
+    const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+    plan.outputs.full.segments = [seg('side', 'a.mp4', 0.5, 2)];
+    save(planFile, plan);
+    const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
+    assert.equal(ap.code, 0, ap.out);
+    return JSON.parse(ap.out)[0].written[0].steadied?.[0];
+  };
+  const wide = await wob(640, 360); // fitted by width: 3x
+  const tall = await wob(360, 640); // fitted by height: 1080/640 = 1.69x, not 1920/360 = 5.3x
+  assert.ok(wide && tall, 'both wobbles are steadied');
+  assert.ok(tall.shakeBefore < wide.shakeBefore, `vertical ${tall.shakeBefore}px vs landscape ${wide.shakeBefore}px`);
 });

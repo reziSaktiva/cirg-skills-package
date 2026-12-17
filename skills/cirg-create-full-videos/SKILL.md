@@ -13,7 +13,7 @@ Vertical reels and stories belong to `cirg-create-short-videos`; use it when the
 
 A picture-only cut of the recipe for YouTube: 1920x1080 at the footage's own 59.94 frames a second, 2 to 3 minutes. Each clip is lightly colour graded, and steadied when its camera moves, exactly as in the reel. The clips' own sound plays low and even. Vertical clips show whole over blurred side bars.
 
-Not in this version, so leave them out and say so in one sentence if asked: music, voice-over, on-screen text, logo, end card, thumbnail and YouTube chapters.
+Version one is the cut alone. Music, voice-over, on-screen text, logo, end card, thumbnail and YouTube chapters come in later versions; when the editor asks for one, say so in one sentence.
 
 ## Files
 
@@ -25,7 +25,7 @@ Not in this version, so leave them out and say so in one sentence if asked: musi
 
 ## Asking questions
 
-Ask one question per message, then stop and wait. Ask with your question tool (for example `AskUserQuestion`): 2 to 4 clickable options with the recommended one first, marked "(Recommended)". Only if you have no question tool, use numbered options and say "Reply with the number." Say in one sentence why you ask. Skip any question already answered. When unsure what the editor wants, ask.
+Ask as `../cirg-create-short-videos/SKILL.md` describes under "Asking questions": one question per message, clickable options, the recommended one first.
 
 ## Step 0. Pick the mode
 
@@ -36,17 +36,13 @@ Ask one question per message, then stop and wait. Ask with your question tool (f
 
 If the editor gives a folder holding several recipes, ask which one first.
 
-## Step 1. Get the three required items
+## Step 1. Get the footage and the recipe
 
-You need all three before anything else. Ask only for what is missing, one at a time:
-
-1. **The raw footage folder**, usually `footage/<recipe>/`, with clips sorted into `side/` and `top/`. If they are not sorted, follow the short-video skill's Step 1.
-2. **The title**: the recipe name, the folder name written as a title ("Air Fryer Garlic Bread") as the recommended option.
-3. **The final recipe**: ingredients with amounts, temperatures, times and steps. Look first in the footage folder, then in `output/<recipe>/article-draft.md` and `projects/<recipe>/draft/`. If you find none, ask "Where is the final recipe?" with options "It's in a file or folder (I'll give the path)" and "I'll paste it here". Amounts, temperatures and times come only from the recipe or from the machine's display in the footage.
+Get the two items as the short-video skill's Step 1 does: the raw footage folder (sorted into `side/` and `top/`) and the final recipe. Ask only for what is missing, one at a time. There is no title to ask for: the recipe name is the folder name written as a title.
 
 ## Step 2. Write the script and get it approved
 
-Open `references/full-video-examples.md`, then write the script from the recipe: one row per section or recipe step, in the section order of "Editing rules" below. Show it as a table with these columns: **#, Section, Recipe step, What we see, Seconds, On-screen text, Narration, Sound**. "What we see" names the subject and the camera (side or top) of the shots wanted; one top take may cover several rows (ingredients going in). Leave the last three columns empty: later versions fill them. Temperatures go in both units, the recipe's unit first. Add the target total under the table.
+Open `references/full-video-examples.md`, then write the script from the recipe: one row per section or recipe step, in the order of its sections. Show it as a table with these columns: **#, Section, Recipe step, What we see, Seconds, On-screen text, Narration, Sound**. "What we see" names the subject and the camera (side or top) of the shots wanted; one top take may cover several rows (ingredients going in). Leave the last three columns empty: later versions fill them. Add the target total under the table.
 
 Save it as `projects/<recipe>/videos/full-script.md` (the file holds the table and the target total). Send the table as a chat message too, then ask "Happy with this script?" with options "Yes, make the video" (Recommended) and "Change something (tell me which rows)". On a change, fix those rows, save, and show the whole script again. Repeat until approved. The footage stays untouched until then. The approval covers the cuts: the editor is not asked again before rendering.
 
@@ -79,15 +75,7 @@ On yes, log it: `npm run cirg:log -- add videos --title="<recipe name>" --type=f
 
 ## Editing rules
 
-Sections, in this order (leave out the preheat when the recipe has none):
-
-1. **Hero** (8 to 13s): three or four close-ups of the finished dish, a fork or tongs touching it. Side camera.
-2. **Preheat** (about 10s): a finger sets the appliance, the display goes from the setting to the end of preheating.
-3. **Ingredients and prep** (25 to 60s): ingredients go in as they are used, never as a separate line-up. Prep may be one continuous top take of up to 30s while ingredients keep going in; mixing then follows from the top, then the side.
-4. **Steps** (5 to 15s each): every recipe step as one or a few real-speed shots.
-5. **Cook and wait** (15 to 30s): into the appliance, the time set, then the last seconds of the countdown and "End". A wait is never sped up: show the timer set, then cut to its last seconds. Keep the mid-cook flip or toss and the doneness check when the recipe has them.
-6. **Finish and plate** (10 to 20s): out of the appliance, onto the plate, the garnish.
-7. **Final hero** (15 to 20s): several angles of the plated dish, a slow close-up, a fork taking a piece.
+The sections, in order, and each one's length and shots are in `references/full-video-examples.md`; leave out the preheat when the recipe has none. Waits show the timer set, then its last seconds.
 
 Length and shots:
 

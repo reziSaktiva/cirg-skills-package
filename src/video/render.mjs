@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { probe, runFfmpeg } from './ffmpeg.mjs';
-import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUTPUTS, SWIPE_SECONDS, keepsSound, rateOf } from './plan.mjs';
+import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUTPUTS, SWIPE_SECONDS, keepsSound, rateOf, needsSideBars, screenScale } from './plan.mjs';
 import { renderCaption, renderClock } from './captions.mjs';
 import { renderLogo } from './logo.mjs';
 import { STEADY, detectMotion, needsSteadying, shakeOf, steadiestStart, steadySettings, transformFilter } from './steady.mjs';
@@ -26,7 +26,7 @@ export function resolveCrop(crop, width, height, frame = OUTPUTS.reel) {
  * A vertical picture in a landscape video (full) is shown whole, centred over a blurred, enlarged copy of itself,
  * instead of a thin cropped strip. `area` is the part of the clip being shown (resolveCrop); a crop narrower than 16:9 is fitted whole the same way.
  */
-export const needsSideBars = (area, clip, frame) => frame.width > frame.height && clip.height > clip.width && area.width / area.height < frame.width / frame.height - 0.01;
+export { needsSideBars };
 export function sideBarsFilter(frame) {
   const bw = Math.round(frame.width / 4), bh = Math.round(frame.height / 4);
   return [`split=2[sb_a][sb_b]`,
@@ -158,7 +158,7 @@ async function cutPart(seg, clip, src, part, { swipeIn, swipeOut, keepPlace = fa
   const crop = resolveCrop(seg.crop, clip.width, clip.height, frame);
   const fps = look.steps.length / (seg.end - seg.start);
   let stab = steadySettings(0, look.steps, fps, crop);
-  const report = { why: need.why, before: shakeOf(look.steps, fps, { scale: frame.width / crop.width }).shake, after: await settle({ gamma: look.gamma, trf: look.trf, stab }), zoom: stab.zoom, tries: 1 };
+  const report = { why: need.why, before: shakeOf(look.steps, fps, { scale: screenScale(crop, clip, frame) }).shake, after: await settle({ gamma: look.gamma, trf: look.trf, stab }), zoom: stab.zoom, tries: 1 };
   if (report.after > STEADY.maxShake) {
     // Second try: the steadiest stretch close by (same take, same length), steadied harder.
     const frames = segmentFrames(seg, frame);
