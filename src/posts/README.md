@@ -6,7 +6,7 @@ Pieces are found by folder, so adding one is adding a file and editing no shared
 
 | Folder | One file is | Add it to |
 | --- | --- | --- |
-| `src/posts/sub/<name>.mjs` | a subcommand: `cirg posts <name> ...` (`plan`, `record`) | a new subcommand |
+| `src/posts/sub/<name>.mjs` | a subcommand: `cirg posts <name> ...` (`plan`, `record`, `schedule`, `list`) | a new subcommand |
 | `src/posts/targets/<id>.mjs` | one network target, such as `instagram-reel` | a new network or post type |
 | `src/posts/prepare/<nn>-<name>.mjs` | a step run on the file before posting, in file-name order | a step such as the upload copy |
 

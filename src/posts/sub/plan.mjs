@@ -1,12 +1,14 @@
 // cirg posts plan <recipe> [--outputs=reel,story] [--versions=reel:2] [--found=<file>] [--captions=<file>]
 // Without --found: names the versions it would post and what the agent must read from Buffer (exit 5, nothing decided).
 // With --found: checks every value and prints the exact draft posts to create. Exit 1 when something must be fixed first
-// (see "refused"); nothing is created until a run exits 0. Never prints a post that would go out at once.
+// (see "refused"); exit 4 when a version would go again to a channel it already went to (see "needsYes": warn the editor, and run again
+// with --again=<target> only on their yes); nothing is created until a run exits 0. Never prints a post that would go out at once.
 import path from 'node:path';
 import { OUTPUTS, findOutput } from '../outputs.mjs';
 import { NEEDS, FORMAT, readFound } from '../found.mjs';
 import { readCaptions, captionsFile } from '../captions.mjs';
 import { loadTargets, loadAll } from '../registry.mjs';
+import { earlierPosts, parseAgain, duplicate } from '../duplicates.mjs';
 
 const out = (o) => console.log(JSON.stringify(o, null, 2));
 const unix = (p) => p.split(path.sep).join('/');
@@ -71,7 +73,8 @@ export default async function plan({ args, flags = {}, cwd, now = new Date(), li
   const found = readFound(cwd, flags.found);
   const captions = readCaptions(cwd, recipe, flags.captions);
   const steps = await loadAll('prepare');
-  const posts = []; const skipped = []; const refused = [];
+  const again = parseAgain(flags.again, targets);
+  const posts = []; const skipped = []; const refused = []; const needsYes = [];
   for (const { output, targets: ts } of chosen) {
     const state = { cwd, recipe, output, file: output.file, rel: output.rel, name: output.name, bytes: output.bytes, notes: [], limits };
     let stop;
@@ -81,6 +84,7 @@ export default async function plan({ args, flags = {}, cwd, now = new Date(), li
       const r = await t.build({ output, found, captions: captions[t.id], upload: state, now, recipe, cwd, fetchFn, foundFile: flags.found });
       if (r.refuse) refused.push({ target: t.id, output: output.id, reason: r.refuse });
       else if (r.skip) skipped.push({ target: t.id, output: output.id, note: r.skip });
+      else if (!again.includes(t.id) && earlierPosts(output, t.id, r.post.channelId).length) needsYes.push(duplicate({ output, target: t, post: r.post, earlier: earlierPosts(output, t.id, r.post.channelId) }));
       else {
         assertDraft(t, r.post.createPost);
         posts.push({
@@ -91,10 +95,11 @@ export default async function plan({ args, flags = {}, cwd, now = new Date(), li
           summary: r.post.summary,
           record: `npm run cirg:posts -- record ${recipe} --target=${t.id} --version=${output.number} --channel=${r.post.channelId} --file=${state.name} --post-id=<the post ID Buffer returned> --status=draft`,
           ...(state.notes.length ? { notes: state.notes } : {}),
+          ...(again.includes(t.id) ? { again: earlierPosts(output, t.id, r.post.channelId).map(({ postId, status, scheduledAt }) => ({ postId, status, scheduledAt })) } : {}),
         });
       }
     }
   }
-  out({ step: 'post', recipe, posts, skipped, refused });
-  return refused.length ? 1 : 0;
+  out({ step: 'post', recipe, posts, skipped, refused, needsYes });
+  return refused.length ? 1 : needsYes.length ? 4 : 0;
 }
