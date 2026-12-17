@@ -3,10 +3,11 @@
 // prints the saved board. With both, it saves the board named from the found file's boards (what the agent read from Buffer).
 import { readFound } from '../found.mjs';
 import { boardsOf, boardNames, matchBoard, readBoard, saveBoard } from '../board.mjs';
+import { out } from '../print.mjs';
 
 export default async function board({ flags = {}, cwd }) {
   if (flags.found === undefined && flags.choose === undefined) {
-    console.log(JSON.stringify({ default: readBoard(cwd) }, null, 2));
+    out({ default: readBoard(cwd) });
     return 0;
   }
   if (typeof flags.choose !== 'string' || !flags.choose.trim()) throw new Error('--choose needs the board the editor picked, written as --choose="<board name>" (with --found=<foundFile>)');
@@ -16,6 +17,6 @@ export default async function board({ flags = {}, cwd }) {
   const chosen = matchBoard(boards, flags.choose);
   if (!chosen) throw new Error(`"${flags.choose}" is not one of the Pinterest boards: ${boardNames(boards)}. Ask the editor which one they want.`);
   saveBoard(cwd, chosen);
-  console.log(JSON.stringify({ saved: chosen }, null, 2));
+  out({ saved: chosen });
   return 0;
 }

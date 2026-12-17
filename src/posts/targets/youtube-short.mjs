@@ -5,11 +5,10 @@
 // `title` and `categoryId` (a string) are required on create; `type` short; the description is the post `text`.
 // Limits and "<" ">" are in youtube-text.mjs. A Short is up to 3 minutes and 9:16 or 1:1; a reel is at most 100 s, 9:16.
 import { pickChannel } from '../found.mjs';
-import { checkYoutubeText } from '../youtube-text.mjs';
-import { askedAiLabel } from '../ai-label.mjs';
+import { checkYoutubeText, CATEGORY_HOWTO_AND_STYLE } from '../youtube-text.mjs';
+import { askedAiLabel, aiSummary } from '../ai-label.mjs';
 import { snippet } from '../caption.mjs';
-
-export const CATEGORY_HOWTO_AND_STYLE = '26';
+import { draftPost } from '../draft.mjs';
 
 export default {
   id: 'youtube-short',
@@ -18,26 +17,20 @@ export default {
   type: 'short',
   needs: ['account', 'channels'],
   build({ found, captions }) {
-    const { channel, refuse } = pickChannel(found, 'youtube', 'YouTube');
+    const { channel, refuse } = pickChannel(found, 'youtube');
     if (refuse) return { refuse };
     const ai = askedAiLabel(captions, 'YouTube Short');
     if (ai.refuse) return { refuse: ai.refuse };
     const words = checkYoutubeText(captions, 'youtube-short');
     if (words.refuse) return { refuse: words.refuse };
-    return {
-      post: {
-        channelId: channel.id,
-        channelName: channel.name ?? null,
-        createPost: {
-          channelId: channel.id,
-          text: words.text,
-          saveToDraft: true,
-          metadata: {
-            youtube: { title: words.title, categoryId: CATEGORY_HOWTO_AND_STYLE, privacy: 'public', madeForKids: false, type: 'short', isAiGenerated: ai.on },
-          },
-        },
-        summary: `YouTube Short on ${channel.name ?? 'YouTube'}, titled "${snippet(words.title)}"${ai.on ? ', with the AI-generated label' : ''}`,
+    return draftPost({
+      channel,
+      network: 'youtube',
+      createPost: {
+        text: words.text,
+        metadata: { youtube: { title: words.title, categoryId: CATEGORY_HOWTO_AND_STYLE, privacy: 'public', madeForKids: false, type: 'short', isAiGenerated: ai.on } },
       },
-    };
+      summary: (name) => `YouTube Short on ${name}, titled "${snippet(words.title)}"${aiSummary(ai)}`,
+    });
   },
 };

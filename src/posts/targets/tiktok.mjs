@@ -5,8 +5,9 @@
 // caption is the post `text`; `title` is for photo posts only; the paid-partnership flags stay at Buffer's defaults.
 import { pickChannel } from '../found.mjs';
 import { checkWords, snippet } from '../caption.mjs';
-import { askedAiLabel } from '../ai-label.mjs';
+import { askedAiLabel, aiSummary } from '../ai-label.mjs';
 import { coverAssets } from '../cover.mjs';
+import { draftPost } from '../draft.mjs';
 
 export const CAPTION_MAX = 2200;
 
@@ -17,25 +18,17 @@ export default {
   type: 'video',
   needs: ['account', 'channels'],
   build({ output, found, captions }) {
-    const { channel, refuse } = pickChannel(found, 'tiktok', 'TikTok');
+    const { channel, refuse } = pickChannel(found, 'tiktok');
     if (refuse) return { refuse };
     const ai = askedAiLabel(captions, 'TikTok video');
     if (ai.refuse) return { refuse: ai.refuse };
     const words = checkWords(captions?.text, { what: 'TikTok caption for the reel', network: 'TikTok', target: 'tiktok', max: CAPTION_MAX });
     if (words.refuse) return { refuse: words.refuse };
-    return {
-      post: {
-        channelId: channel.id,
-        channelName: channel.name ?? null,
-        createPost: {
-          channelId: channel.id,
-          text: words.text,
-          saveToDraft: true,
-          metadata: { tiktok: { isAiGenerated: ai.on } },
-          ...coverAssets(output),
-        },
-        summary: `TikTok video on ${channel.name ?? 'TikTok'}: "${snippet(words.text)}"${ai.on ? ', with the AI-generated label' : ''}`,
-      },
-    };
+    return draftPost({
+      channel,
+      network: 'tiktok',
+      createPost: { text: words.text, metadata: { tiktok: { isAiGenerated: ai.on } }, ...coverAssets(output) },
+      summary: (name) => `TikTok video on ${name}: "${snippet(words.text)}"${aiSummary(ai)}`,
+    });
   },
 };

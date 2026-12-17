@@ -7,6 +7,7 @@
 import { findOutput } from '../outputs.mjs';
 import { loadTargets } from '../registry.mjs';
 import { saveRecord, STATUSES, VIA } from '../record.mjs';
+import { out } from '../print.mjs';
 
 const text = (flags, name) => {
   const v = flags[name];
@@ -42,6 +43,6 @@ export default async function record({ args, flags = {}, cwd, now = new Date() }
     scheduledAt: text(flags, 'scheduled-at') ?? null, via, file: text(flags, 'file') ?? output.name, notes: text(flags, 'notes') ?? null,
     createdAt: now.toISOString(),
   });
-  console.log(JSON.stringify({ step: 'recorded', recipe, version: output.version, file: `${output.rel.replace(/[^/]+$/, '')}buffer.json`, recorded: entry }, null, 2));
+  out({ step: 'recorded', recipe, version: output.version, file: `${output.rel.replace(/[^/]+$/, '')}buffer.json`, recorded: entry });
   return 0;
 }

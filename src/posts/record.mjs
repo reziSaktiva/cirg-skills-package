@@ -16,6 +16,7 @@
 // Unknown keys on a post are kept. A post is identified by its postId: recording it again updates the same entry.
 import fs from 'node:fs';
 import path from 'node:path';
+import { readJsonFile } from '../json.mjs';
 
 export const STATUSES = ['draft', 'scheduled', 'sent', 'error'];
 export const VIA = ['buffer', 'youtube-studio'];
@@ -27,7 +28,7 @@ export function readRecord(versionDir) {
   const file = recordFile(versionDir);
   if (!fs.existsSync(file)) return { posts: [] };
   let rec;
-  try { rec = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch { throw new Error(`${file} is not valid JSON, so the record was not changed. Fix or remove it first.`); }
+  try { rec = readJsonFile(file); } catch { throw new Error(`${file} is not valid JSON, so the record was not changed. Fix or remove it first.`); }
   return { ...rec, posts: Array.isArray(rec?.posts) ? rec.posts : [] };
 }
 

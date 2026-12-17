@@ -3,6 +3,7 @@
 // Buffer): the answer to "what's scheduled for this recipe?". Exit 0 even when nothing was posted.
 import { recipePosts, hasRecipe } from '../history.mjs';
 import { STATUSES } from '../record.mjs';
+import { out } from '../print.mjs';
 
 export default async function list({ args, flags = {}, cwd }) {
   const recipe = args[0];
@@ -19,6 +20,6 @@ export default async function list({ args, flags = {}, cwd }) {
   const summary = !all.length ? `Nothing has been posted for ${recipe} yet.`
     : !posts.length ? `No ${flags.status} posts for ${recipe} (${all.length} recorded in all).`
       : `${posts.length} post${posts.length === 1 ? '' : 's'} for ${recipe}: ${counts.map(([s, n]) => `${n} ${s}`).join(', ')}.`;
-  console.log(JSON.stringify({ step: 'list', recipe, summary, posts }, null, 2));
+  out({ step: 'list', recipe, summary, posts });
   return 0;
 }

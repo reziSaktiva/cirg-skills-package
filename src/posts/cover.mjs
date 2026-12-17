@@ -8,13 +8,15 @@
 // length. A version without the cut plan (made before it was kept) gets no cover frame, and the network picks its own.
 import fs from 'node:fs';
 import path from 'node:path';
+import { readJsonFile } from '../json.mjs';
+import { CUT_PLAN_FILE } from '../paths.mjs';
 
 /** The cover frame time in ms for a video output version, or null when its cut plan has no usable first segment. */
 export function coverOffset(output) {
-  const file = path.join(output.dir, 'assets', 'cut-plan.json');
+  const file = path.join(output.dir, 'assets', CUT_PLAN_FILE);
   if (!fs.existsSync(file)) return null;
   let plan;
-  try { plan = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch { return null; }
+  try { plan = readJsonFile(file); } catch { return null; }
   const first = plan?.outputs?.[output.id]?.segments?.[0];
   const length = Number(first?.end) - Number(first?.start);
   return length > 0 ? Math.round((length / 2) * 1000) : null;

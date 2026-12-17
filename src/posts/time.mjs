@@ -32,7 +32,7 @@ export function inZone(date, zone) {
 }
 
 /** The instant for the editor: "Sunday 20 December 2026, 17:00 (America/New_York, UTC-05:00)". */
-export function describe(date, zone) {
+export function describeTime(date, zone) {
   const p = parts(date.getTime(), zone);
   return `${p.weekday} ${p.d} ${p.monthName} ${p.y}, ${pad(p.h)}:${pad(p.mi)} (${zone}, UTC${sign(offsetMinutes(date.getTime(), zone))})`;
 }

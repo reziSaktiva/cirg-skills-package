@@ -1,4 +1,4 @@
-// Finds the pieces of `cirg posts` by looking in folders, so a new network target, subcommand or prepare step is one new
+// Finds the pieces of `cirg posts` by looking in folders, so a new network target, subcommand, prepare step or upload step is one new
 // file and no edit to a shared list (see README.md).
 import fs from 'node:fs';
 import path from 'node:path';

@@ -6,7 +6,9 @@
 // `type` reel is required; `firstComment` is not allowed on reels.
 import { pickChannel } from '../found.mjs';
 import { checkWords, snippet } from '../caption.mjs';
-import { askedAiLabel, noAiLabelNote } from '../ai-label.mjs';
+import { askedAiLabel, aiSummary } from '../ai-label.mjs';
+import { shownSeconds } from '../seconds.mjs';
+import { draftPost } from '../draft.mjs';
 
 export const CAPTION_MAX = 5000;
 export const REEL_MAX_SECONDS = 90;
@@ -18,21 +20,19 @@ export default {
   type: 'reel',
   needs: ['account', 'channels'],
   build({ found, captions, upload }) {
-    const seconds = upload.seconds === undefined ? undefined : Math.round(upload.seconds * 10) / 10;
+    const seconds = shownSeconds(upload);
     if (seconds > REEL_MAX_SECONDS) return { skip: `The reel is ${seconds} seconds and Facebook Reels are ${REEL_MAX_SECONDS} seconds or less, so there is no Facebook Reel. The other networks are not affected.` };
-    const { channel, refuse } = pickChannel(found, 'facebook', 'Facebook');
+    const { channel, refuse } = pickChannel(found, 'facebook');
     if (refuse) return { refuse };
     const ai = askedAiLabel(captions, 'Facebook Reel');
     if (ai.refuse) return { refuse: ai.refuse };
     const words = checkWords(captions?.text, { what: 'Facebook caption for the reel', network: 'Facebook', target: 'facebook-reel', max: CAPTION_MAX });
     if (words.refuse) return { refuse: words.refuse };
-    return {
-      post: {
-        channelId: channel.id,
-        channelName: channel.name ?? null,
-        createPost: { channelId: channel.id, text: words.text, saveToDraft: true, metadata: { facebook: { type: 'reel' } } },
-        summary: `Facebook Reel on ${channel.name ?? 'Facebook'}: "${snippet(words.text)}"${ai.on ? noAiLabelNote('Facebook') : ''}`,
-      },
-    };
+    return draftPost({
+      channel,
+      network: 'facebook',
+      createPost: { text: words.text, metadata: { facebook: { type: 'reel' } } },
+      summary: (name) => `Facebook Reel on ${name}: "${snippet(words.text)}"${aiSummary(ai, 'Facebook')}`,
+    });
   },
 };

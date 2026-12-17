@@ -4,6 +4,8 @@
 // creation, so a long one is accepted and then fails when it publishes; check it here. Shared by the YouTube targets.
 import { checkWords } from './caption.mjs';
 
+/** YouTube's category "Howto & Style", which every post of ours uses (a string, as Buffer takes it). */
+export const CATEGORY_HOWTO_AND_STYLE = '26';
 export const TITLE_MAX = 100;
 export const DESCRIPTION_MAX = 5000;
 
