@@ -195,7 +195,14 @@ test('list: a recipe with nothing posted says so; a recipe that does not exist i
   await assert.rejects(() => run(d, ['list']), /Usage/);
 });
 
-const planFlags = (d) => ({ found: writeFound(d), captions: writeCaptions(d) });
+// Every reel network has its caption, so the Instagram Reel is the only target that can need the editor's yes.
+const CAPTIONS = {
+  'instagram-reel': { text: 'Crispy garlic bread in 8 minutes.' },
+  tiktok: { text: 'Garlic bread that crunches.' },
+  'youtube-short': { title: 'Crispy Air Fryer Garlic Bread', text: 'Golden, buttery garlic bread.' },
+  'facebook-reel': { text: 'Garlic bread in 8 minutes.' },
+};
+const planFlags = (d) => ({ found: writeFound(d), captions: writeCaptions(d, CAPTIONS) });
 const planIt = (d, extra = {}) => run(d, ['plan', RECIPE], { ...planFlags(d), ...extra });
 
 test('posting a version again to a channel it already went to: warns, needs the editor\'s yes, creates nothing', async () => {
@@ -203,7 +210,8 @@ test('posting a version again to a channel it already went to: warns, needs the 
   const r = await planIt(d);
   assert.equal(r.code, 4);
   assert.equal(r.json.step, 'post');
-  assert.deepEqual(r.json.posts, [], 'nothing to create until the editor says yes');
+  assert.ok(!r.json.posts.some((p) => p.target === 'instagram-reel'), 'the repeated post is held back until the editor says yes');
+  assert.deepEqual(r.json.needsYes.map((n) => n.target), ['instagram-reel'], 'the other networks were never posted: no warning for them');
   assert.deepEqual(r.json.refused, []);
   const [w] = r.json.needsYes;
   assert.equal(w.target, 'instagram-reel');
@@ -220,9 +228,9 @@ test('the editor\'s yes for a target (--again) lets the post through, and says w
   const d = await withDrafts();
   const r = await planIt(d, { again: 'instagram-reel' });
   assert.equal(r.code, 0);
-  assert.equal(r.json.posts.length, 1);
-  assert.equal(r.json.posts[0].target, 'instagram-reel');
-  assert.equal(r.json.posts[0].again[0].postId, 'post-111');
+  const p = r.json.posts.find((x) => x.target === 'instagram-reel');
+  assert.equal(p.again[0].postId, 'post-111');
+  assert.ok(r.json.posts.filter((x) => x.target !== 'instagram-reel').every((x) => !x.again), 'only the repeated post says what it repeats');
   assert.deepEqual(r.json.needsYes, []);
   await assert.rejects(() => planIt(d, { again: true }), /--again/);
   await assert.rejects(() => planIt(d, { again: 'myspace' }), /myspace/);
