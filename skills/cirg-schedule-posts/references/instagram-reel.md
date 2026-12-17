@@ -4,13 +4,13 @@ Target ID `instagram-reel`. The reel's newest version goes to the Instagram chan
 
 ## What `cirg posts` prints
 
-`createPost` with the channel ID, the caption as `text`, `saveToDraft: true` and `metadata.instagram`: `type` `reel`, `shouldShareToFeed` `true`, `isAiGenerated` `false` (the footage is real; the editor can ask for it on). Use it as printed.
+`createPost` with the channel ID, the caption as `text`, `saveToDraft: true` and `metadata.instagram`: `type` `reel`, `shouldShareToFeed` `true`, `isAiGenerated` `false` (the footage is real; the editor can ask for it on) and, when the version kept its cut plan, a cover frame in `assets` (`reel-and-story.md`). Use it as printed.
 
 ## Limits it checks
 
 - Caption: 2,200 characters at most. Buffer counts in UTF-16 units: each line break counts 2, and an emoji or a bold or italic Unicode letter counts 2 (source: Buffer's Character Limits guide, https://developers.buffer.com/guides/character-limits.md).
 - One Instagram channel in the found file, and a caption for `instagram-reel` in the captions file.
-- The file must be 100 MB or less. Real reels are often larger: then `cirg posts` refuses and says so. Tell the editor in one sentence that the reel is too big to send yet; do not try another way.
+- The file must be 100 MB or less. A bigger reel is posted as a smaller upload copy that `cirg posts` makes (`upload-copies.md`); it refuses only when even the copy would not fit.
 
 ## Writing the caption
 

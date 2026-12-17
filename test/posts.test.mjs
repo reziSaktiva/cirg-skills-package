@@ -7,7 +7,17 @@ import path from 'node:path';
 import posts from '../src/commands/posts.mjs';
 import { RECIPE, capture, reelFolder, workFolder, writeVideoVersion, writeFound, writeCaptions, foundOf, channel, readJson, FOUND_REL } from './posts-fixtures.mjs';
 
-const plan = (d, flags = {}, extra = {}) => capture(() => posts({ args: ['plan', RECIPE], flags, cwd: d, ...extra }));
+// This file is about the Instagram Reel. The reel also has other targets (test/posts-networks.test.mjs), so a finished plan
+// is narrowed to this one: its posts, its refusals, and an exit code that follows them.
+const plan = async (d, flags = {}, extra = {}) => {
+  const r = await capture(() => posts({ args: ['plan', RECIPE], flags, cwd: d, ...extra }));
+  if (r.json?.step === 'post') {
+    r.json.posts = r.json.posts.filter((p) => p.target === 'instagram-reel');
+    r.json.refused = r.json.refused.filter((x) => x.target === 'instagram-reel');
+    r.code = r.json.refused.length ? 1 : 0;
+  }
+  return r;
+};
 
 test('without a found file: names the newest version it will post and what to read, exit 5', async () => {
   const d = await reelFolder();
@@ -124,13 +134,13 @@ test('refused with the reason: a found file that is missing or has no channels',
   await assert.rejects(() => plan(d, { found: f }), /no "channels" list/);
 });
 
-test('a file over the upload limit is refused plainly (the upload copy for big videos is a later step)', async () => {
+test('a file that cannot be made to fit the upload limit is refused plainly, with no post', async () => {
   const { d, flags } = await withFiles();
   const r = await plan(d, flags, { limits: { uploadBytes: 100 } });
   assert.equal(r.code, 1);
   assert.deepEqual(r.json.posts, []);
-  assert.match(r.json.refused[0].reason, /Buffer takes \d+ MB or less/);
-  assert.match(r.json.refused[0].reason, /upload copy/);
+  assert.match(r.json.refused[0].reason, /Buffer takes [\d.]+ MB or less/);
+  assert.match(r.json.refused[0].reason, /not posted/);
 });
 
 const record = (d, flags, recipe = RECIPE) => capture(() => posts({ args: ['record', recipe], flags, cwd: d }));

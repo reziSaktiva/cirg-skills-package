@@ -17,6 +17,8 @@ Buffer is for drafts: create a draft for each output, and schedule one only afte
 | `references/formats.md` | The `cirg posts` commands and flags, exit codes, the found file, the captions file and `buffer.json`. Open it before saving a found file or a captions file. |
 | `references/instagram-reel.md` | The reel as an Instagram Reel: caption limit, what `cirg` prints, how to write the caption. |
 | `references/images.md` | The Instagram feed post and the Pinterest pin: limits, the board choice, the live article, how to write the title and description. |
+| `references/reel-and-story.md` | The reel on TikTok, YouTube Shorts and Facebook Reels, the story on Instagram and Facebook: the captions and titles to approve, the AI label, the cover frame. |
+| `references/upload-copies.md` | A video over Buffer's 100 MB: the upload copy `cirg posts` makes, the note it prints, and what to say when even the copy is too big. |
 
 ## Step 1. Sign in and confirm
 
@@ -63,6 +65,7 @@ Done when the editor has said yes to every caption in chat and the captions file
 1. Write each caption the way `references/<network>.md` says, from the recipe's draft (`projects/<recipe>/draft/draft.json`) and keyword, in the brand voice.
 2. Show the editor each caption under its network's name, as plain text, and ask once: "Are these captions good to go?" ("Yes, use them" / "I want to change something"). Change what they ask and show it again.
 3. Save the approved words, exactly as approved, in the captions file (`references/formats.md`). Never change a word after approval; ask again if a limit forces a change.
+4. For the reel (TikTok, YouTube Short, Facebook Reel and the Instagram Reel) and the story (Instagram and Facebook stories), `references/reel-and-story.md` lists each network's words to show the editor, the AI-generated label (off unless they ask) and the cover frame. The stories have no caption.
 
 ### Run cirg posts
 
@@ -80,7 +83,7 @@ The newest `instagram-post` image is posted to the Instagram feed and the newest
 
 Done when every printed post exists in Buffer as a draft and you hold its post ID. Do this one post at a time, in the order printed.
 
-1. Upload the file named in the post's `upload` (`upload_asset` with that file; the shell sends it with one `PUT`). The command refuses a file over Buffer's 100 MB limit before this point, so never try to upload a bigger one.
+1. Upload the file named in the post's `upload` (`upload_asset` with that file; the shell sends it with one `PUT`). The command has already made a smaller upload copy of a video over Buffer's 100 MB limit and printed it as the `upload`, or refused it (`references/upload-copies.md`); upload only the file it names.
 2. Call `create_post` with the post's `createPost` object exactly as printed, and attach the uploaded file in `assets` the way `create_post` describes. It is already a draft (`saveToDraft: true`); leave out any publishing mode.
 3. If Buffer rejects it, tell the editor in one sentence, make no second attempt with changed values, and say what was created and what was not.
 
