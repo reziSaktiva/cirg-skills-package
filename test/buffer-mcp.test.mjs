@@ -157,6 +157,25 @@ test('doctor: posts READY with the server entry; NOT READY with one fix without 
   assert.match(missing.text, /✗ NOT READY\s+Posts/);
 });
 
+test('doctor: with no job chosen (an older install), a missing Buffer entry does not turn the doctor NOT READY', async () => {
+  const d = tmp();
+  fs.mkdirSync(path.join(d, '.claude', 'skills', 'cirg-setup'), { recursive: true });
+  fs.writeFileSync(path.join(d, '.claude', 'skills', 'cirg-setup', 'SKILL.md'), 'x');
+  installAgentFiles(d, ['claude']);
+  fs.writeFileSync(path.join(d, '.gitignore'), '.env\n');
+  writeConfig(d, { agents: ['claude'] }); // no "skills": nothing chosen, so every skill counts
+  const posts = async () => (await doctor({ cwd: d, offline: true, env: {}, latest: null })).skills.find((s) => s.skill === POSTS);
+  const none = await posts();
+  assert.equal(none.chosen, true);
+  assert.equal(none.ready, true);
+  assert.deepEqual(none.issues, []);
+  // The job chosen: the same folder is NOT READY with the one fix.
+  writeConfig(d, { skills: [POSTS] });
+  const chosen = await posts();
+  assert.equal(chosen.ready, false);
+  assert.match(chosen.issues[0].fix, /cirg:mcp -- buffer/);
+});
+
 test('doctor: posts on another agent is NOT READY with "use Claude Code, Codex or Cursor"', async () => {
   const r = await postsDoctor(['gemini'], true);
   assert.equal(r.posts.ready, false);
