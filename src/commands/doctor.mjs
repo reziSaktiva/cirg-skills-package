@@ -18,6 +18,7 @@ const SKILL_LABELS = {
   'cirg-image-edit': 'Image edit',
   'cirg-create-short-videos': 'Short videos',
   'cirg-create-full-videos': 'Full videos',
+  'cirg-schedule-posts': 'Posts',
 };
 
 // Names only, never values. Each problem carries the one thing to do about it.

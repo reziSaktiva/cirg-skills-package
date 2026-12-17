@@ -32,7 +32,8 @@ test('ready when project files and credentials are in place (offline)', async ()
   const r = await doctor({ cwd: d, offline: true, env });
   assert.deepEqual(r.project, []);
   const bad = r.skills.filter((s) => !s.ready).map((s) => s.skill);
-  assert.deepEqual(bad.filter((s) => s !== 'cirg-image-edit' && s !== 'cirg-create-short-videos'), []);
+  // Posts is READY only with Buffer's server in the agent's MCP file (test/buffer-mcp.test.mjs).
+  assert.deepEqual(bad.filter((s) => s !== 'cirg-image-edit' && s !== 'cirg-create-short-videos' && s !== 'cirg-schedule-posts'), []);
   const videos = (e) => doctor({ cwd: d, offline: true, env: e }).then((x) => x.skills.find((s) => s.skill === 'cirg-create-short-videos'));
   assert.ok(!(await videos(env)).issues.some((i) => /ElevenLabs/.test(i.what)), 'the video skill has no ElevenLabs issue with both keys');
   const { ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, ...without } = env;

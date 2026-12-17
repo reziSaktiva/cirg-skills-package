@@ -4,7 +4,7 @@ import { loadEnv } from '../env.mjs';
 import { SERVICES, SKILL_SERVICES, SKILL_OPTIONAL_SERVICES, connectHint } from '../services.mjs';
 import { missingFonts } from '../images/text.mjs';
 import { readAgents } from '../chosen.mjs';
-import { MCP_AGENTS, hasAhrefsMcp, needsEnv, keyInFile, notionMcpAgents } from './mcp.mjs';
+import { MCP_AGENTS, BUFFER_MCP_AGENTS, hasAhrefsMcp, needsEnv, keyInFile, notionMcpAgents, bufferMcpAgents } from './mcp.mjs';
 
 const REFERENCE_MAX_AGE_DAYS = 7;
 
@@ -40,6 +40,20 @@ export function ahrefsMcpStatus(cwd, { agents = readAgents(cwd), seen = process.
   }
   const manual = list.includes('windsurf') ? ['windsurf'] : [];
   return { agents: list, env, manual, issues, advice };
+}
+
+// Posts (ADR 0030): ready when Claude Code, Cursor or Codex here has Buffer's server in its project MCP file. The sign-in itself
+// is the editor's, in the agent, and the CLI cannot see it, so it is never claimed (the skill confirms it by reading the account).
+export function bufferMcpStatus(cwd, { agents = readAgents(cwd) } = {}) {
+  const found = bufferMcpAgents(cwd, agents);
+  const issues = [];
+  if (!found.length) {
+    const tierOne = (agents ?? []).some((a) => BUFFER_MCP_AGENTS[a === 'agents' ? 'codex' : a]);
+    issues.push(agents && !tierOne
+      ? { what: 'Posting needs Buffer in your agent, and your agent cannot use it', fix: 'Use Claude Code, Codex or Cursor for posting.' }
+      : { what: 'Buffer is not added to your agent', fix: 'npm run cirg:mcp -- buffer (your agent runs it), then quit and reopen the agent and sign in to Buffer.' });
+  }
+  return { agents: found, issues };
 }
 
 // How this folder reaches Notion: 'token' (an integration secret in .env; the CLI calls Notion), 'mcp' (no secret, and
@@ -108,6 +122,11 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
   if (skill === 'cirg-keyword-research') {
     out.mcp = ahrefsMcpStatus(cwd);
     out.ok = out.ok && !out.mcp.issues.length;
+  }
+  if (skill === 'cirg-schedule-posts') {
+    out.mcp = bufferMcpStatus(cwd);
+    out.ok = out.ok && !out.mcp.issues.length;
+    out.notVerified = [...(out.notVerified ?? []), { service: 'buffer', warning: 'Not confirmed: Buffer uses its own MCP sign-in, which only works in Claude Code, Cursor or Codex. The agent confirms the sign-in by reading the Buffer account the first time.' }];
   }
   if (skill === 'cirg-create-recipe-draft') {
     const status = referencesStatus(cwd);

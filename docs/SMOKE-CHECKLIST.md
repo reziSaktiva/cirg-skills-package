@@ -21,8 +21,10 @@ CI runs the unit tests on Windows, macOS and Ubuntu, and installs the release fi
 | 6 | "do keyword research" with 2 keywords (one already in the test table, one new); approve both; "Yes" to Notion | Exit 5 then `--found` round trip; the existing row is updated (KD, SV, Country, a "Previous values" line in Note), the new row is created with the Country multi-select set; no other page or column changed |
 | 7 | Find related ideas for one approved keyword (spends about 420 Ahrefs units), pick one, choose "Add the new ones" | The "Related Keywords" cell has the old list plus the new idea |
 | 8 | "make the images for this folder" with a few test photos in `footage/<recipe>/` | 8 images in `output/<recipe>/images/` (or a role left out with the reason) |
-| 9 | "is everything ready?" | READY for both chosen jobs |
+| 9 | "is everything ready?" | READY for every chosen job |
 | 10 | **Mac only:** "I also do videos" | The doctor asks for Homebrew's ffmpeg-full; the agent asks, runs `brew install ffmpeg-full`, and the doctor then has no video-tool issue. A reel from a few shaky phone clips comes out steadied, and the story has subtitles |
+| 11 | Choose "Posting to social media" (the posts job), quit and reopen the agent, then sign in to Buffer from the project's `buffer` entry (use a test Buffer account) | The entry is in `.mcp.json`, `.cursor/mcp.json` or `.codex/config.toml` with no key. **Claude Code:** `/mcp`, buffer, Authenticate. **Codex:** `codex mcp login buffer`. **Cursor:** Settings, MCP, buffer, Connect. Each agent reaches Buffer's sign-in from that entry without adding Buffer by hand, and `get_account` then names the account. Note any agent where the entry offers no sign-in and the documented command or plugin was needed |
+| 12 | In the same agent: "can you send a file to Buffer's upload address?" (a small test file; one `PUT` to `uploads.buffer.com` from the agent's shell, using an upload URL from Buffer's `upload_asset` tool) | The agent's shell sends the file and Buffer accepts it (a sandbox that blocks the network fails here: note which agent and what it blocked) |
 
 Once per release, on any one agent:
 
