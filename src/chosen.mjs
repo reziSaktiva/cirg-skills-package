@@ -14,6 +14,7 @@ export const JOB_ALIASES = {
   images: 'cirg-image-edit', 'image-edit': 'cirg-image-edit',
   videos: 'cirg-create-short-videos', video: 'cirg-create-short-videos', 'short-videos': 'cirg-create-short-videos',
   'full-videos': 'cirg-create-full-videos', 'full-video': 'cirg-create-full-videos', youtube: 'cirg-create-full-videos',
+  posts: 'cirg-schedule-posts', post: 'cirg-schedule-posts', social: 'cirg-schedule-posts', buffer: 'cirg-schedule-posts',
 };
 
 export function resolveJobs(list) {
@@ -21,7 +22,7 @@ export function resolveJobs(list) {
   if (names.includes('all')) return [...JOB_SKILLS];
   const out = names.map((n) => JOB_ALIASES[n] ?? n);
   const bad = out.filter((n) => !JOB_SKILLS.includes(n));
-  if (bad.length || !out.length) throw new Error(`Unknown job "${bad.join(',') || list.join(' ')}". Use all or any of: keywords, recipe, images, videos, full-videos.`);
+  if (bad.length || !out.length) throw new Error(`Unknown job "${bad.join(',') || list.join(' ')}". Use all or any of: keywords, recipe, images, videos, full-videos, posts.`);
   return JOB_SKILLS.filter((s) => out.includes(s)); // registry order, no duplicates
 }
 

@@ -1,12 +1,14 @@
 // The agent's MCP connections: Ahrefs (key in .env, never in a config file) and Notion (the editor signs in; no key).
 //   cirg mcp ahrefs-header   print {"Authorization":"Bearer <key>"} from .env: Claude Code runs it as the MCP server's headersHelper
 //   cirg mcp install [agents]  add the "ahrefs" server (and "notion" for Claude Code, Cursor and Codex) to each agent's project MCP file (keeps every other entry)
+//   cirg mcp buffer [agents]    add the "buffer" server (Claude Code, Cursor, Codex) for the posts job; no key, the editor signs in once in the agent
 //   cirg mcp env [--remove]     make AHREFS_MCP_KEY from .env visible to agents that cannot read .env (src/os-env.mjs); prints only ✓ or ✗
 // Only the agent's own MCP client talks to Ahrefs. This command never calls Ahrefs: its terms do not permit scripts to use the MCP endpoint.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnv, parseEnv } from '../env.mjs';
 import { setAgentEnv, removeAgentEnv } from '../os-env.mjs';
+import { readAgents } from '../chosen.mjs';
 
 export const AHREFS_MCP_URL = 'https://api.ahrefs.com/mcp/mcp?tools=keywords-explorer,subscription-info';
 
@@ -118,6 +120,27 @@ export function installNotionMcpFor(cwd, agents) {
   return names.map((agent) => ({ agent, file: MCP_AGENTS[agent].file, result: NOTION_MCP_AGENTS[agent](cwd) }));
 }
 
+// Buffer's own MCP server, for the posts job (ADR 0030). Same shape as Notion's: the editor signs in once in the agent, so no key and no header.
+// Claude Code, Cursor and Codex only; init and `cirg skills choose` add it when the posts job is chosen, never otherwise.
+export const BUFFER_MCP_URL = 'https://mcp.buffer.com/mcp';
+export const BUFFER_MCP_AGENTS = {
+  claude: (cwd) => installJson(path.join(cwd, '.mcp.json'), 'mcpServers', { type: 'http', url: BUFFER_MCP_URL }, null, 'buffer'),
+  cursor: (cwd) => installJson(path.join(cwd, '.cursor', 'mcp.json'), 'mcpServers', { url: BUFFER_MCP_URL }, null, 'buffer'),
+  codex: (cwd) => installCodex(path.join(cwd, '.codex', 'config.toml'), 'buffer', `url = "${BUFFER_MCP_URL}"\n`),
+};
+export const hasBufferMcp = (cwd, agent) => (BUFFER_MCP_AGENTS[ALIASES[agent] ?? agent] ? hasMcpServer(cwd, agent, 'buffer') : null);
+
+// Agents set up here that have the Buffer MCP added. `agents` null (installs older than cirg.json's agents): every file that has it.
+export function bufferMcpAgents(cwd, agents) {
+  const list = agents ? [...new Set(agents.map((a) => ALIASES[a] ?? a))] : Object.keys(BUFFER_MCP_AGENTS);
+  return list.filter((a) => hasBufferMcp(cwd, a) === true);
+}
+
+export function installBufferMcpFor(cwd, agents) {
+  const names = [...new Set(agents.map((a) => ALIASES[a] ?? a))].filter((a) => BUFFER_MCP_AGENTS[a]);
+  return names.map((agent) => ({ agent, file: MCP_AGENTS[agent].file, result: BUFFER_MCP_AGENTS[agent](cwd) }));
+}
+
 // The key as saved in .env (not the shell's), to compare with what the agent sees.
 export function keyInFile(cwd) {
   const file = path.join(cwd, '.env');
@@ -152,11 +175,17 @@ export default async function mcp({ args, flags, cwd }) {
     console.log(`✓ Ahrefs key set for your agents (${r.done.join('; ')}). Quit and reopen your agent so it sees it.`);
     return 0;
   }
+  if (sub === 'buffer') {
+    // Add Buffer's server for the posts job: the agents named, or the ones set up here.
+    const agents = args.slice(1).length ? args.slice(1) : readAgents(cwd) ?? Object.keys(BUFFER_MCP_AGENTS);
+    console.log(JSON.stringify(installBufferMcpFor(cwd, agents), null, 2));
+    return 0;
+  }
   if (sub === 'install') {
     const agents = args.slice(1).length ? args.slice(1) : Object.keys(MCP_AGENTS);
     // One list, as before: the Ahrefs entries, then the Notion ones (marked server: 'notion').
     console.log(JSON.stringify([...installAhrefsMcpFor(cwd, agents), ...installNotionMcpFor(cwd, agents).map((m) => ({ ...m, server: 'notion' }))], null, 2));
     return 0;
   }
-  throw new Error('Usage: cirg mcp ahrefs-header | install [claude cursor copilot codex gemini opencode] (adds Ahrefs, and Notion for claude, cursor, codex) | env [--remove]');
+  throw new Error('Usage: cirg mcp ahrefs-header | install [claude cursor copilot codex gemini opencode] (adds Ahrefs, and Notion for claude, cursor, codex) | buffer [claude cursor codex] | env [--remove]');
 }

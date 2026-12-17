@@ -26,6 +26,7 @@ Skills are in `.agents/skills` (and the same copy in `.claude/skills` for Claude
 - "make the images for this folder" -> `cirg-image-edit`
 - "make the reel and story" -> `cirg-create-short-videos`
 - "make the full video" or "the YouTube video" -> `cirg-create-full-videos`
+- "post these to social media", "schedule the reel" or "connect buffer" -> `cirg-schedule-posts`
 
 Guides for the editor are in `guides/` (start with `guides/START-HERE.md`).
 

@@ -4,7 +4,7 @@ One npm package with the skills and the CLI for the CIRG editorial team. Decisio
 
 ## Install and start using the skills
 
-For editors. About 15 minutes the first time. You need a Mac or Windows computer (Linux works, best effort) and an AI agent: Claude Code, Cursor or Codex (tested every release), or Gemini CLI, GitHub Copilot, Windsurf, OpenCode or Amp. Apps that run agents for you (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban) work too: setup is for the agent inside them. Six skills are installed: keyword research, recipe draft, image edit, short videos, full videos and setup.
+For editors. About 15 minutes the first time. You need a Mac or Windows computer (Linux works, best effort) and an AI agent: Claude Code, Cursor or Codex (tested every release), or Gemini CLI, GitHub Copilot, Windsurf, OpenCode or Amp. Apps that run agents for you (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban) work too: setup is for the agent inside them. Seven skills are installed: keyword research, recipe draft, image edit, short videos, full videos, posts and setup.
 
 ### Easiest: let your AI agent install everything
 
@@ -94,8 +94,8 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | `cirg init [--agent claude,codex,...\|all]` | done |
 | `npm run cirg:auth -- --widget [names] [--out=path]`, `--serve [names]`, `--watch [names]`, `--paste [names]`; flags go after `--` | done (`--widget` prints the keys form; the editor types the keys and presses Save, nothing goes to the chat; `--serve` runs the form on 127.0.0.1 and saves without the clipboard; `--watch` (or `--paste`) reads the clipboard, writes `.env`, clears the clipboard and prints only ✓/✗; the doctor then checks the keys (`--verify` checks each service first)) |
 | `cirg doctor [--offline] [--json]` | done (READY / NOT READY for each chosen skill, one fix per problem; exits 1 when a chosen skill is not ready; never prints values) |
-| `cirg skills [choose <jobs>]` | done (saves the editor's jobs, `keywords`, `recipe`, `images`, `videos`, `full-videos` or `all`, in `cirg.json`; nothing chosen means every skill) |
-| `cirg mcp install [agents]`, `cirg mcp env [--remove]` | done (`install` adds the Ahrefs MCP to each agent's project file, never the key, and Notion's own MCP for Claude Code, Cursor and Codex; `env` saves `AHREFS_MCP_KEY` from `.env` for Cursor, Codex, Gemini CLI and OpenCode: a Windows user variable, or on macOS `launchctl` plus a login item and `~/.zprofile` that read `.env`) |
+| `cirg skills [choose <jobs>]` | done (saves the editor's jobs, `keywords`, `recipe`, `images`, `videos`, `full-videos`, `posts` or `all`, in `cirg.json`; nothing chosen means every skill) |
+| `cirg mcp install [agents]`, `cirg mcp buffer [agents]`, `cirg mcp env [--remove]` | done (`buffer` adds Buffer's own MCP for the posts job to Claude Code, Cursor and Codex: the editor signs in once, no key; `install` adds the Ahrefs MCP to each agent's project file, never the key, and Notion's own MCP for Claude Code, Cursor and Codex; `env` saves `AHREFS_MCP_KEY` from `.env` for Cursor, Codex, Gemini CLI and OpenCode: a Windows user variable, or on macOS `launchctl` plus a login item and `~/.zprofile` that read `.env`) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |
 | `cirg keywords check` / `run` / `related` / `related-save` / `related-notion` / `save` / `notion` | built, not tried against a live Ahrefs MCP key (ADR 0016, 0022) |
@@ -113,7 +113,7 @@ node bin/cirg.mjs --help
 ```
 
 Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Runtime dependencies: `sharp` and `opentype.js` (ADR 0011) and `ffmpeg-static` (ADR 0014; on macOS Homebrew's ffmpeg-full is used instead, ADR 0028); Node 20+. The package bundles the brand fonts (ADR 0013).
-Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-image-edit, cirg-create-short-videos, cirg-create-full-videos, cirg-setup (onboarding).
+Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-image-edit, cirg-create-short-videos, cirg-create-full-videos, cirg-schedule-posts, cirg-setup (onboarding).
 `cirg-create-recipe-draft` rules are ported (template, block markup, output format); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.
 
 ## Release
