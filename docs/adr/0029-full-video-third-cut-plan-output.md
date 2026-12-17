@@ -7,7 +7,7 @@ The team's YouTube recipe videos are 2 to 3 minutes, 1920x1080 at 59.94fps, cut 
 - **A separate skill.** The short-video skill's rules are about vertical video (reel timing, captions, labels, swipes, voice-over to 30s). The full video has its own: sections hero, preheat, ingredients and prep, steps, cook/wait, finish and plate, final hero; hard cuts only; shots of 3 to 8s, one continuous top take up to 30s for prep; camera alternates between shots; waits cut to the timer's last seconds, never sped up.
 - **Script first.** The script is one row per section or recipe step (what we see, camera, seconds; on-screen text, narration and sound columns kept for later), saved as `projects/<recipe>/videos/full-script.md` and approved in chat. When the footage lacks a shot the script asks for, the agent shows only the changed rows for approval before rendering.
 
-Version one is the cut alone: each clip steadied and lightly colour graded as in the short videos, joined, with the clips' own sound kept low and even. Music, voice-over, on-screen text, logo, end card, thumbnail and YouTube chapters come later; chapters arrive with the Buffer upload feature, which owns the description.
+Version one is the cut alone: each clip steadied and lightly colour graded as in the short videos, joined, with the clips' own sound kept low and even. Version two adds captions and music in place of the clip sound (0031). Voice-over, logo, end card, thumbnail and YouTube chapters come later; chapters arrive with the Buffer upload feature, which owns the description.
 
 ## Considered Options
 
