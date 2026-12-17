@@ -1,5 +1,5 @@
 // The finished outputs that can be posted, and where their newest version lives (ADR 0023). All five are defined here so a
-// later ticket adds a target file and never an output.
+// new target adds a file and never an output.
 //   reel, story, full  -> output/<recipe>/videos/<id>/v-N/<id>.mp4
 //   pinterest, instagram-post -> output/<recipe>/images/<id>/v-N/<id>.jpg
 // "story" here is the video; the 1080x1920 story image role is never posted.

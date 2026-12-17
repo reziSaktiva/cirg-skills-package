@@ -1,5 +1,5 @@
 // buffer.json: what was created in Buffer for one version of one output, kept in that version's folder
-// (output/<recipe>/<videos|images>/<output>/v-N/buffer.json). The shape is fixed here so later tickets only fill fields:
+// (output/<recipe>/<videos|images>/<output>/v-N/buffer.json). The shape is fixed here, so new work only fills fields:
 //   { "posts": [ {
 //       "postId":      Buffer's post ID,
 //       "target":      the cirg target id, e.g. "instagram-reel" (src/posts/targets/<id>.mjs),
