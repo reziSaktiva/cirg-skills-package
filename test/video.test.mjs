@@ -675,3 +675,39 @@ test('apply warns when a cut jolts', async () => {
   assert.match(r.written[0].shake?.[0] ?? '', /segment 2 .*jolts/);
   assert.match(r.fixShake, /reel/);
 });
+
+// Each output carries its own frame (width, height, frame rate, sound rate); nothing reads one shared frame.
+const wide = { width: 1920, height: 1080, fps: 25, sampleRate: 48000 };
+
+test('reel and story each carry the frame they always had', async () => {
+  const { OUTPUTS } = await import('../src/video/plan.mjs');
+  for (const name of ['reel', 'story']) {
+    const { width, height, fps, sampleRate } = OUTPUTS[name];
+    assert.deepEqual({ width, height, fps, sampleRate }, { width: 1080, height: 1920, fps: 30, sampleRate: 44100 }, name);
+  }
+});
+
+test('cutting reads the frame of the output being made', async () => {
+  const { segmentFrames } = await import('../src/video/render.mjs');
+  assert.deepEqual(resolveCrop(null, 1920, 1080, wide), { left: 0, top: 0, width: 1920, height: 1080 });
+  assert.equal(segmentFrames({ start: 0, end: 2 }, wide), 50);
+  assert.equal(segmentFrames({ start: 0, end: 2 }), 60);
+  const args = segmentArgs({ start: 0, end: 2 }, { width: 3840, height: 2160 }, 'in.mp4', 'out.mp4', {}, {}, wide);
+  const vf = args[args.indexOf('-vf') + 1];
+  assert.match(vf, /scale=1920:1080/);
+  assert.match(vf, /fps=25/);
+  assert.equal(args[args.indexOf('-frames:v') + 1], '50');
+  assert.equal(args[args.indexOf('-r') + 1], '25');
+  assert.match(swipeFilter(3, { swipeIn: true }, wide).join(','), /crop=1920:1080:/);
+});
+
+test('the logo, captions and clock read the frame of the output being made', async () => {
+  const { renderLogo } = await import('../src/video/logo.mjs');
+  const { renderClock } = await import('../src/video/captions.mjs');
+  assert.ok((await renderLogo(wide)).left > (await renderLogo()).left, 'the logo sits at the right edge of a wider frame');
+  assert.equal((await renderClock(1, wide)).frames.length, 25);
+  assert.equal((await renderClock(1)).frames.length, 30);
+  const rim = { style: 'label', text: 'Chopped parsley', rim: { x: 980, y: 990, radius: 530, angle: 0 } };
+  await assert.rejects(renderCaption(rim), /runs off the picture/);
+  await renderCaption(rim, undefined, wide);
+});

@@ -3,7 +3,7 @@
 // folder's fonts/ (see fonts.mjs), else the bundled Khula Bold.
 import sharp from 'sharp';
 import { loadFont, measureText, textPath } from '../images/text.mjs';
-import { OUT } from './plan.mjs';
+import { OUTPUTS } from './plan.mjs';
 import { FALLBACK } from './fonts.mjs';
 
 // Measured on the team's finished reel (1080x1920): yellow-green fill, thick black outline, centred
@@ -80,7 +80,7 @@ function lineParts(font, text, size, cx, baseline, letterSpacing = 0) {
   return out;
 }
 
-function stepSvg(fonts, text, { website = false } = {}) {
+function stepSvg(fonts, text, { website = false } = {}, frame = OUTPUTS.reel) {
   // The website uses SF Pro when its file is there; otherwise it stays a plain step caption.
   const sf = website && fonts.label && fonts.label !== FALLBACK;
   const font = sf ? fonts.label : fonts.title;
@@ -93,7 +93,7 @@ function stepSvg(fonts, text, { website = false } = {}) {
   const rings = [];
   lines.forEach((ln, i) => {
     const y = s.centerY + (i - (lines.length - 1) / 2) * s.lineHeight + s.size * 0.35;
-    const p = lineParts(font, ln, s.size, OUT.width / 2, y, ls);
+    const p = lineParts(font, ln, s.size, frame.width / 2, y, ls);
     p.missing.forEach((m) => missing.add(m));
     paths.push(...p.paths);
     glyphs.push(...p.glyphs);
@@ -118,11 +118,11 @@ function stepSvg(fonts, text, { website = false } = {}) {
 // Measured on the salmon reel's spice bowl: rim labels are about two thirds the size of the label at the top.
 export const RIM_SCALE = 0.65;
 
-function labelSvg(fonts, text, prefix, rim) {
+function labelSvg(fonts, text, prefix, rim, frame = OUTPUTS.reel) {
   const s = styleFor(fonts, 'label');
   const font = fonts.label;
   const missing = new Set();
-  const cx = OUT.width / 2;
+  const cx = frame.width / 2;
   const circle = rim
     ? { x: rim.x, y: rim.y, r: rim.radius, a: (rim.angle * Math.PI) / 180 }
     : { x: cx, y: s.apexY + s.radius, r: s.radius, a: 0 };
@@ -140,7 +140,7 @@ function labelSvg(fonts, text, prefix, rim) {
     const x = circle.x + circle.r * Math.sin(t);
     const y = circle.y - circle.r * Math.cos(t);
     const pad = size * 0.5;
-    return x < pad || x > OUT.width - pad || y < pad || y > OUT.height - pad;
+    return x < pad || x > frame.width - pad || y < pad || y > frame.height - pad;
   });
   [...text].forEach((ch, i) => {
     if (!ch.trim()) return;
@@ -165,7 +165,7 @@ function labelSvg(fonts, text, prefix, rim) {
 }
 
 /** A story subtitle: the words in capitals, word number `highlight` (from 0) in yellow, the rest white. */
-function subtitleSvg(fonts, text, highlight) {
+function subtitleSvg(fonts, text, highlight, frame = OUTPUTS.reel) {
   const s = CAPTION_STYLE.subtitle;
   const font = fonts.subtitle ?? FALLBACK;
   const upper = text.toUpperCase();
@@ -179,7 +179,7 @@ function subtitleSvg(fonts, text, highlight) {
   lines.forEach((ln, i) => {
     const words = ln.split(' ');
     const widths = words.map((w) => measureText({ ...font, text: w, size: s.size, letterSpacing: ls }));
-    let x = OUT.width / 2 - (widths.reduce((a, w) => a + w, 0) + space * (words.length - 1)) / 2;
+    let x = frame.width / 2 - (widths.reduce((a, w) => a + w, 0) + space * (words.length - 1)) / 2;
     const y = s.centerY + (i - (lines.length - 1) / 2) * s.lineHeight + s.size * 0.36;
     words.forEach((w, j) => {
       const p = textPath({ ...font, text: w, size: s.size, x, y, anchor: 'start', letterSpacing: ls });
@@ -200,15 +200,15 @@ function subtitleSvg(fonts, text, highlight) {
 }
 
 // The team's time-skip mark: a small blue clock, centred, its hands spinning, over a wait (the soak, the bake).
-export const CLOCK_STYLE = { size: 220, centerX: 540, centerY: 960, blue: '#1E88E5', dark: '#0D3C78', turnsPerSecond: 2 };
+export const CLOCK_STYLE = { size: 220, blue: '#1E88E5', dark: '#0D3C78', turnsPerSecond: 2 };
 
 /**
  * The clock icon as one PNG per video frame for `seconds`: the minute hand makes CLOCK_STYLE.turnsPerSecond turns a
  * second, the hour hand a twelfth of that. Returns { frames: [png], left, top }.
  */
-export async function renderClock(seconds) {
+export async function renderClock(seconds, frame = OUTPUTS.reel) {
   const c = CLOCK_STYLE;
-  const n = Math.max(1, Math.round(seconds * OUT.fps));
+  const n = Math.max(1, Math.round(seconds * frame.fps));
   const h = c.size / 2;
   const ticks = Array.from({ length: 12 }, (_, i) => {
     const a = (i * Math.PI) / 6;
@@ -218,13 +218,13 @@ export async function renderClock(seconds) {
   const hand = (deg, len, w) => `<line x1="${h}" y1="${h}" x2="${h}" y2="${h - len}" stroke="${c.dark}" stroke-width="${w}" stroke-linecap="round" transform="rotate(${deg.toFixed(2)} ${h} ${h})"/>`;
   const frames = [];
   for (let i = 0; i < n; i++) {
-    const minute = (i / OUT.fps) * c.turnsPerSecond * 360;
+    const minute = (i / frame.fps) * c.turnsPerSecond * 360;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${c.size}" height="${c.size}">` +
       `<circle cx="${h}" cy="${h}" r="${h - 4}" fill="${c.blue}"/><circle cx="${h}" cy="${h}" r="${h * 0.8}" fill="#FFFFFF"/>${ticks}` +
       `${hand(minute / 12, h * 0.36, 11)}${hand(minute, h * 0.56, 8)}<circle cx="${h}" cy="${h}" r="9" fill="${c.dark}"/></svg>`;
     frames.push(await sharp(Buffer.from(svg)).png().toBuffer());
   }
-  return { frames, left: c.centerX - h, top: c.centerY - h };
+  return { frames, left: Math.round(frame.width / 2 - h), top: Math.round(frame.height / 2 - h) };
 }
 
 /** The words of a subtitle as they are counted for `highlight`. */
@@ -234,12 +234,12 @@ export const subtitleWords = (text) => text.split(/\s+/).filter(Boolean);
  * Draws one caption. fonts: { title, label, subtitle } as captionFonts() gives them (default: the bundled font).
  * Returns { png, left, top, width, height } trimmed to the drawn pixels.
  */
-export async function renderCaption(c, fonts = { title: FALLBACK, label: FALLBACK }) {
+export async function renderCaption(c, fonts = { title: FALLBACK, label: FALLBACK }, frame = OUTPUTS.reel) {
   const style = c.style ?? 'step';
-  const { body, missing, off } = style === 'label' ? labelSvg(fonts, c.text, c.prefix, c.rim) : style === 'subtitle' ? subtitleSvg(fonts, c.text, c.highlight) : stepSvg(fonts, c.text, { website: isWebsite(c) });
+  const { body, missing, off } = style === 'label' ? labelSvg(fonts, c.text, c.prefix, c.rim, frame) : style === 'subtitle' ? subtitleSvg(fonts, c.text, c.highlight, frame) : stepSvg(fonts, c.text, { website: isWebsite(c) }, frame);
   if (missing.size) throw new Error(`The caption font has no glyph for: ${[...missing].join(' ')} (in "${c.text}"). Change that character.`);
   if (off) throw new Error(`The label "${c.text}" runs off the picture at rim angle ${c.rim.angle}. Use an angle closer to 0 or a smaller radius.`);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${OUT.width}" height="${OUT.height}">${body}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}">${body}</svg>`;
   const { data, info } = await sharp(Buffer.from(svg)).trim().png().toBuffer({ resolveWithObject: true });
   return { png: data, left: Math.max(0, -(info.trimOffsetLeft ?? 0)), top: Math.max(0, -(info.trimOffsetTop ?? 0)), width: info.width, height: info.height };
 }
