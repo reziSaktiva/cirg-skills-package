@@ -13,19 +13,10 @@ import { RECIPE, capture, workFolder, writeVideoVersion, writeFound, writeCaptio
 const BIG = { secs: 4, rate: 15, noise: true };
 const LIMIT = 800_000;
 
-// Every network of the reel needs its approved words (#125), so the upload copy is what each post uses.
-const CAPTIONS = {
-  'instagram-reel': { text: 'Crispy garlic bread in 8 minutes.' },
-  tiktok: { text: 'Garlic bread that crunches.' },
-  'youtube-short': { title: 'Crispy Air Fryer Garlic Bread', text: 'Golden, buttery garlic bread.' },
-  'facebook-reel': { text: 'Garlic bread in 8 minutes.' },
-  'instagram-story': {}, 'facebook-story': {},
-};
-
 const setup = async (name = 'reel', opts = BIG) => {
   const d = workFolder();
   await writeVideoVersion(d, name, 1, opts);
-  const flags = { found: writeFound(d), captions: writeCaptions(d, CAPTIONS) };
+  const flags = { found: writeFound(d), captions: writeCaptions(d) };
   return { d, flags, version: path.join(d, videoRel(name, 1)) };
 };
 // The reel also has other targets (test/posts-networks.test.mjs), so a finished plan is narrowed to the Instagram Reel:
