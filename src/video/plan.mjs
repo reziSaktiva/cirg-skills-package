@@ -7,7 +7,10 @@ export const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|webm|avi)$/i;
 export const ANGLES = ['side', 'top'];
 // clipSound: the reel may play a segment's own sound when it says `sound: true`; the story never does (it has a voice-over).
 // The reel limit comes from the team's legacy reels (36s to 96s, longer for recipes with more steps).
-export const OUTPUTS = { reel: { maxSeconds: 100, clipSound: true }, story: { maxSeconds: 30, clipSound: false } };
+// Each output carries its own frame: size in px, frame rate and sound rate (Hz). Everything that cuts, crops, steadies,
+// captions or checks a video reads the frame of the output it is making.
+const PORTRAIT = { width: 1080, height: 1920, fps: 30, sampleRate: 44100 };
+export const OUTPUTS = { reel: { ...PORTRAIT, maxSeconds: 100, clipSound: true }, story: { ...PORTRAIT, maxSeconds: 30, clipSound: false } };
 export const MUSIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/music');
 export const SFX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/sfx');
 export const MUSIC_EXT = /\.(m4a|mp3|aac|wav|mp4)$/i;
@@ -40,7 +43,6 @@ export const CLOCK_SECONDS = { min: 0.5, max: 3 };
 export const listMusic = () => (fs.existsSync(MUSIC_DIR) ? fs.readdirSync(MUSIC_DIR).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
 export const listSfx = () => (fs.existsSync(SFX_DIR) ? fs.readdirSync(SFX_DIR).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
 export const findVoiceovers = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => VOICEOVER_FILE.test(f)).sort(natural) : []);
-export const OUT = { width: 1080, height: 1920, fps: 30 };
 
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 export { slugify } from '../paths.mjs';
@@ -167,7 +169,7 @@ export function validatePlan(plan, only = null) {
           // The middle of the label must leave room for half a label on each side, or its end runs off the picture.
           const mx = r.x + r.radius * Math.sin((r.angle * Math.PI) / 180);
           const my = r.y - r.radius * Math.cos((r.angle * Math.PI) / 180);
-          if (mx < RIM_MARGIN || mx > OUT.width - RIM_MARGIN || my < RIM_MARGIN || my > OUT.height - RIM_MARGIN) problems.push(`${at}: at angle ${r.angle} the label would run off the picture (its middle is at ${Math.round(mx)}, ${Math.round(my)}). Use an angle closer to 0 or a smaller radius.`);
+          if (mx < RIM_MARGIN || mx > OUTPUTS[name].width - RIM_MARGIN || my < RIM_MARGIN || my > OUTPUTS[name].height - RIM_MARGIN) problems.push(`${at}: at angle ${r.angle} the label would run off the picture (its middle is at ${Math.round(mx)}, ${Math.round(my)}). Use an angle closer to 0 or a smaller radius.`);
         }
       }
       if (c.highlight !== undefined && (c.style !== 'subtitle' || !Number.isInteger(c.highlight) || c.highlight < 0 || c.highlight >= c.text.split(/\s+/).filter(Boolean).length)) problems.push(`${at}: highlight is the number of the spoken word (from 0) and only works with style "subtitle".`);

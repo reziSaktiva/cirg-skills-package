@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runFfmpeg } from './ffmpeg.mjs';
 import { resolveCrop } from './render.mjs';
+import { OUTPUTS } from './plan.mjs';
 
 // The shake check. Shots are compared as small grey pictures of what the viewer sees (each segment's 9:16 crop),
-// SHAKE.width pixels wide, so one pixel here is about 1080 / SHAKE.width pixels of the finished video.
+// SHAKE.width pixels wide, so one pixel here is about (the output's width) / SHAKE.width pixels of the finished video.
 export const SHAKE = {
   width: 160,
   fps: 10,
@@ -30,8 +31,8 @@ export const SHAKE = {
 };
 
 /** Grey pictures of a segment's crop, from `at` (seconds into the clip) for `seconds`, `fps` a second. */
-export async function greyFrames(srcFile, seg, clip, tmpFile, { at = seg.start, seconds = seg.end - seg.start, fps = SHAKE.fps, frames = null } = {}) {
-  const c = resolveCrop(seg.crop, clip.width, clip.height);
+export async function greyFrames(srcFile, seg, clip, tmpFile, { at = seg.start, seconds = seg.end - seg.start, fps = SHAKE.fps, frames = null, frame = OUTPUTS.reel } = {}) {
+  const c = resolveCrop(seg.crop, clip.width, clip.height, frame);
   const w = SHAKE.width;
   const h = Math.max(2, Math.round((w * c.height) / c.width / 2) * 2);
   const vf = `crop=${c.width}:${c.height}:${c.left}:${c.top},fps=${fps},scale=${w}:${h}:flags=area,format=gray`;
@@ -162,19 +163,20 @@ export function isJolt(a, b, w, h) {
  */
 export async function shakeWarnings(plan, name, sourceRoot, tmpDir) {
   const segs = plan.outputs[name].segments ?? [];
+  const frame = OUTPUTS[name];
   const warnings = [];
   const ends = [];
   for (const [i, s] of segs.entries()) {
     const clip = plan.clips.find((c) => c.angle === s.angle && c.file === s.file);
     const src = path.join(sourceRoot, s.angle, s.file);
     const tmp = path.join(tmpDir, `shake-${i}.raw`);
-    const g = await greyFrames(src, s, clip, tmp);
+    const g = await greyFrames(src, s, clip, tmp, { frame });
     const at = `${name} segment ${i + 1} (${s.angle}/${s.file} ${s.start}-${s.end}s${s.subject ? `, ${s.subject}` : ''})`;
     const prev = ends[i - 1];
     if (prev && s.transition !== 'swipe' && g.frames.length && prev.frame && prev.w === g.w && prev.h === g.h) {
       const j = isJolt(prev.frame, g.frames[0], g.w, g.h);
       if (j.jolt) {
-        warnings.push(`${at}: the cut from segment ${i} jolts: it is the same view moved about ${Math.round(Math.max(Math.abs(j.dx), Math.abs(j.dy)) * 1080 / SHAKE.width)}px, so it looks like the camera shook. Use one of the two shots, frame them exactly alike, or make one clearly tighter.`);
+        warnings.push(`${at}: the cut from segment ${i} jolts: it is the same view moved about ${Math.round(Math.max(Math.abs(j.dx), Math.abs(j.dy)) * frame.width / SHAKE.width)}px, so it looks like the camera shook. Use one of the two shots, frame them exactly alike, or make one clearly tighter.`);
       }
     }
     const last = g.frames.length ? g.frames[g.frames.length - 1] : null;

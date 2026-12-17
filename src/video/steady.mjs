@@ -5,11 +5,12 @@
 //
 // The camera's path comes from the stabiliser's own motion file (vidstabdetect, written as text): for each frame the
 // median move of its matched blocks. "Shake" is how far that path strays from itself averaged over half a second each
-// way, in pixels of the finished 1080x1920 video. A slow, smooth move scores near 0; a hand-held wobble scores high.
+// way, in pixels of the finished video. A slow, smooth move scores near 0; a hand-held wobble scores high.
 import fs from 'node:fs';
 import path from 'node:path';
 import { runFfmpeg } from './ffmpeg.mjs';
 import { cameraMoves, greyFrames } from './shake.mjs';
+import { OUTPUTS } from './plan.mjs';
 
 export const STEADY = {
   // Shake left after steadying (pixels of the finished video) that counts as steady: a calm hand-held stretch of the
@@ -116,10 +117,10 @@ export const transformFilter = (trf, s) =>
  * Whether a segment needs steadying, from its raw clip: `steady: true` always, `steady: false` never (a move the
  * editor wants kept), otherwise when the shake check sees the camera move in it.
  */
-export async function needsSteadying(seg, clip, srcFile, tmpDir) {
+export async function needsSteadying(seg, clip, srcFile, tmpDir, frame = OUTPUTS.reel) {
   if (seg.steady === true) return { steady: true, why: 'steady' };
   if (seg.steady === false) return { steady: false, why: 'kept' };
-  const g = await greyFrames(srcFile, seg, clip, path.join(tmpDir, 'needs-steady.raw'));
+  const g = await greyFrames(srcFile, seg, clip, path.join(tmpDir, 'needs-steady.raw'), { frame });
   const m = cameraMoves(g.frames, g.w, g.h);
   return { steady: m.moves, why: m.moves ? 'moves' : 'still', share: m.share };
 }
@@ -137,7 +138,7 @@ export async function sceneCuts(srcFile, crop, at, seconds) {
  * a jump) is never picked, so the shot stays the same footage. Returns { start, shake } (shake in pixels of the
  * finished video), or null.
  */
-export async function steadiestStart(seg, clip, crop, srcFile, trf) {
+export async function steadiestStart(seg, clip, crop, srcFile, trf, frame = OUTPUTS.reel) {
   const length = seg.end - seg.start;
   const lo = Math.max(0, seg.start - STEADY.search);
   const hi = Math.min(clip.duration - length, seg.start + STEADY.search);
@@ -148,7 +149,7 @@ export async function steadiestStart(seg, clip, crop, srcFile, trf) {
   const crosses = (t) => cuts.some((c) => c > t + 0.05 && c < t + length - 0.05);
   const fps = steps.length / (hi + length - lo);
   const n = Math.round(length * fps);
-  const scale = 1080 / crop.width;
+  const scale = frame.width / crop.width;
   let best = null;
   for (let t = lo; t <= hi + 1e-6; t += STEADY.step) {
     const from = Math.round((t - lo) * fps);
