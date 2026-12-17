@@ -29,7 +29,7 @@ function assertDraft(target, createPost) {
   if (createPost.saveToDraft !== true || 'mode' in createPost || 'shareNow' in createPost) throw new Error(`Internal error: target ${target.id} did not make a draft. Nothing was printed.`);
 }
 
-export default async function plan({ args, flags = {}, cwd, now = new Date(), limits = {} }) {
+export default async function plan({ args, flags = {}, cwd, now = new Date(), limits = {}, fetchFn }) {
   const recipe = args[0];
   if (!recipe) throw new Error('Usage: cirg posts plan <recipe> [--outputs=reel] [--versions=reel:2] [--found=<file>] [--captions=<file>]');
   const targets = await loadTargets();
@@ -81,7 +81,7 @@ export default async function plan({ args, flags = {}, cwd, now = new Date(), li
     for (const step of steps) { stop = await step(state); if (stop?.refuse) break; }
     for (const t of ts) {
       if (stop?.refuse) { refused.push({ target: t.id, output: output.id, reason: stop.refuse }); continue; }
-      const r = t.build({ output, found, captions: captions[t.id], upload: state, now, recipe });
+      const r = await t.build({ output, found, captions: captions[t.id], upload: state, now, recipe, cwd, fetchFn, foundFile: flags.found });
       if (r.refuse) refused.push({ target: t.id, output: output.id, reason: r.refuse });
       else if (r.skip) skipped.push({ target: t.id, output: output.id, note: r.skip });
       else if (!again.includes(t.id) && earlierPosts(output, t.id, r.post.channelId).length) needsYes.push(duplicate({ output, target: t, post: r.post, earlier: earlierPosts(output, t.id, r.post.channelId) }));
