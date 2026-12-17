@@ -7,7 +7,17 @@ import path from 'node:path';
 import posts from '../src/commands/posts.mjs';
 import { RECIPE, capture, reelFolder, workFolder, writeVideoVersion, writeFound, writeCaptions, foundOf, channel, readJson, FOUND_REL } from './posts-fixtures.mjs';
 
-const plan = (d, flags = {}, extra = {}) => capture(() => posts({ args: ['plan', RECIPE], flags, cwd: d, ...extra }));
+// This file is about the Instagram Reel. The reel also has other targets (test/posts-networks.test.mjs), so a finished plan
+// is narrowed to this one: its posts, its refusals, and an exit code that follows them.
+const plan = async (d, flags = {}, extra = {}) => {
+  const r = await capture(() => posts({ args: ['plan', RECIPE], flags, cwd: d, ...extra }));
+  if (r.json?.step === 'post') {
+    r.json.posts = r.json.posts.filter((p) => p.target === 'instagram-reel');
+    r.json.refused = r.json.refused.filter((x) => x.target === 'instagram-reel');
+    r.code = r.json.refused.length ? 1 : 0;
+  }
+  return r;
+};
 
 test('without a found file: names the newest version it will post and what to read, exit 5', async () => {
   const d = await reelFolder();

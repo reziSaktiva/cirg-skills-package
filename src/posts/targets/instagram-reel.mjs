@@ -3,6 +3,8 @@
 // (Buffer, Character Limits: https://developers.buffer.com/guides/character-limits.md, read 2026-12-17).
 import { pickChannel } from '../found.mjs';
 import { bufferLength } from '../text.mjs';
+import { askedAiLabel } from '../ai-label.mjs';
+import { coverAssets } from '../cover.mjs';
 
 export const CAPTION_MAX = 2200;
 
@@ -13,9 +15,11 @@ export default {
   type: 'reel',
   needs: ['account', 'channels'],
   /** -> { post: { channelId, channelName, createPost, summary } } | { skip } | { refuse } */
-  build({ found, captions }) {
+  build({ output, found, captions }) {
     const { channel, refuse } = pickChannel(found, 'instagram', 'Instagram');
     if (refuse) return { refuse };
+    const ai = askedAiLabel(captions, 'Instagram Reel');
+    if (ai.refuse) return { refuse: ai.refuse };
     const text = captions?.text;
     if (typeof text !== 'string' || !text.trim()) return { refuse: 'There is no approved Instagram caption for the reel in the captions file (key "instagram-reel", field "text").' };
     const length = bufferLength(text, { lineBreak: 2 });
@@ -28,7 +32,8 @@ export default {
           channelId: channel.id,
           text,
           saveToDraft: true,
-          metadata: { instagram: { type: 'reel', shouldShareToFeed: true, isAiGenerated: false } },
+          metadata: { instagram: { type: 'reel', shouldShareToFeed: true, isAiGenerated: ai.on } },
+          ...coverAssets(output),
         },
         summary: `Instagram Reel on ${channel.name ?? 'Instagram'}, also in the grid: "${text.length > 60 ? `${text.slice(0, 57)}...` : text}"`,
       },

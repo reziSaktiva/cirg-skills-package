@@ -4,7 +4,7 @@ Target ID `instagram-reel`. The reel's newest version goes to the Instagram chan
 
 ## What `cirg posts` prints
 
-`createPost` with the channel ID, the caption as `text`, `saveToDraft: true` and `metadata.instagram`: `type` `reel`, `shouldShareToFeed` `true`, `isAiGenerated` `false` (the footage is real; the editor can ask for it on). Use it as printed.
+`createPost` with the channel ID, the caption as `text`, `saveToDraft: true` and `metadata.instagram`: `type` `reel`, `shouldShareToFeed` `true`, `isAiGenerated` `false` (the footage is real; the editor can ask for it on) and, when the version kept its cut plan, a cover frame in `assets` (`reel-and-story.md`). Use it as printed.
 
 ## Limits it checks
 

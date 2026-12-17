@@ -16,6 +16,7 @@ Buffer is for drafts: create a draft for each output, and schedule one only afte
 | `guides/BUFFER-SETUP.md` | For the team lead: the Team account, the five channels, posting schedules, inviting editors. Point to it when the account or a channel is missing. |
 | `references/formats.md` | The `cirg posts` commands and flags, exit codes, the found file, the captions file and `buffer.json`. Open it before saving a found file or a captions file. |
 | `references/instagram-reel.md` | The reel as an Instagram Reel: caption limit, what `cirg` prints, how to write the caption. |
+| `references/reel-and-story.md` | The reel on TikTok, YouTube Shorts and Facebook Reels, the story on Instagram and Facebook: the captions and titles to approve, the AI label, the cover frame. |
 
 ## Step 1. Sign in and confirm
 
@@ -62,6 +63,7 @@ Done when the editor has said yes to every caption in chat and the captions file
 1. Write each caption the way `references/<network>.md` says, from the recipe's draft (`projects/<recipe>/draft/draft.json`) and keyword, in the brand voice.
 2. Show the editor each caption under its network's name, as plain text, and ask once: "Are these captions good to go?" ("Yes, use them" / "I want to change something"). Change what they ask and show it again.
 3. Save the approved words, exactly as approved, in the captions file (`references/formats.md`). Never change a word after approval; ask again if a limit forces a change.
+4. For the reel (TikTok, YouTube Short, Facebook Reel and the Instagram Reel) and the story (Instagram and Facebook stories), `references/reel-and-story.md` lists each network's words to show the editor, the AI-generated label (off unless they ask) and the cover frame. The stories have no caption.
 
 ### Run cirg posts
 
