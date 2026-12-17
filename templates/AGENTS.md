@@ -25,6 +25,7 @@ Skills are in `.agents/skills` (and the same copy in `.claude/skills` for Claude
 - "draft a post for this recipe" -> `cirg-create-recipe-draft`
 - "make the images for this folder" -> `cirg-image-edit`
 - "make the reel and story" -> `cirg-create-short-videos`
+- "make the full video" or "the YouTube video" -> `cirg-create-full-videos`
 
 Guides for the editor are in `guides/` (start with `guides/START-HERE.md`).
 
