@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
 import { buildPlan, findFootageFolders, keepsSound, listClips, listMusic, needsMusic, planDuration, recipeSlug, strayClipFolders, validatePlan, voiceoverName } from '../src/video/plan.mjs';
+import { OUTPUTS } from '../src/video/plan.mjs';
 import { gammaFor, resolveCrop, segmentArgs, swipeFilter } from '../src/video/render.mjs';
 import { STEADY, readMotion, shakeOf, steadySettings } from '../src/video/steady.mjs';
 import { isWebsite, renderCaption } from '../src/video/captions.mjs';
@@ -164,7 +165,7 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
   assert.equal(ap.code, 0, ap.out);
   const res = JSON.parse(ap.out);
   assert.deepEqual(res[0].written.map((w) => w.output), ['reel']);
-  assert.deepEqual(res[0].skipped, ['story']);
+  assert.deepEqual(res[0].skipped, ['story', 'full']);
   const reel = videoPath(cwd, 'garlic-bread', 'reel');
   assert.equal(res[0].written[0].version, 'v-1');
   const assets = path.join(cwd, 'output/garlic-bread/videos/reel/v-1/assets');
@@ -710,4 +711,142 @@ test('the logo, captions and clock read the frame of the output being made', asy
   const rim = { style: 'label', text: 'Chopped parsley', rim: { x: 980, y: 990, radius: 530, angle: 0 } };
   await assert.rejects(renderCaption(rim), /runs off the picture/);
   await renderCaption(rim, undefined, wide);
+});
+
+// The full video: a third output, 16:9 at 59.94fps, made by the same commands as the reel (ADR 0029).
+async function fullFixture() {
+  const cwd = tmp();
+  await clip(path.join(cwd, 'footage/Pasta/side/s1.mp4'), { w: 640, h: 360, secs: 4, audio: true });
+  await clip(path.join(cwd, 'footage/Pasta/top/t1.mp4'), { w: 640, h: 360, secs: 4 });
+  await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
+  const planFile = planPath(cwd, 'pasta');
+  return { cwd, planFile, plan: JSON.parse(fs.readFileSync(planFile, 'utf8')) };
+}
+const seg = (angle, file, start, end, extra = {}) => ({ angle, file, subject: 'food', start, end, ...extra });
+const save = (f, p) => fs.writeFileSync(f, JSON.stringify(p));
+
+test('plan writes an empty full output next to reel and story', async () => {
+  const { plan } = await fullFixture();
+  assert.deepEqual(Object.keys(plan.outputs), ['reel', 'story', 'full']);
+  assert.deepEqual(plan.outputs.full.segments, []);
+  assert.equal(plan.outputs.full.maxSeconds, 210);
+});
+
+test('apply --only=full renders 1920x1080 at 59.94fps with the clips\' sound at 48 kHz, and leaves the reel alone', async () => {
+  const { cwd, planFile, plan } = await fullFixture();
+  plan.outputs.reel.segments = [seg('side', 's1.mp4', 0, 2)];
+  plan.outputs.reel.music = false;
+  plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 2), seg('top', 't1.mp4', 1, 3.5)];
+  save(planFile, plan);
+  const r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
+  assert.equal(r.code, 0, r.out);
+  const res = JSON.parse(r.out);
+  assert.deepEqual(res[0].written.map((w) => w.output), ['full']);
+  assert.ok(!fs.existsSync(path.join(cwd, 'output/pasta/videos/reel')), 'the reel is not rendered');
+  assert.ok(!res[0].askUser, 'no music question for the full video');
+  const file = videoPath(cwd, 'pasta', 'full');
+  const info = await probe(file);
+  assert.equal(info.width, 1920);
+  assert.equal(info.height, 1080);
+  assert.ok(Math.abs(info.fps - 59.94) < 0.01, `fps ${info.fps}`);
+  assert.ok(info.hasAudio, 'the clips\' own sound is kept');
+  assert.equal(info.sampleRate, 48000);
+  assert.ok(info.duration <= 4.5 + 0.02 && info.duration > 4.3, `duration ${info.duration}`);
+  assert.ok(fs.existsSync(path.join(cwd, 'output/pasta/videos/full/v-1/assets/cut-plan.json')));
+  assert.deepEqual(fs.readdirSync(path.join(cwd, 'output/pasta/videos/full/v-1/assets/clips')), ['part-001.mp4', 'part-002.mp4']);
+});
+
+test('a plan made before full existed still renders reel and skips full', async () => {
+  const { cwd, planFile, plan } = await fullFixture();
+  delete plan.outputs.full;
+  plan.outputs.reel.segments = [seg('side', 's1.mp4', 0, 2)];
+  plan.outputs.reel.music = false;
+  save(planFile, plan);
+  const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
+  assert.equal(r.code, 0, r.out);
+  const res = JSON.parse(r.out);
+  assert.deepEqual(res[0].written.map((w) => w.output), ['reel']);
+  assert.deepEqual(res[0].skipped, ['story', 'full']);
+});
+
+test('the reel and story still come out 1080x1920 at 30fps and 44.1 kHz, next to a full video', async () => {
+  const { cwd, planFile, plan } = await fullFixture();
+  plan.outputs.reel.segments = [seg('side', 's1.mp4', 0, 2)];
+  plan.outputs.reel.music = false;
+  plan.outputs.story.segments = [seg('top', 't1.mp4', 0, 2)];
+  plan.outputs.story.music = listMusic()[0];
+  plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 2)];
+  save(planFile, plan);
+  const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
+  assert.equal(r.code, 0, r.out);
+  for (const name of ['reel', 'story']) {
+    const i = await probe(videoPath(cwd, 'pasta', name));
+    assert.deepEqual([i.width, i.height, i.fps, i.sampleRate], [1080, 1920, 30, 44100], name);
+  }
+  assert.equal((await probe(videoPath(cwd, 'pasta', 'full'))).width, 1920);
+});
+
+test('landscape clips fill the full frame: the default crop is the largest centred 16:9 area', async () => {
+  const wide = resolveCrop(null, 1920, 1080, OUTPUTS.full);
+  assert.deepEqual(wide, { left: 0, top: 0, width: 1920, height: 1080 });
+  assert.deepEqual(resolveCrop(null, 1440, 1080, OUTPUTS.full), { left: 0, top: 135, width: 1440, height: 810 }); // 4:3 clip
+  assert.deepEqual(resolveCrop(null, 3840, 1920, OUTPUTS.full), { left: 214, top: 0, width: 3412, height: 1920 }); // 2:1 clip
+});
+
+test('the plan check refuses a full video over 3:30, a swipe and a missing subject, and renders nothing', async () => {
+  const { cwd, planFile, plan } = await fullFixture();
+  const ok = seg('side', 's1.mp4', 0, 4);
+  plan.outputs.full.segments = Array.from({ length: 53 }, () => ok); // 212s
+  save(planFile, plan);
+  let r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /full: total 212\.0s is over the 210s limit/);
+  plan.outputs.full.maxSeconds = 999; // the plan cannot lift it
+  plan.outputs.full.segments = [ok, seg('top', 't1.mp4', 0, 2, { transition: 'swipe' }), { angle: 'top', file: 't1.mp4', start: 0, end: 2 }];
+  save(planFile, plan);
+  r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /full segment 2: .*hard cuts only/);
+  assert.match(r.out, /full segment 3: name its subject/);
+  assert.ok(!fs.existsSync(path.join(cwd, 'output')), 'nothing was rendered');
+});
+
+test('--only refuses unknown outputs and names full; the usage names it too', async () => {
+  const { cwd, planFile } = await fullFixture();
+  const e = await video({ args: ['apply', planFile], flags: { only: 'trailer' }, cwd }).catch((x) => x.message);
+  assert.match(e, /Unknown output\(s\): trailer\. Known: reel, story, full/);
+  const e2 = await video({ args: ['apply', planFile], flags: { only: true }, cwd }).catch((x) => x.message);
+  assert.match(e2, /--only=full/);
+  const u = await video({ args: [], flags: {}, cwd }).catch((x) => x.message);
+  assert.match(u, /--only=reel,story,full/);
+  const n = await quiet(() => video({ args: ['plan', 'footage/Pasta', '--force'], flags: { force: true }, cwd }));
+  assert.match(n.out, /outputs\.full\.segments/);
+});
+
+test('whole-frame cutting at 59.94fps never makes the full video longer than its plan', async () => {
+  const { cwd, planFile, plan } = await fullFixture();
+  plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 1.01), seg('top', 't1.mp4', 0.3, 1.31), seg('side', 's1.mp4', 1, 2.0155)];
+  save(planFile, plan);
+  const r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
+  assert.equal(r.code, 0, r.out);
+  const planned = planDuration(plan.outputs.full.segments);
+  const info = await probe(videoPath(cwd, 'pasta', 'full'));
+  assert.ok(info.duration <= planned + 0.005, `${info.duration}s is over the planned ${planned}s`);
+});
+
+test('the full video\'s clip sound is as low and even as a reel without music', async () => {
+  const { cwd, planFile, plan } = await fullFixture();
+  plan.outputs.reel.segments = [seg('side', 's1.mp4', 0, 3)];
+  plan.outputs.reel.music = false;
+  plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 3)];
+  plan.outputs.full.music = null; // no music question, and nothing is mixed in
+  save(planFile, plan);
+  const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
+  assert.equal(r.code, 0, r.out);
+  const level = async (name) => {
+    const { stderr } = await runFfmpeg(['-i', videoPath(cwd, 'pasta', name), '-vn', '-af', 'volumedetect', '-f', 'null', '-']);
+    return Number(stderr.match(/mean_volume: (-?[\d.]+) dB/)[1]);
+  };
+  const [reel, full] = [await level('reel'), await level('full')];
+  assert.ok(Math.abs(reel - full) < 2, `reel ${reel} dB, full ${full} dB`);
 });
