@@ -9,6 +9,7 @@ import path from 'node:path';
 import { loadEnv, parseEnv } from '../env.mjs';
 import { setAgentEnv, removeAgentEnv } from '../os-env.mjs';
 import { readAgents } from '../chosen.mjs';
+import { parseJson } from '../json.mjs';
 
 export const AHREFS_MCP_URL = 'https://api.ahrefs.com/mcp/mcp?tools=keywords-explorer,subscription-info';
 
@@ -27,7 +28,7 @@ function installJson(file, mapKey, server, extra, name = 'ahrefs') {
   let cfg = {};
   const existed = fs.existsSync(file);
   if (existed) {
-    try { cfg = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return 'skipped'; }
+    try { cfg = parseJson(fs.readFileSync(file, 'utf8')); } catch { return 'skipped'; }
   }
   if (cfg[mapKey] != null && (typeof cfg[mapKey] !== 'object' || Array.isArray(cfg[mapKey]))) return 'skipped';
   const servers = (cfg[mapKey] ??= {});
@@ -77,69 +78,65 @@ export const MCP_AGENTS = {
 };
 // `agents` also covers the shared ".agents" folder that Codex reads.
 const ALIASES = { agents: 'codex' };
+/** The agent's own name: the shared ".agents" folder is Codex. */
+export const agentKey = (agent) => ALIASES[agent] ?? agent;
 
 // Agents whose Ahrefs config needs AHREFS_MCP_KEY as an environment variable.
-export const needsEnv = (agents) => [...new Set(agents.map((a) => ALIASES[a] ?? a))].filter((a) => MCP_AGENTS[a]?.env);
+export const needsEnv = (agents) => [...new Set(agents.map(agentKey))].filter((a) => MCP_AGENTS[a]?.env);
 
 // Where each JSON agent keeps its servers (same keys as the installers above).
 const JSON_MAP_KEY = { claude: 'mcpServers', cursor: 'mcpServers', copilot: 'servers', gemini: 'mcpServers', opencode: 'mcp' };
 
 // Does this agent's project file have the named server? null when it cannot be told (not plain JSON, or no project file).
 export function hasMcpServer(cwd, agent, name) {
-  const spec = MCP_AGENTS[ALIASES[agent] ?? agent];
+  const spec = MCP_AGENTS[agentKey(agent)];
   if (!spec) return null;
   const file = path.join(cwd, spec.file);
   if (!fs.existsSync(file)) return false;
   const text = fs.readFileSync(file, 'utf8');
   if (spec.file.endsWith('.toml')) return new RegExp(`^\\s*\\[mcp_servers\\.("?)${name}\\1\\]`, 'm').test(text);
   try {
-    const servers = JSON.parse(text.replace(/^﻿/, ''))?.[JSON_MAP_KEY[ALIASES[agent] ?? agent]];
+    const servers = parseJson(text)?.[JSON_MAP_KEY[agentKey(agent)]];
     return !!servers && typeof servers === 'object' && name in servers;
   } catch { return null; } // not plain JSON: cannot tell, so do not flag it
 }
 export const hasAhrefsMcp = (cwd, agent) => hasMcpServer(cwd, agent, 'ahrefs');
 
-// Notion's own MCP server. The editor signs in once in their agent (OAuth), so there is no key and no table sharing.
-// Only Claude Code, Cursor and Codex (tier 1) get it; the others use a Notion integration secret (NOTION_TOKEN).
+// Servers the editor signs in to once in their agent (OAuth), so there is no key and no header: Notion's own MCP (the keywords
+// table) and Buffer's (the posts job, ADR 0030). Only Claude Code, Cursor and Codex (tier 1) get them; the other agents use
+// a Notion integration secret, and cannot post. One factory, so both servers install, are found and are checked the same way.
+function signInServer(name, url) {
+  const install = {
+    claude: (cwd) => installJson(path.join(cwd, '.mcp.json'), 'mcpServers', { type: 'http', url }, null, name),
+    cursor: (cwd) => installJson(path.join(cwd, '.cursor', 'mcp.json'), 'mcpServers', { url }, null, name),
+    codex: (cwd) => installCodex(path.join(cwd, '.codex', 'config.toml'), name, `url = "${url}"\n`),
+  };
+  const has = (cwd, agent) => (install[agentKey(agent)] ? hasMcpServer(cwd, agent, name) : null);
+  return {
+    install,
+    has,
+    // Agents set up here that have the server added. `agents` null (installs older than cirg.json's agents): every file that has it.
+    agentsWith: (cwd, agents) => (agents ? [...new Set(agents.map(agentKey))] : Object.keys(install)).filter((a) => has(cwd, a) === true),
+    // Adds the server for each of these agents that can have it. Returns [{ agent, file, result }].
+    installFor: (cwd, agents) => [...new Set(agents.map(agentKey))].filter((a) => install[a]).map((agent) => ({ agent, file: MCP_AGENTS[agent].file, result: install[agent](cwd) })),
+  };
+}
+
 export const NOTION_MCP_URL = 'https://mcp.notion.com/mcp';
-export const NOTION_MCP_AGENTS = {
-  claude: (cwd) => installJson(path.join(cwd, '.mcp.json'), 'mcpServers', { type: 'http', url: NOTION_MCP_URL }, null, 'notion'),
-  cursor: (cwd) => installJson(path.join(cwd, '.cursor', 'mcp.json'), 'mcpServers', { url: NOTION_MCP_URL }, null, 'notion'),
-  codex: (cwd) => installCodex(path.join(cwd, '.codex', 'config.toml'), 'notion', `url = "${NOTION_MCP_URL}"\n`),
-};
-export const hasNotionMcp = (cwd, agent) => (NOTION_MCP_AGENTS[ALIASES[agent] ?? agent] ? hasMcpServer(cwd, agent, 'notion') : null);
+const NOTION = signInServer('notion', NOTION_MCP_URL);
+export const NOTION_MCP_AGENTS = NOTION.install;
+export const hasNotionMcp = NOTION.has;
+export const notionMcpAgents = NOTION.agentsWith;
+export const installNotionMcpFor = NOTION.installFor;
 
-// Agents set up here that have the Notion MCP added. `agents` null (installs older than cirg.json's agents): every file that has it.
-export function notionMcpAgents(cwd, agents) {
-  const list = agents ? [...new Set(agents.map((a) => ALIASES[a] ?? a))] : Object.keys(NOTION_MCP_AGENTS);
-  return list.filter((a) => hasNotionMcp(cwd, a) === true);
-}
-
-export function installNotionMcpFor(cwd, agents) {
-  const names = [...new Set(agents.map((a) => ALIASES[a] ?? a))].filter((a) => NOTION_MCP_AGENTS[a]);
-  return names.map((agent) => ({ agent, file: MCP_AGENTS[agent].file, result: NOTION_MCP_AGENTS[agent](cwd) }));
-}
-
-// Buffer's own MCP server, for the posts job (ADR 0030). Same shape as Notion's: the editor signs in once in the agent, so no key and no header.
-// Claude Code, Cursor and Codex only; init and `cirg skills choose` add it when the posts job is chosen, never otherwise.
 export const BUFFER_MCP_URL = 'https://mcp.buffer.com/mcp';
-export const BUFFER_MCP_AGENTS = {
-  claude: (cwd) => installJson(path.join(cwd, '.mcp.json'), 'mcpServers', { type: 'http', url: BUFFER_MCP_URL }, null, 'buffer'),
-  cursor: (cwd) => installJson(path.join(cwd, '.cursor', 'mcp.json'), 'mcpServers', { url: BUFFER_MCP_URL }, null, 'buffer'),
-  codex: (cwd) => installCodex(path.join(cwd, '.codex', 'config.toml'), 'buffer', `url = "${BUFFER_MCP_URL}"\n`),
-};
-export const hasBufferMcp = (cwd, agent) => (BUFFER_MCP_AGENTS[ALIASES[agent] ?? agent] ? hasMcpServer(cwd, agent, 'buffer') : null);
-
-// Agents set up here that have the Buffer MCP added. `agents` null (installs older than cirg.json's agents): every file that has it.
-export function bufferMcpAgents(cwd, agents) {
-  const list = agents ? [...new Set(agents.map((a) => ALIASES[a] ?? a))] : Object.keys(BUFFER_MCP_AGENTS);
-  return list.filter((a) => hasBufferMcp(cwd, a) === true);
-}
-
-export function installBufferMcpFor(cwd, agents) {
-  const names = [...new Set(agents.map((a) => ALIASES[a] ?? a))].filter((a) => BUFFER_MCP_AGENTS[a]);
-  return names.map((agent) => ({ agent, file: MCP_AGENTS[agent].file, result: BUFFER_MCP_AGENTS[agent](cwd) }));
-}
+const BUFFER = signInServer('buffer', BUFFER_MCP_URL);
+export const BUFFER_MCP_AGENTS = BUFFER.install;
+export const hasBufferMcp = BUFFER.has;
+export const bufferMcpAgents = BUFFER.agentsWith;
+export const installBufferMcpFor = BUFFER.installFor;
+/** What to tell an editor whose agent cannot have the Buffer server. */
+export const USE_TIER_ONE_AGENT = 'Use Claude Code, Codex or Cursor for posting.';
 
 // The key as saved in .env (not the shell's), to compare with what the agent sees.
 export function keyInFile(cwd) {
@@ -149,7 +146,7 @@ export function keyInFile(cwd) {
 
 // Install for the chosen agents. Returns [{ agent, file, result, env }], where result is created|updated|unchanged|skipped.
 export function installAhrefsMcpFor(cwd, agents) {
-  const names = [...new Set(agents.map((a) => ALIASES[a] ?? a))].filter((a) => MCP_AGENTS[a]);
+  const names = [...new Set(agents.map(agentKey))].filter((a) => MCP_AGENTS[a]);
   return names.map((agent) => ({ agent, file: MCP_AGENTS[agent].file, env: MCP_AGENTS[agent].env, result: MCP_AGENTS[agent].install(cwd) }));
 }
 

@@ -10,11 +10,11 @@ import { isWebsite } from '../video/captions.mjs';
 import { captionFonts, FALLBACK, FONTS_DIR } from '../video/fonts.mjs';
 import { alignWords, scriptWords, speak, subtitleCaptions, DEFAULT_VOICE_TOOL, VOICE_TOOLS } from '../video/voice.mjs';
 import { loadEnv } from '../env.mjs';
-import { FOOTAGE, PROJECTS, dropVersion, latestVersion, newVersion, outputPath, projectPath } from '../paths.mjs';
+import { FOOTAGE, PROJECTS, CUT_PLAN_FILE, dropVersion, latestVersion, newVersion, outputPath, projectPath } from '../paths.mjs';
 
 // The cut plan and the clip contact sheets are working files: projects/<recipe>/videos/. Finished videos are
 // versioned: output/<recipe>/videos/<type>/v-N/<type>.mp4 with what went into them in v-N/assets/.
-const PLAN_FILE = 'cut-plan.json';
+const PLAN_FILE = CUT_PLAN_FILE;
 const usage = (what) => `Usage: cirg video ${what}`;
 const planDir = (cwd, recipe) => path.join(cwd, projectPath(recipe, 'videos'));
 const videoTypeDir = (cwd, recipe, name) => path.join(cwd, outputPath(recipe, 'videos', name));

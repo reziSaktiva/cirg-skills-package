@@ -9,6 +9,12 @@ export const FOOTAGE = 'footage';
 export const PROJECTS = 'projects';
 export const OUTPUT = 'output';
 
+/** A path with / separators, for what is printed or written for the agent (the same on Windows). */
+export const unix = (p) => p.split(path.sep).join('/');
+
+/** The cut plan: projects/<recipe>/videos/ while it is worked on, and a copy in each video version's assets/. */
+export const CUT_PLAN_FILE = 'cut-plan.json';
+
 export const slugify = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** projects/<recipe>/<...parts>, relative to the work folder. */
