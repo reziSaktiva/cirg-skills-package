@@ -20,6 +20,7 @@ Buffer is for drafts: create a draft for each output, and schedule one only afte
 | `references/reel-and-story.md` | The reel on TikTok, YouTube Shorts and Facebook Reels, the story on Instagram and Facebook: the captions and titles to approve, the AI label, the cover frame. |
 | `references/upload-copies.md` | A video over Buffer's 100 MB: the upload copy `cirg posts` makes, the note it prints, and what to say when even the copy is too big. |
 | `references/images.md` | The Instagram feed post and the Pinterest pin: limits, the board choice, the live article, how to write the title and description. |
+| `references/full-video.md` | The full video as an unlisted YouTube test: the title and description to approve, and when Buffer cannot post it, the title and description to paste in YouTube Studio and the `record` that names the route. |
 
 ## Step 1. Sign in and confirm
 
@@ -46,7 +47,7 @@ Say what happened in one sentence, then the one thing to do.
 | `get_account` says unauthorized or expired | "Your Buffer sign-in ran out. Let's sign in again." Repeat Step 1.2. |
 | The account is not the team's | "That is a different Buffer account. Sign out of it in your brow## Posting
 
-Posting needs Step 1 done. The flow is the same for every output; each network's own rules are in its file under `references/`. Today the reel goes to Instagram as a Reel; the other outputs and networks are added to this skill one by one, and until then say plainly that they are not ready yet. Do not post them by hand with Buffer's tools.
+Posting needs Step 1 done. The flow is the same for every output; each network's own rules are in its file under `references/`. `cirg posts` prints a post for every output and network it can handle; for an output it prints no post for, say plainly that it is not ready yet and leave it out. Post nothing by hand with Buffer's tools.
 
 ### Pick the versions
 
@@ -87,6 +88,10 @@ Done when every printed post exists in Buffer as a draft and you hold its post I
 1. Upload the file named in the post's `upload` (`upload_asset` with that file; the shell sends it with one `PUT`). The command has already made a smaller upload copy of a video over Buffer's 100 MB limit and printed it as the `upload`, or refused it (`references/upload-copies.md`); upload only the file it names.
 2. Call `create_post` with the post's `createPost` object exactly as printed, and attach the uploaded file in `assets` the way `create_post` describes. It is already a draft (`saveToDraft: true`); leave out any publishing mode.
 3. If Buffer rejects it, tell the editor in one sentence, make no second attempt with changed values, and say what was created and what was not.
+
+### The full video
+
+The full video goes to YouTube as an unlisted test, and when Buffer cannot carry it the editor uploads it in YouTube Studio. Before asking for its words, open `references/full-video.md`: it holds the unlisted test, the title and description to approve, and the Studio route with the `record` command that notes it.
 
 ### Record the posts
 
