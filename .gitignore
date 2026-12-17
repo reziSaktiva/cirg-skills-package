@@ -19,4 +19,13 @@ output/
 !.claude/skills/grilling
 !.claude/skills/setup-matt-pocock-skills
 !.claude/skills/writing-for-agents
+!.claude/skills/code-review
+!.claude/skills/diagnosing-bugs
+!.claude/skills/implement
+!.claude/skills/implement-spec
+!.claude/skills/pr
+!.claude/skills/research
+!.claude/skills/tdd
+!.claude/skills/to-spec
+!.claude/skills/to-tickets
 /logs/
