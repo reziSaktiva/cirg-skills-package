@@ -1,6 +1,6 @@
 # Start here
 
-Five things you can ask your AI agent to do for Cook It Real Good. Open this folder in your agent (Claude Code, Cursor, Codex and so on; in an app like T3 Code, the agent inside it) and type the phrase in quotes. Nothing goes live on the website until you press Publish yourself.
+Six steps for one recipe, five of them things you ask your AI agent to do for Cook It Real Good (the sixth is yours: review and publish). Open this folder in your agent (Claude Code, Cursor, Codex and so on; in an app like T3 Code, the agent inside it) and type the phrase in quotes. Nothing goes live on the website until you press Publish yourself.
 
 ## The usual order for one recipe
 

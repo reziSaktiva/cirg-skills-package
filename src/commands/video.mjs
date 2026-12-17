@@ -218,7 +218,7 @@ async function apply({ args, flags, cwd }) {
 /**
  * Reads each output's approved script with a voice tool, saves the voice-over and its word times, and writes the
  * subtitles. The story always has a script; the reel only when the editor asked for a voice-over on it.
- * `--only=reel` or `--only=story` limits it to one.
+ * `--only=reel` or `--only=story` limits it to one (the full video has no voice-over).
  */
 async function voice({ args, flags, cwd }) {
   const target = path.resolve(cwd, args[0] ?? PROJECTS);
@@ -226,7 +226,7 @@ async function voice({ args, flags, cwd }) {
   const env = loadEnv(cwd);
   const tool = typeof flags.tool === 'string' ? flags.tool : env.VOICE_TOOL || DEFAULT_VOICE_TOOL;
   if (!tool) throw new Error(`Say which voice tool: --tool=${Object.keys(VOICE_TOOLS).join(' or --tool=')}, or set VOICE_TOOL= in .env.`);
-  if (flags.only === true) throw new Error('Use --only=reel or --only=story (with an equals sign).');
+  if (flags.only === true) throw new Error('Use --only=reel or --only=story (with an equals sign; the full video has no voice-over).');
   const only = typeof flags.only === 'string' ? flags.only.split(',').map((s) => s.trim()) : null;
   const unknown = (only ?? []).filter((n) => !OUTPUTS[n]);
   if (unknown.length) throw new Error(`Unknown output(s): ${unknown.join(', ')}. Known: ${Object.keys(OUTPUTS).join(', ')}`);

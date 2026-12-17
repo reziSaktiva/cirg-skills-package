@@ -18,6 +18,10 @@ export const OUTPUTS = {
   story: { ...PORTRAIT, maxSeconds: 30, clipSound: false },
   full: { ...LANDSCAPE, maxSeconds: 210, clipSound: true, onlyClipSound: true, logo: false },
 };
+/** Whether a picture `area` (the part of `clip` shown) is drawn whole between side bars: a vertical clip in a landscape video, narrower than the frame. */
+export const needsSideBars = (area, clip, frame) => frame.width > frame.height && clip.height > clip.width && area.width / area.height < frame.width / frame.height - 0.01;
+/** How many pixels of the finished video one pixel of the shown area `area` covers: fitted by width, or by height when drawn whole between side bars. */
+export const screenScale = (area, clip, frame) => (needsSideBars(area, clip, frame) ? frame.height / area.height : frame.width / area.width);
 /** The frame rate as ffmpeg should be given it: the exact fraction when the output has one (59.94 is 60000/1001). */
 export const rateOf = (frame) => frame.rate ?? String(frame.fps);
 export const MUSIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/music');
@@ -198,6 +202,8 @@ export function validatePlan(plan, only = null) {
       problems.push(`${name}: voiceover must be the file name of the voice-over in the footage folder, like voiceover.m4a.`);
     }
     if (OUTPUTS[name].onlyClipSound) {
+      if ((o.captions ?? []).length) problems.push(`${name}: the ${name} video has no captions in version one. Remove "captions".`);
+      if ((o.sfx ?? []).length) problems.push(`${name}: the ${name} video has no sound effects in version one. Remove "sfx".`);
       if (o.music || o.voiceover) problems.push(`${name}: version one has the clips' own sound only, no music or voice-over. Remove "music" and "voiceover".`);
     } else if (o.music === false) {
       if (name !== 'reel') problems.push(`${name}: music false (no music, the clips' own sound instead) is only for the reel. Leave music out or null for no music.`);

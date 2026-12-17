@@ -34,7 +34,7 @@ test('doctor: a Mac ffmpeg without the stabiliser or subtitles makes videos NOT 
   const run = (opts) => doctor({ cwd: d, offline: true, env, ffmpeg: process.execPath, latest: null, ...opts }).then((r) => r.skills.find((s) => s.skill === 'cirg-create-short-videos'));
   const mac = await run({ platform: 'darwin', filters: () => ['vidstabdetect', 'vidstabtransform', 'subtitles'] });
   const issue = mac.issues.find((i) => /video tool cannot/.test(i.what));
-  assert.match(issue.what, /steady shaky shots or add the story subtitles/);
+  assert.match(issue.what, /steady shaky shots or add subtitles/);
   assert.ok(issue.fix.includes(BREW_FFMPEG_INSTALL), issue.fix);
   // The plain `brew install ffmpeg` has no vidstab or libass: the fix must be ffmpeg-full.
   assert.equal(BREW_FFMPEG_INSTALL, 'brew install ffmpeg-full');

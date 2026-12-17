@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runFfmpeg } from './ffmpeg.mjs';
 import { cameraMoves, greyFrames } from './shake.mjs';
-import { OUTPUTS } from './plan.mjs';
+import { OUTPUTS, screenScale } from './plan.mjs';
 
 export const STEADY = {
   // Shake left after steadying (pixels of the finished video) that counts as steady: a calm hand-held stretch of the
@@ -149,7 +149,7 @@ export async function steadiestStart(seg, clip, crop, srcFile, trf, frame = OUTP
   const crosses = (t) => cuts.some((c) => c > t + 0.05 && c < t + length - 0.05);
   const fps = steps.length / (hi + length - lo);
   const n = Math.round(length * fps);
-  const scale = frame.width / crop.width;
+  const scale = screenScale(crop, clip, frame);
   let best = null;
   for (let t = lo; t <= hi + 1e-6; t += STEADY.step) {
     const from = Math.round((t - lo) * fps);

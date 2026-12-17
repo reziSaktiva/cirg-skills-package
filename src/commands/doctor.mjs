@@ -35,7 +35,7 @@ export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVer
   // Only checked when the videos job is chosen (it runs ffmpeg once).
   const lacking = base.at(-1).ok && (!picked || picked.some((s) => VIDEO_SKILLS.includes(s))) ? filters(ffmpeg) : null;
   if (lacking?.length) {
-    const cannot = [lacking.some((f) => f.startsWith('vidstab')) && 'steady shaky shots', lacking.includes('subtitles') && 'add the story subtitles'].filter(Boolean).join(' or ');
+    const cannot = [lacking.some((f) => f.startsWith('vidstab')) && 'steady shaky shots', lacking.includes('subtitles') && 'add subtitles'].filter(Boolean).join(' or ');
     base.push({
       id: 'ffmpeg-filters', ok: false, full: true, only: VIDEO_SKILLS,
       what: `The video tool cannot ${cannot} (its ffmpeg has no ${lacking.join(', ')})`,
