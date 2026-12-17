@@ -10,7 +10,7 @@ import { isWebsite } from '../video/captions.mjs';
 import { captionFonts, FALLBACK, FONTS_DIR } from '../video/fonts.mjs';
 import { alignWords, scriptWords, speak, subtitleCaptions, DEFAULT_VOICE_TOOL, VOICE_TOOLS } from '../video/voice.mjs';
 import { loadEnv } from '../env.mjs';
-import { FOOTAGE, PROJECTS, CUT_PLAN_FILE, dropVersion, latestVersion, newVersion, outputPath, projectPath } from '../paths.mjs';
+import { FOOTAGE, PROJECTS, CUT_PLAN_FILE, dropVersion, latestVersion, newVersion, outputPath, projectPath, unix } from '../paths.mjs';
 
 // The cut plan and the clip contact sheets are working files: projects/<recipe>/videos/. Finished videos are
 // versioned: output/<recipe>/videos/<type>/v-N/<type>.mp4 with what went into them in v-N/assets/.
@@ -115,7 +115,7 @@ async function frames({ args, flags, cwd }) {
         const version = path.basename(path.dirname(file));
         const sheet = path.join(path.dirname(f), 'frames', `finished-${name}-${version}.jpg`);
         const { interval } = await clipSheet(file, info, sheet, { scenes: false });
-        const entry = { clip: `${path.relative(cwd, file).split(path.sep).join('/')} (finished)`, seconds: info.duration, size: `${info.width}x${info.height}`, sheet: path.relative(cwd, sheet), secondsPerTile: interval, tilesPerRow: 6 };
+        const entry = { clip: `${unix(path.relative(cwd, file))} (finished)`, seconds: info.duration, size: `${info.width}x${info.height}`, sheet: path.relative(cwd, sheet), secondsPerTile: interval, tilesPerRow: 6 };
         // The plan this version was made from (its assets keep a copy), for one picture per part with its subject.
         const made = path.join(path.dirname(file), 'assets', PLAN_FILE);
         const segs = fs.existsSync(made) ? JSON.parse(fs.readFileSync(made, 'utf8')).outputs?.[name]?.segments ?? [] : [];
