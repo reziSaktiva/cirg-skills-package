@@ -24,7 +24,7 @@ test('init installs the full-video skill with the other skills, in both agent fo
   assert.ok(names.includes('cirg-create-full-videos'));
   for (const dir of ['.claude/skills', '.agents/skills']) assert.ok(fs.existsSync(path.join(d, dir, 'cirg-create-full-videos/SKILL.md')), dir);
   const skill = fs.readFileSync(path.join(d, '.claude/skills/cirg-create-full-videos/SKILL.md'), 'utf8');
-  assert.match(skill, /^---\nname: cirg-create-full-videos\n/);
+  assert.match(skill, /^---\r?\nname: cirg-create-full-videos\r?\n/);
   assert.ok(OUTPUT_SKILLS.includes('cirg-create-full-videos'));
   assert.ok(fs.existsSync(path.join(fileURLToPath(new URL('../skills/cirg-create-full-videos/output-README.md', import.meta.url)))), 'its output folder is explained');
 });
