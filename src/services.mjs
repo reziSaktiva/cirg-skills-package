@@ -80,6 +80,7 @@ export const SKILL_SERVICES = {
   'cirg-create-recipe-draft': [],
   'cirg-image-edit': [],
   'cirg-create-short-videos': ['elevenlabs'],
+  'cirg-create-full-videos': [], // the cut alone, no voice-over in version one (ADR 0029)
 };
 
 // Services a skill can use but does not need to start. A missing one never blocks the skill; it only limits one step.

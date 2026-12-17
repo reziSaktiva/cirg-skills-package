@@ -5,7 +5,7 @@ description: Turn an editor's raw side and top cooking videos (usually 10 to 30 
 
 # CIRG Create Short Videos
 
-The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. You read the recipe, write the script, watch the raw footage, choose what to keep and write the cut plan. The `cirg video` command cuts, joins and exports exactly what the plan says. You never change the original videos and never upload anything. One recipe per run.
+The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. You read the recipe, write the script, watch the raw footage, choose what to keep and write the cut plan. The `cirg video` command cuts, joins and exports exactly what the plan says. You never change the original videos and never upload anything. One recipe per run. For the horizontal YouTube video (the full video), use `cirg-create-full-videos` instead; it reuses this skill's plan and footage notes.
 
 ## What each video gets
 

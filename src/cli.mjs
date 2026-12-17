@@ -9,7 +9,7 @@ Usage:
                                           Run via npm: flags go after --, e.g. npm run cirg:auth -- --paste
   cirg doctor [--offline] [--json]         READY / NOT READY for each chosen skill; exits 1 when a chosen skill is not ready
   cirg update [--check]                   Install the newest release here and refresh the skills (keeps .env and your work)
-  cirg skills [choose <jobs>]             List the job skills, or save the editor's jobs (keywords, recipe, images, videos, all) in cirg.json
+  cirg skills [choose <jobs>]             List the job skills, or save the editor's jobs (keywords, recipe, images, videos, full-videos, all) in cirg.json
                                           Is the project ready to use? One verdict per skill, with the fix
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)
   cirg references fetch [--count N]       Save latest articles and link index to reference/
