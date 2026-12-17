@@ -16,6 +16,7 @@ Buffer is for drafts: create a draft for each output, and schedule one only afte
 | `guides/BUFFER-SETUP.md` | For the team lead: the Team account, the five channels, posting schedules, inviting editors. Point to it when the account or a channel is missing. |
 | `references/formats.md` | The `cirg posts` commands and flags, exit codes, the found file, the captions file and `buffer.json`. Open it before saving a found file or a captions file. |
 | `references/instagram-reel.md` | The reel as an Instagram Reel: caption limit, what `cirg` prints, how to write the caption. |
+| `references/upload-copies.md` | A video over Buffer's 100 MB: the upload copy `cirg posts` makes, the note it prints, and what to say when even the copy is too big. |
 
 ## Step 1. Sign in and confirm
 
@@ -75,7 +76,7 @@ Done when the command exits 0 and prints a post for each network you asked for. 
 
 Done when every printed post exists in Buffer as a draft and you hold its post ID. Do this one post at a time, in the order printed.
 
-1. Upload the file named in the post's `upload` (`upload_asset` with that file; the shell sends it with one `PUT`). The command refuses a file over Buffer's 100 MB limit before this point, so never try to upload a bigger one.
+1. Upload the file named in the post's `upload` (`upload_asset` with that file; the shell sends it with one `PUT`). The command has already made a smaller upload copy of a video over Buffer's 100 MB limit and printed it as the `upload`, or refused it (`references/upload-copies.md`); upload only the file it names.
 2. Call `create_post` with the post's `createPost` object exactly as printed, and attach the uploaded file in `assets` the way `create_post` describes. It is already a draft (`saveToDraft: true`); leave out any publishing mode.
 3. If Buffer rejects it, tell the editor in one sentence, make no second attempt with changed values, and say what was created and what was not.
 

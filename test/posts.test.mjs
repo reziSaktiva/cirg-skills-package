@@ -124,13 +124,13 @@ test('refused with the reason: a found file that is missing or has no channels',
   await assert.rejects(() => plan(d, { found: f }), /no "channels" list/);
 });
 
-test('a file over the upload limit is refused plainly (the upload copy for big videos is a later step)', async () => {
+test('a file that cannot be made to fit the upload limit is refused plainly, with no post', async () => {
   const { d, flags } = await withFiles();
   const r = await plan(d, flags, { limits: { uploadBytes: 100 } });
   assert.equal(r.code, 1);
   assert.deepEqual(r.json.posts, []);
-  assert.match(r.json.refused[0].reason, /Buffer takes \d+ MB or less/);
-  assert.match(r.json.refused[0].reason, /upload copy/);
+  assert.match(r.json.refused[0].reason, /Buffer takes [\d.]+ MB or less/);
+  assert.match(r.json.refused[0].reason, /not posted/);
 });
 
 const record = (d, flags, recipe = RECIPE) => capture(() => posts({ args: ['record', recipe], flags, cwd: d }));
