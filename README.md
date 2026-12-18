@@ -4,7 +4,7 @@ One npm package with the skills and the CLI for the CIRG editorial team. Decisio
 
 ## Install and start using the skills
 
-For editors. About 15 minutes the first time. You need a Mac or Windows computer (Linux works, best effort) and an AI agent: Claude Code, Cursor or Codex (tested every release), or Gemini CLI, GitHub Copilot, Windsurf, OpenCode or Amp. Apps that run agents for you (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban) work too: setup is for the agent inside them. Six skills are installed: keyword research, recipe draft, image edit, short videos, full videos and setup.
+For editors. About 15 minutes the first time. You need a Mac or Windows computer (Linux works, best effort) and an AI agent: Claude Code, Cursor or Codex (tested every release), or Gemini CLI, GitHub Copilot, Windsurf, OpenCode or Amp. Apps that run agents for you (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban) work too: setup is for the agent inside them. Eight skills are installed: keyword research, recipe draft, image edit, short videos, full videos, posts, setup and the assistant (it answers where a recipe is and how posts did; it is for everyone and is not a job you choose).
 
 ### Easiest: let your AI agent install everything
 
@@ -78,6 +78,7 @@ Ask your agent in the **cirg-work** folder:
 - "make the images for this folder of photos"
 - "make the reel and story from this folder of raw videos" (a `side` and a `top` folder inside; a reel with captions and music, and a story with a voice-over and subtitles)
 - "make the full video for this recipe" (the same `side` and `top` folders; a 16:9 YouTube cut, 2 to 3 minutes, with the clips' own sound)
+- "where is air-fryer-garlic-bread?" or "what's next for this recipe?" (the assistant lists the eight steps and says what comes next), "how did we do this month?" (how posts did on Buffer; Claude Code, Codex or Cursor with Buffer signed in), "how is the SEO of this article?"
 
 ### Updating
 
@@ -94,14 +95,16 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | `cirg init [--agent claude,codex,...\|all]` | done |
 | `npm run cirg:auth -- --widget [names] [--out=path]`, `--serve [names]`, `--watch [names]`, `--paste [names]`; flags go after `--` | done (`--widget` prints the keys form; the editor types the keys and presses Save, nothing goes to the chat; `--serve` runs the form on 127.0.0.1 and saves without the clipboard; `--watch` (or `--paste`) reads the clipboard, writes `.env`, clears the clipboard and prints only ✓/✗; the doctor then checks the keys (`--verify` checks each service first)) |
 | `cirg doctor [--offline] [--json]` | done (READY / NOT READY for each chosen skill, one fix per problem; exits 1 when a chosen skill is not ready; never prints values) |
-| `cirg skills [choose <jobs>]` | done (saves the editor's jobs, `keywords`, `recipe`, `images`, `videos`, `full-videos` or `all`, in `cirg.json`; nothing chosen means every skill) |
-| `cirg mcp install [agents]`, `cirg mcp env [--remove]` | done (`install` adds the Ahrefs MCP to each agent's project file, never the key, and Notion's own MCP for Claude Code, Cursor and Codex; `env` saves `AHREFS_MCP_KEY` from `.env` for Cursor, Codex, Gemini CLI and OpenCode: a Windows user variable, or on macOS `launchctl` plus a login item and `~/.zprofile` that read `.env`) |
+| `cirg skills [choose <jobs>]` | done (saves the editor's jobs, `keywords`, `recipe`, `images`, `videos`, `full-videos`, `posts` or `all`, in `cirg.json`; nothing chosen means every skill) |
+| `cirg mcp install [agents]`, `cirg mcp buffer [agents]`, `cirg mcp env [--remove]` | done (`buffer` adds Buffer's own MCP for the posts job to Claude Code, Cursor and Codex: the editor signs in once, no key; `install` adds the Ahrefs MCP to each agent's project file, never the key, and Notion's own MCP for Claude Code, Cursor and Codex; `env` saves `AHREFS_MCP_KEY` from `.env` for Cursor, Codex, Gemini CLI and OpenCode: a Windows user variable, or on macOS `launchctl` plus a login item and `~/.zprofile` that read `.env`) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |
 | `cirg keywords check` / `run` / `related` / `related-save` / `related-notion` / `save` / `notion` | built, not tried against a live Ahrefs MCP key (ADR 0016, 0022) |
 | `cirg notion table <link>`, `keywords notion` / `related-notion` / `lookup` without `NOTION_TOKEN` | built: the agent reads and writes with Notion's MCP (sign-in, no secret) and the CLI decides each value from a found file; not yet tried in a real Claude Code, Cursor or Codex sign-in |
 | `cirg images plan <folder>` / `apply [plan] [--only=roles]` | done, tuned against the chocolate fudge cake examples; not yet tried with real source photos |
 | `cirg video plan <folder>` / `voice <plan> [--only=story,reel] [--tool=fish]` / `frames [plan] [--rendered]` / `apply [plan] [--only=reel,story,full]` | done: reel and story (captions, music, voice-over, subtitles, steadying) and the full video (16:9, steadied, graded, clips' sound), tested on generated clips and real 1080p footage. See `docs/video-handoff.md` |
+| `cirg posts plan`, `record`, `schedule`, `list`, `board` | built: the reel (Instagram Reel, TikTok, YouTube Short, Facebook Reel), the story (Instagram, Facebook), the full video (unlisted YouTube test), the Pinterest pin and the Instagram feed post become drafts in Buffer; `schedule` queues the ones the editor said yes to, `list` shows where each stands, `board` saves the default Pinterest board. `plan --again=<target>` posts a version to a channel twice after the editor's yes (exit 4 asks for it). The agent reads and writes Buffer with its MCP sign-in and the CLI checks every value from a found file (ADR 0027, 0030); Buffer is never called by the CLI, and a real sign-in is still to be tried (`docs/SMOKE-CHECKLIST.md`). See `src/posts/README.md` |
+| `cirg assistant progress <recipe> [--found=file]` / `insights --found=file` / `match <recipe> [--link=url] --found=file` / `article find <words>` / `article seo <slug>` / `article low` | built and unit-tested only; **nothing has been tried live** (ADR 0032, `cirg-assistant`). Read-only: it never writes to Buffer or WordPress and writes no log row. `progress` reads the work folder and the public site; `insights` and `match` work from a found file the agent saves after reading Buffer (the CLI never calls Buffer). NOT tried: the Yoast read abilities (names and answer shapes in `src/assistant/sub/article.mjs` are assumed, and an Editor-role login may be refused), Buffer's real field names against the found file, TikTok numbers against TikTok's own analytics, and a real "how did we do this month?" in Claude Code, Codex and Cursor. These are in `docs/SMOKE-CHECKLIST.md` |
 | `cirg log add <skill>` / `log images <folder>` | done. Each skill writes a row to `logs/<keywords\|images\|videos\|draft-recipe>/log.md` (local to the editor, gitignored; init makes the folders). The video skill logs one row per video (`log add videos --type=reel\|story\|full`) |
 | `cirg wp validate` / `create-draft <file>` | done, tried live with one draft (ADR 0010, 0004) |
 
@@ -113,7 +116,7 @@ node bin/cirg.mjs --help
 ```
 
 Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Runtime dependencies: `sharp` and `opentype.js` (ADR 0011) and `ffmpeg-static` (ADR 0014; on macOS Homebrew's ffmpeg-full is used instead, ADR 0028); Node 20+. The package bundles the brand fonts (ADR 0013).
-Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-image-edit, cirg-create-short-videos, cirg-create-full-videos, cirg-setup (onboarding).
+Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-image-edit, cirg-create-short-videos, cirg-create-full-videos, cirg-schedule-posts, cirg-assistant (read-only questions, installed for everyone), cirg-setup (onboarding).
 `cirg-create-recipe-draft` rules are ported (template, block markup, output format); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.
 
 ## Release

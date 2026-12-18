@@ -1,12 +1,15 @@
-// The agent's MCP connections: Ahrefs (key in .env, never in a config file) and Notion (the editor signs in; no key).
+// The agent's MCP connections: Ahrefs (key in .env, never in a config file), and Notion and Buffer (the editor signs in; no key).
 //   cirg mcp ahrefs-header   print {"Authorization":"Bearer <key>"} from .env: Claude Code runs it as the MCP server's headersHelper
 //   cirg mcp install [agents]  add the "ahrefs" server (and "notion" for Claude Code, Cursor and Codex) to each agent's project MCP file (keeps every other entry)
+//   cirg mcp buffer [agents]    add the "buffer" server (Claude Code, Cursor, Codex) for the posts job; no key, the editor signs in once in the agent
 //   cirg mcp env [--remove]     make AHREFS_MCP_KEY from .env visible to agents that cannot read .env (src/os-env.mjs); prints only ✓ or ✗
 // Only the agent's own MCP client talks to Ahrefs. This command never calls Ahrefs: its terms do not permit scripts to use the MCP endpoint.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnv, parseEnv } from '../env.mjs';
 import { setAgentEnv, removeAgentEnv } from '../os-env.mjs';
+import { readAgents } from '../chosen.mjs';
+import { parseJson } from '../json.mjs';
 
 export const AHREFS_MCP_URL = 'https://api.ahrefs.com/mcp/mcp?tools=keywords-explorer,subscription-info';
 
@@ -25,7 +28,7 @@ function installJson(file, mapKey, server, extra, name = 'ahrefs') {
   let cfg = {};
   const existed = fs.existsSync(file);
   if (existed) {
-    try { cfg = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return 'skipped'; }
+    try { cfg = parseJson(fs.readFileSync(file, 'utf8')); } catch { return 'skipped'; }
   }
   if (cfg[mapKey] != null && (typeof cfg[mapKey] !== 'object' || Array.isArray(cfg[mapKey]))) return 'skipped';
   const servers = (cfg[mapKey] ??= {});
@@ -75,48 +78,65 @@ export const MCP_AGENTS = {
 };
 // `agents` also covers the shared ".agents" folder that Codex reads.
 const ALIASES = { agents: 'codex' };
+/** The agent's own name: the shared ".agents" folder is Codex. */
+export const agentKey = (agent) => ALIASES[agent] ?? agent;
 
 // Agents whose Ahrefs config needs AHREFS_MCP_KEY as an environment variable.
-export const needsEnv = (agents) => [...new Set(agents.map((a) => ALIASES[a] ?? a))].filter((a) => MCP_AGENTS[a]?.env);
+export const needsEnv = (agents) => [...new Set(agents.map(agentKey))].filter((a) => MCP_AGENTS[a]?.env);
 
 // Where each JSON agent keeps its servers (same keys as the installers above).
 const JSON_MAP_KEY = { claude: 'mcpServers', cursor: 'mcpServers', copilot: 'servers', gemini: 'mcpServers', opencode: 'mcp' };
 
 // Does this agent's project file have the named server? null when it cannot be told (not plain JSON, or no project file).
 export function hasMcpServer(cwd, agent, name) {
-  const spec = MCP_AGENTS[ALIASES[agent] ?? agent];
+  const spec = MCP_AGENTS[agentKey(agent)];
   if (!spec) return null;
   const file = path.join(cwd, spec.file);
   if (!fs.existsSync(file)) return false;
   const text = fs.readFileSync(file, 'utf8');
   if (spec.file.endsWith('.toml')) return new RegExp(`^\\s*\\[mcp_servers\\.("?)${name}\\1\\]`, 'm').test(text);
   try {
-    const servers = JSON.parse(text.replace(/^﻿/, ''))?.[JSON_MAP_KEY[ALIASES[agent] ?? agent]];
+    const servers = parseJson(text)?.[JSON_MAP_KEY[agentKey(agent)]];
     return !!servers && typeof servers === 'object' && name in servers;
   } catch { return null; } // not plain JSON: cannot tell, so do not flag it
 }
 export const hasAhrefsMcp = (cwd, agent) => hasMcpServer(cwd, agent, 'ahrefs');
 
-// Notion's own MCP server. The editor signs in once in their agent (OAuth), so there is no key and no table sharing.
-// Only Claude Code, Cursor and Codex (tier 1) get it; the others use a Notion integration secret (NOTION_TOKEN).
+// Servers the editor signs in to once in their agent (OAuth), so there is no key and no header: Notion's own MCP (the keywords
+// table) and Buffer's (the posts job, ADR 0030). Only Claude Code, Cursor and Codex (tier 1) get them; the other agents use
+// a Notion integration secret, and cannot post. One factory, so both servers install, are found and are checked the same way.
+function signInServer(name, url) {
+  const install = {
+    claude: (cwd) => installJson(path.join(cwd, '.mcp.json'), 'mcpServers', { type: 'http', url }, null, name),
+    cursor: (cwd) => installJson(path.join(cwd, '.cursor', 'mcp.json'), 'mcpServers', { url }, null, name),
+    codex: (cwd) => installCodex(path.join(cwd, '.codex', 'config.toml'), name, `url = "${url}"\n`),
+  };
+  const has = (cwd, agent) => (install[agentKey(agent)] ? hasMcpServer(cwd, agent, name) : null);
+  return {
+    install,
+    has,
+    // Agents set up here that have the server added. `agents` null (installs older than cirg.json's agents): every file that has it.
+    agentsWith: (cwd, agents) => (agents ? [...new Set(agents.map(agentKey))] : Object.keys(install)).filter((a) => has(cwd, a) === true),
+    // Adds the server for each of these agents that can have it. Returns [{ agent, file, result }].
+    installFor: (cwd, agents) => [...new Set(agents.map(agentKey))].filter((a) => install[a]).map((agent) => ({ agent, file: MCP_AGENTS[agent].file, result: install[agent](cwd) })),
+  };
+}
+
 export const NOTION_MCP_URL = 'https://mcp.notion.com/mcp';
-export const NOTION_MCP_AGENTS = {
-  claude: (cwd) => installJson(path.join(cwd, '.mcp.json'), 'mcpServers', { type: 'http', url: NOTION_MCP_URL }, null, 'notion'),
-  cursor: (cwd) => installJson(path.join(cwd, '.cursor', 'mcp.json'), 'mcpServers', { url: NOTION_MCP_URL }, null, 'notion'),
-  codex: (cwd) => installCodex(path.join(cwd, '.codex', 'config.toml'), 'notion', `url = "${NOTION_MCP_URL}"\n`),
-};
-export const hasNotionMcp = (cwd, agent) => (NOTION_MCP_AGENTS[ALIASES[agent] ?? agent] ? hasMcpServer(cwd, agent, 'notion') : null);
+const NOTION = signInServer('notion', NOTION_MCP_URL);
+export const NOTION_MCP_AGENTS = NOTION.install;
+export const hasNotionMcp = NOTION.has;
+export const notionMcpAgents = NOTION.agentsWith;
+export const installNotionMcpFor = NOTION.installFor;
 
-// Agents set up here that have the Notion MCP added. `agents` null (installs older than cirg.json's agents): every file that has it.
-export function notionMcpAgents(cwd, agents) {
-  const list = agents ? [...new Set(agents.map((a) => ALIASES[a] ?? a))] : Object.keys(NOTION_MCP_AGENTS);
-  return list.filter((a) => hasNotionMcp(cwd, a) === true);
-}
-
-export function installNotionMcpFor(cwd, agents) {
-  const names = [...new Set(agents.map((a) => ALIASES[a] ?? a))].filter((a) => NOTION_MCP_AGENTS[a]);
-  return names.map((agent) => ({ agent, file: MCP_AGENTS[agent].file, result: NOTION_MCP_AGENTS[agent](cwd) }));
-}
+export const BUFFER_MCP_URL = 'https://mcp.buffer.com/mcp';
+const BUFFER = signInServer('buffer', BUFFER_MCP_URL);
+export const BUFFER_MCP_AGENTS = BUFFER.install;
+export const hasBufferMcp = BUFFER.has;
+export const bufferMcpAgents = BUFFER.agentsWith;
+export const installBufferMcpFor = BUFFER.installFor;
+/** What to tell an editor whose agent cannot have the Buffer server. */
+export const USE_TIER_ONE_AGENT = 'Use Claude Code, Codex or Cursor for posting.';
 
 // The key as saved in .env (not the shell's), to compare with what the agent sees.
 export function keyInFile(cwd) {
@@ -126,7 +146,7 @@ export function keyInFile(cwd) {
 
 // Install for the chosen agents. Returns [{ agent, file, result, env }], where result is created|updated|unchanged|skipped.
 export function installAhrefsMcpFor(cwd, agents) {
-  const names = [...new Set(agents.map((a) => ALIASES[a] ?? a))].filter((a) => MCP_AGENTS[a]);
+  const names = [...new Set(agents.map(agentKey))].filter((a) => MCP_AGENTS[a]);
   return names.map((agent) => ({ agent, file: MCP_AGENTS[agent].file, env: MCP_AGENTS[agent].env, result: MCP_AGENTS[agent].install(cwd) }));
 }
 
@@ -152,11 +172,17 @@ export default async function mcp({ args, flags, cwd }) {
     console.log(`✓ Ahrefs key set for your agents (${r.done.join('; ')}). Quit and reopen your agent so it sees it.`);
     return 0;
   }
+  if (sub === 'buffer') {
+    // Add Buffer's server for the posts job: the agents named, or the ones set up here.
+    const agents = args.slice(1).length ? args.slice(1) : readAgents(cwd) ?? Object.keys(BUFFER_MCP_AGENTS);
+    console.log(JSON.stringify(installBufferMcpFor(cwd, agents), null, 2));
+    return 0;
+  }
   if (sub === 'install') {
     const agents = args.slice(1).length ? args.slice(1) : Object.keys(MCP_AGENTS);
     // One list, as before: the Ahrefs entries, then the Notion ones (marked server: 'notion').
     console.log(JSON.stringify([...installAhrefsMcpFor(cwd, agents), ...installNotionMcpFor(cwd, agents).map((m) => ({ ...m, server: 'notion' }))], null, 2));
     return 0;
   }
-  throw new Error('Usage: cirg mcp ahrefs-header | install [claude cursor copilot codex gemini opencode] (adds Ahrefs, and Notion for claude, cursor, codex) | env [--remove]');
+  throw new Error('Usage: cirg mcp ahrefs-header | install [claude cursor copilot codex gemini opencode] (adds Ahrefs, and Notion for claude, cursor, codex) | buffer [claude cursor codex] | env [--remove]');
 }

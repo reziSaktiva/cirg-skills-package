@@ -6,7 +6,8 @@ import { hasAgentsFile } from '../agent-files.mjs';
 import { loadEnv } from '../env.mjs';
 import { SERVICES, SKILL_SERVICES } from '../services.mjs';
 import { FFMPEG, missingFilters, BREW_FFMPEG_INSTALL } from '../video/ffmpeg.mjs';
-import { readChosen } from '../chosen.mjs';
+import { readChosen, readAgents } from '../chosen.mjs';
+import { bufferMcpAgents, BUFFER_MCP_AGENTS, agentKey, USE_TIER_ONE_AGENT } from './mcp.mjs';
 import { latestRelease, ownVersion, compareVersions } from '../release.mjs';
 
 // Skills that cut video with ffmpeg: they need it and its steadying filters (ADR 0028, 0029).
@@ -18,7 +19,22 @@ const SKILL_LABELS = {
   'cirg-image-edit': 'Image edit',
   'cirg-create-short-videos': 'Short videos',
   'cirg-create-full-videos': 'Full videos',
+  'cirg-schedule-posts': 'Posts',
 };
+
+const POSTS_SKILL = 'cirg-schedule-posts';
+
+// The assistant (ADR 0032) is read-only and always installed, so it is never NOT READY. It lists the sources it can use today;
+// a missing one only limits what it can answer. Names only, never values.
+export function assistantSources(cwd, env) {
+  const agents = readAgents(cwd);
+  const tierOne = bufferMcpAgents(cwd, agents).length > 0;
+  const noTierOne = !!agents && !agents.some((a) => BUFFER_MCP_AGENTS[agentKey(a)]);
+  return [
+    { id: 'wordpress', ok: !!(env.WP_USER && env.WP_APP_PASSWORD), what: 'WordPress login', fix: 'Say "connect wp" to save your WordPress login: article SEO scores need it (finding an article does not).' },
+    { id: 'buffer', ok: tierOne, what: 'Buffer', fix: noTierOne ? USE_TIER_ONE_AGENT : 'Say "connect buffer" to add it to your agent: post performance needs it (Claude Code, Codex or Cursor only).' },
+  ];
+}
 
 // Names only, never values. Each problem carries the one thing to do about it.
 export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVersion = process.versions.node, latest, version = ownVersion(), ffmpeg = FFMPEG, filters = missingFilters, platform = process.platform } = {}) {
@@ -57,18 +73,21 @@ export async function doctor({ cwd, offline = false, env = loadEnv(cwd), nodeVer
     for (const b of base) if (!b.ok && b.only?.includes(skill)) issues.push({ what: b.full ? b.what : `${b.what} is missing`, fix: b.fix });
     for (const m of r.missing) issues.push({ what: `${SERVICES[m.service].label}: not connected (${m.vars.join(', ')})`, fix: m.fix });
     for (const i of r.invalid) issues.push({ what: `${SERVICES[i.service].label}: ${i.reason}`, fix: i.fix });
-    for (const i of r.mcp?.issues ?? []) issues.push(i);
+    // Posts needs Buffer's server only when the editor chose it: an install made before the posts job has none, and keeps working.
+    const buffer = skill === POSTS_SKILL && !picked;
+    for (const i of buffer ? [] : r.mcp?.issues ?? []) issues.push(i);
     if (r.fonts?.missing.length) issues.push({ what: `Brand fonts missing (${r.fonts.missing.join(', ')})`, fix: 'Run the install command from the README again; if it still fails, tell the team lead.' });
     if (r.references && r.references.status !== 'fresh') issues.push({ what: `Reference articles are ${r.references.status}`, fix: r.references.fix });
     const optional = (r.optional ?? []).filter((o) => o.status !== 'ready').map((o) => ({ what: `${SERVICES[o.service].label}: ${o.status === 'missing' ? `not connected (${o.vars.join(', ')})` : o.reason}`, fix: o.fix }));
     optional.push(...(r.mcp?.advice ?? []));
     skills.push({ skill, label: SKILL_LABELS[skill], chosen: true, ready: !issues.length && !project.length, issues, optional });
   }
+  const assistant = { label: 'Assistant', ready: true, sources: assistantSources(cwd, env) };
   const used = skills.filter((s) => s.chosen);
   // A newer release is advice, never a failure. Offline or GitHub unreachable: say nothing.
   const rel = latest !== undefined ? latest : offline ? null : await latestRelease();
   const update = rel && compareVersions(rel.version, version) > 0 ? { version: rel.version, current: version, fix: 'Say "update cirg" and your agent runs npm run cirg:update (keeps your keys and work).' } : null;
-  return { ready: !project.length && used.every((s) => s.ready), chosen: picked, update, project, skills, base: base.map(({ id, ok, what }) => ({ id, ok, what })), offline };
+  return { ready: !project.length && used.every((s) => s.ready), chosen: picked, update, project, skills, assistant, base: base.map(({ id, ok, what }) => ({ id, ok, what })), offline };
 }
 
 export function format(report) {
@@ -85,6 +104,10 @@ export function format(report) {
     lines.push(`${s.ready ? '✓ READY    ' : '✗ NOT READY'}  ${s.label}`);
     for (const i of s.issues) lines.push(`    - ${i.what}\n      Fix: ${i.fix}`);
     for (const i of s.optional ?? []) lines.push(`    - (optional) ${i.what}\n      Fix: ${i.fix}`);
+  }
+  if (report.assistant) {
+    lines.push(`✓ READY      ${report.assistant.label} (read-only; always installed)`);
+    for (const src of report.assistant.sources) lines.push(src.ok ? `    - ${src.what}: ${src.id === 'wordpress' ? 'saved' : 'added'}` : `    - ${src.what}: ${src.id === 'wordpress' ? 'not saved' : 'not added'} (limits some answers)\n      Fix: ${src.fix}`);
   }
   if (report.update) lines.push(`\nUpdate available: v${report.update.version} (you have v${report.update.current}).\n    ${report.update.fix}`);
   if (report.offline) lines.push('\n(Offline check: accounts were not tested live.)');

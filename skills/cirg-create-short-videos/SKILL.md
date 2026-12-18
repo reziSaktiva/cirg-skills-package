@@ -5,7 +5,7 @@ description: Turn an editor's raw side and top cooking videos (usually 10 to 30 
 
 # CIRG Create Short Videos
 
-The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. You read the recipe, write the script, watch the raw footage, choose what to keep and write the cut plan. The `cirg video` command cuts, joins and exports exactly what the plan says. You never change the original videos and never upload anything. One recipe per run. For the horizontal YouTube video (the full video), use `cirg-create-full-videos` instead; it reuses this skill's plan and footage notes.
+The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. You read the recipe, write the script, watch the raw footage, choose what to keep and write the cut plan. The `cirg video` command cuts, joins and exports exactly what the plan says. You never change the original videos. Posting a finished video is the job of `cirg-schedule-posts`, which you offer in Step 10 and which sends nothing until the editor says yes. One recipe per run. For the horizontal YouTube video (the full video), use `cirg-create-full-videos` instead; it reuses this skill's plan and footage notes.
 
 ## What each video gets
 
@@ -51,7 +51,7 @@ Ask one question per message, then stop and wait. Always ask with your question 
 
 | Mode | When | Do |
 | --- | --- | --- |
-| New video | A footage folder with `side/` and `top/`, no plan yet. | Steps 1 to 9. |
+| New video | A footage folder with `side/` and `top/`, no plan yet. | Steps 1 to 10. |
 | Edit | `projects/<recipe>/videos/cut-plan.json` exists and the editor wants a change. | Go to "Editing an existing video". Never run `plan` again. |
 
 If the editor gives a folder holding several recipes, ask which one to make first; the others wait for their own run.
@@ -110,14 +110,18 @@ Tell the editor:
 2. **Clips not used**: file name and why, one short reason each.
 3. **Description**: one or two sentences on what each video shows and its length.
 4. **The videos**: where each file is (and its version).
-5. **Caption for posting** (only when a reel was made): a recommended post caption: one hook line, the key ingredients or time, a call to action pointing to the website, and 3 to 5 hashtags.
-6. **Cover**: if `output/<recipe>/images/` holds the TikTok cover from the image skill, ask "Use the TikTok cover as the video's cover?"; on yes, give its path to upload as the cover (it never goes inside the video). Otherwise suggest the best moment for a cover as a time in the reel.
+
+The captions for posting are written by `cirg-schedule-posts` (brand voice, one per network, approved in chat), and a post's cover is a frame it picks from the hero shot: leave both out of this summary.
 
 ## Step 9. Get the videos approved
 
 Ask "Happy with the videos?" with options "Yes" (Recommended) and "I want to change something". On the second, go to "Editing an existing video". Repeat until the editor says yes.
 
 When the editor says yes, log it, once per video made: `npm run cirg:log -- add videos --title="<recipe name>" --type=<reel|story> --status=done --path=<the video file> --notes="<anything the editor should know, or leave out>"`. Use `--status="partly done"` if the editor stopped before approving, or `--status=failed` if it could not be made, with the reason in `--notes`. After "Editing an existing video", log again only for a video whose result changed. Never show the editor the command or its output; at most say "I added this to your log".
+
+## Step 10. Offer posting
+
+Right after the log lines of Step 9, offer to post what was just approved, once per run ("Editing an existing video" and its new approval do not ask again), following `references/handover.md` in `cirg-schedule-posts` for the readiness check, the question and the hand-over. Name the videos approved in this run: "the reel and the story", "the reel" or "the story" (leave out a video that is partly done or failed). Hand over the recipe and the `v-N` of each file `apply` made, for example "garlic-bread: the reel, version 2, and the story, version 1".
 
 ## Editing an existing video
 
