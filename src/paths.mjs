@@ -61,5 +61,20 @@ export const dropVersion = (dir) => fs.rmSync(dir, { recursive: true, force: tru
  * The file names inside a video version folder. A reel or story is `<recipe>-<type>.mp4` (the complete video, with its
  * sounds) and `<recipe>-<type>-wo-sounds.mp4` (no music, no voice-over). The full video stays `full.mp4`.
  */
-export const videoFile = (recipe, type) => (type === 'full' ? 'full.mp4' : `${recipe}-${type}.mp4`);
-export const videoWithoutSoundsFile = (recipe, type) => (type === 'full' ? null : `${recipe}-${type}-wo-sounds.mp4`);
+// The full video is the one special case: it has no video without sounds and keeps its own name.
+const FULL = 'full';
+export const videoFile = (recipe, type) => (type === FULL ? 'full.mp4' : `${recipe}-${type}.mp4`);
+export const videoWithoutSoundsFile = (recipe, type) => (type === FULL ? null : `${recipe}-${type}-wo-sounds.mp4`);
+
+/**
+ * The complete video inside a version folder, or null when it is not there. A version made before the complete video was
+ * named by recipe holds `<type>.mp4`, so that name is tried second.
+ */
+export function findCompleteVideo(versionDir, recipe, type) {
+  if (!versionDir) return null;
+  for (const name of [videoFile(recipe, type), `${type}.mp4`]) {
+    const file = path.join(versionDir, name);
+    if (fs.existsSync(file)) return file;
+  }
+  return null;
+}

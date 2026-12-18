@@ -265,3 +265,25 @@ test('an upgrade removes the old cirg-recipe-draft folder in every agent folder'
   assert.ok(!fs.existsSync(path.join(d, '.agents/skills/cirg-recipe-draft')));
   assert.ok(!fs.existsSync(path.join(d, '.windsurf/skills/cirg-recipe-draft')));
 });
+
+test('re-running init with another platform removes our skills from the folder it does not use, never the editor\'s own', () => {
+  const d = tmp();
+  installSkills(d, 'claude');
+  fs.mkdirSync(path.join(d, '.claude/skills/my-skill'), { recursive: true });
+  fs.writeFileSync(path.join(d, '.claude/skills/my-skill/SKILL.md'), 'mine');
+  const { targets, removed } = installSkills(d, 'codex');
+  assert.deepEqual(targets, ['.agents/skills']);
+  assert.deepEqual(removed, ['.claude/skills']);
+  assert.ok(fs.existsSync(path.join(d, '.agents/skills/cirg-setup/SKILL.md')));
+  assert.ok(!fs.existsSync(path.join(d, '.claude/skills/cirg-setup')), 'ours removed');
+  assert.ok(fs.existsSync(path.join(d, '.claude/skills/my-skill/SKILL.md')), "the editor's own skill stays");
+  // And back again: the folder left with only our skills is removed whole.
+  installSkills(d, 'claude');
+  fs.rmSync(path.join(d, '.claude/skills/my-skill'), { recursive: true });
+  installSkills(d, 'cursor');
+  assert.ok(!fs.existsSync(path.join(d, '.claude/skills')));
+  // Both platforms chosen: both folders stay.
+  const both = installSkills(d, 'claude,cursor');
+  assert.deepEqual(both.removed, []);
+  assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-setup')) && fs.existsSync(path.join(d, '.agents/skills/cirg-setup')));
+});

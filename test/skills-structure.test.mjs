@@ -78,11 +78,16 @@ test('cirg-assistant allows only the named read tools and never names a write to
 
 test('the short-video skill describes the complete video and the video without sounds, and asks for music before the render', () => {
   const text = fs.readFileSync(path.join(skillsDir, 'cirg-create-short-videos', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+  const refs = (f) => fs.readFileSync(path.join(skillsDir, 'cirg-create-short-videos', 'references', f), 'utf8').replace(/\r\n/g, '\n');
+  // the clip-sound fact lives in one place only
+  assert.match(refs('clip-sound.md'), /clips do carry their own sound/);
+  assert.doesNotMatch(text, /clips do carry their own sound/);
+  assert.doesNotMatch(fs.readFileSync(path.join(skillsDir, '..', 'GLOSSARY.md'), 'utf8'), /clips do carry their own sound|Checked: the raw clips/);
+  assert.match(refs('versions-and-files.md'), /<recipe slug>-reel-wo-sounds\.mp4/);
   for (const re of [
     /<recipe slug>-reel\.mp4/, /<recipe slug>-story\.mp4/, /<recipe slug>-reel-wo-sounds\.mp4/, /<recipe slug>-story-wo-sounds\.mp4/,
     /complete video/i, /video without sounds/i,
     /same render/i, /--in-place/,
-    /clips do carry their own sound/,
     /Posting uses the complete video, never the video without sounds/,
     /show each complete video in the chat session/,
   ]) assert.match(text, re);

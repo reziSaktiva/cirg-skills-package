@@ -6,7 +6,7 @@
 // "story" here is the video; the 1080x1920 story image role is never posted.
 import fs from 'node:fs';
 import path from 'node:path';
-import { outputPath, latestVersion, versions, unix, videoFile } from '../paths.mjs';
+import { outputPath, latestVersion, versions, unix, findCompleteVideo } from '../paths.mjs';
 
 export const OUTPUTS = {
   reel: { kind: 'video', folder: 'videos', ext: 'mp4', label: 'reel' },
@@ -30,10 +30,10 @@ export function findOutput(cwd, recipe, id, wanted) {
     dir = path.join(typeDir, `v-${wanted}`);
   } else dir = latestVersion(typeDir);
   if (!dir) return null;
-  let name = o.kind === 'video' ? videoFile(recipe, id) : `${id}.${o.ext}`;
-  if (o.kind === 'video' && !fs.existsSync(path.join(dir, name))) name = `${id}.${o.ext}`; // a version made before the complete video was named by recipe
-  const file = path.join(dir, name);
-  if (!fs.existsSync(file)) return null;
+  // A video is the complete one; a version made before it was named by recipe holds <id>.mp4 (findCompleteVideo tries both).
+  const file = o.kind === 'video' ? findCompleteVideo(dir, recipe, id) : path.join(dir, `${id}.${o.ext}`);
+  if (!file || !fs.existsSync(file)) return null;
+  const name = path.basename(file);
   const number = Number(path.basename(dir).slice(2));
   return { id, ...o, version: `v-${number}`, number, dir, file, rel: unix(path.relative(cwd, file)), name, bytes: fs.statSync(file).size };
 }

@@ -1,5 +1,5 @@
-// CI only: checks a work folder made the way editors make it (release file + init). Usage: node scripts/ci-install-check.mjs <folder>
-// Prints one line per check and exits 1 if any failed.
+// CI only: checks a work folder made the way editors make it (release file + init). Usage: node scripts/ci-install-check.mjs <folder> [agents]
+// The second argument is the list given to `init --agent` (default claude,codex,cursor). Prints one line per check and exits 1 if any failed.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -10,13 +10,17 @@ const dir = path.resolve(process.argv[2] ?? '.');
 const has = (f) => fs.existsSync(path.join(dir, f));
 const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
 const npm = (args) => spawnSync('npm', args, { cwd: dir, encoding: 'utf8', shell: process.platform === 'win32' });
+const agents = (process.argv[3] ?? 'claude,codex,cursor').split(',');
+const { skillDirsFor, SKILL_DIRS } = await import(pathToFileURL(path.join(dir, 'node_modules/cirg/src/commands/init.mjs')).href);
 const results = [];
 const check = (what, ok) => results.push([what, !!ok]);
 
 for (const skill of ['cirg-setup', 'cirg-keyword-research', 'cirg-create-recipe-draft', 'cirg-image-edit', 'cirg-create-short-videos', 'cirg-create-full-videos', 'cirg-schedule-posts']) {
-  check(`${skill} in .agents/skills and .claude/skills`, has(`.agents/skills/${skill}/SKILL.md`) && has(`.claude/skills/${skill}/SKILL.md`));
+  // Each skill is in the folder every chosen platform reads and in no other (ADR 0033).
+  const wanted = skillDirsFor(agents);
+  check(`${skill} only in ${wanted.join(' and ')}`, SKILL_DIRS.every((d) => has(`${d}/${skill}/SKILL.md`) === wanted.includes(d)));
 }
-check('AGENTS.md and CLAUDE.md', has('AGENTS.md') && has('CLAUDE.md'));
+check(agents.includes('claude') ? 'AGENTS.md and CLAUDE.md' : 'AGENTS.md (no CLAUDE.md without claude)', has('AGENTS.md') && has('CLAUDE.md') === agents.includes('claude'));
 check('Ahrefs MCP for claude, codex, cursor', has('.mcp.json') && has('.codex/config.toml') && has('.cursor/mcp.json'));
 check('.env is ignored by git', /^\/?\.env\s*$/m.test(fs.readFileSync(path.join(dir, '.gitignore'), 'utf8')));
 check('cirg scripts (doctor, update, auth)', ['cirg:doctor', 'cirg:update', 'cirg:auth'].every((s) => pkg.scripts?.[s]));

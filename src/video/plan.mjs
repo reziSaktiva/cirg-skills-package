@@ -45,14 +45,15 @@ export const keepsSound = (seg, output = {}) => (output.music === false ? seg.so
  */
 export const needsMusic = (name, o) => !OUTPUTS[name]?.onlyClipSound && o.music == null && (name === 'reel' || !o.voiceover);
 /**
- * Why the complete video of an output cannot be rendered yet, or null when it can. The complete reel needs music and the
+ * Why the complete video of an output cannot be rendered yet, or null when it can: `{ missing: 'voiceover' | 'music', reason }`
+ * (`reason` is the plain sentence to show; callers branch on `missing`). The complete reel needs music and the
  * complete story a voice-over (or `"voiceover": false` and music: the editor chose a story without one), unless the
  * editor chose to go without (`"music": false` on the reel). The full video and the video without sounds never wait.
  */
 export function completeBlocker(name, o) {
   if (OUTPUTS[name]?.onlyClipSound) return null;
-  if (name === 'story' && typeof o.voiceover !== 'string' && o.voiceover !== false) return 'the story has no voice-over yet (make one, or set "voiceover" to false if the editor wants none)';
-  if (needsMusic(name, o)) return `the ${name} has no music yet`;
+  if (name === 'story' && typeof o.voiceover !== 'string' && o.voiceover !== false) return { missing: 'voiceover', reason: 'the story has no voice-over yet (make one, or set "voiceover" to false if the editor wants none)' };
+  if (needsMusic(name, o)) return { missing: 'music', reason: `the ${name} has no music yet` };
   return null;
 }
 /** The voice-over file `cirg video voice` writes for an output: the story keeps the old name. */
