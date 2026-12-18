@@ -15,6 +15,16 @@ Six steps for one recipe, five of them things you ask your AI agent to do for Co
 
 First time here, or something is missing? Say **"set me up"**.
 
+## Not sure where a recipe is?
+
+Ask the assistant. It is installed for everyone, so there is nothing to set up or choose, and it only reads: it never posts, edits or changes anything.
+
+- "where is air-fryer-garlic-bread?" or "what's next for this recipe?": it lists the eight steps with `done`, `not started`, `by hand` (the cooked recipe and putting the images into the draft are yours) or `not tracked` (keyword research lives in Notion), says whether the article is live and what was already posted, then names the next step and asks before anything is done.
+- "how did we do this month?", "which posts did best?" or "how did this reel do?": how posts did on Buffer, against the period before. Needs Claude Code, Codex or Cursor with Buffer connected (say "connect buffer"). Posts with under 100 views or impressions show their counts only, and a short note under the answer says where the numbers are weak (TikTok numbers look unreliable, Buffer stops refreshing a post after about 30 days).
+- "find the <topic> article" or "how is the SEO of this article?": title, date, link and, with your WordPress login saved, the focus keyphrase and scores. If your account cannot read them, it says so and gives the public title and description.
+
+It saves an answer only if you say "save this" (to `output/insights/`). It sees this folder, the site and Buffer, not another editor's local work.
+
 ## Where your work lives
 
 Each recipe has one folder name, the focus keyword in lowercase with hyphens (like `air-fryer-garlic-bread`), used in three places:
