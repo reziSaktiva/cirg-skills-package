@@ -59,3 +59,8 @@ test('the assistant skill is read-only and says so, and names the limits editors
   // every reference the skill points at exists
   for (const m of text.matchAll(/references\/[\w.-]+\.md/g)) assert.ok(fs.existsSync(path.join(dir, m[0])), m[0]);
 });
+
+test('cirg-assistant explains the Buffer insights flow and its limits', () => {
+  const text = fs.readFileSync(path.join(skillsDir, 'cirg-assistant', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+  for (const re of [/assistant -- insights --found=projects\/insights\/insights-found\.json/, /last 30 days against the 30 days before/, /too few views to judge/, /output\/insights\/<date>-<topic>\.md/, /get_aggregated_post_metrics/, /Claude Code, Codex or Cursor/]) assert.match(text, re);
+});
