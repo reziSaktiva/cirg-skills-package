@@ -185,7 +185,7 @@ test('an unknown recipe is refused, a missing name too, and so is an unknown sub
   const d = workFolder();
   await assert.rejects(() => progress(d, { recipe: 'nope' }), /no recipe nope/i);
   await assert.rejects(() => assistant({ args: ['progress'], flags: {}, cwd: d }), /Usage/);
-  await assert.rejects(() => assistant({ args: ['bogus'], flags: {}, cwd: d }), /Usage: cirg assistant progress/);
+  await assert.rejects(() => assistant({ args: ['bogus'], flags: {}, cwd: d }), /Usage: cirg assistant .*progress/);
 });
 
 void readJson;

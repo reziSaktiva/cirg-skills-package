@@ -1,6 +1,6 @@
 ---
 name: cirg-assistant
-description: Answer a Cook It Real Good editor's questions about where a recipe is and what to do next, in plain words, without changing anything. Use when an editor asks "where is <recipe>", "what's next for <recipe>", "what step is this recipe at", or how far a recipe has got.
+description: Answer a Cook It Real Good editor's questions about where a recipe is and what to do next, in plain words, without changing anything. Use when an editor asks "where is <recipe>", "what's next for <recipe>", "what step is this recipe at", or how far a recipe has got; or to find an article on the site, read an article's SEO state, or list recent articles that score low.
 ---
 
 # CIRG Assistant
@@ -37,6 +37,15 @@ Steps 2 and 5 are done by hand on purpose: never say a skill is missing for them
 4. To see what Buffer shows posted for the article's link, and only when Buffer is connected (see below): read the posts with your Buffer read tools (`list_posts`, with the article's link in the search if it offers one), save them as `{ "posts": [ { "id", "service", "status", "dueAt" or "sentAt", "text" } ] }` in `projects/insights/progress-found.json` (overwrite it each time), and run the command again with `--found=projects/insights/progress-found.json`. It lists the posts whose text holds the article's link. Never match posts by a similar title.
 
 Another editor's local work is not visible here, only this folder and the two team-wide checks (the site, and Buffer).
+
+## Find an article and read its SEO state
+
+The agent never reads `.env`; `cirg` reads WordPress. The public site gives title, date, categories and link with no login. The editor's own saved login is used only for the Yoast reads (focus keyphrase and the three scores). Never call a WordPress write ability.
+
+- Find by topic words: `npm run cirg:assistant -- article find <topic words>`. Show title, date, categories and link.
+- One article's SEO: `npm run cirg:assistant -- article seo <slug>`. Show the focus keyphrase, the SEO, readability and inclusive-language scores, the SEO title and the meta description. If the answer says it could not read the keyphrase and scores (no login saved, or the account is not allowed), say so in one sentence, offer "connect wp" when no login is saved, and still give the public title and meta description. Never guess a score.
+- Numbers that disagree: the same answer carries `numbers`. When they differ ("7" in the title, "8" in the description), say so and propose the fix in one sentence; `cirg-create-recipe-draft` or the editor makes it, after a yes. Say nothing about numbers when they agree or there are none.
+- Recent articles that score low: `npm run cirg:assistant -- article low`. It covers the most recently changed posts (Yoast scores only the ten latest). Say plainly when scores could not be read.
 
 ## Buffer, and which agents have it
 
