@@ -8,7 +8,7 @@ import { readSteps } from '../workflow.mjs';
 import { articleSlug, findLiveArticle } from '../../posts/live-article.mjs';
 import { hasLink } from '../link.mjs';
 import { out } from '../../posts/print.mjs';
-import { readJsonFile } from '../../json.mjs';
+import { readFound } from '../found.mjs';
 import { projectPath, unix } from '../../paths.mjs';
 
 /** Where the agent saves what it read from Buffer for this question (the insights scratch area, ADR 0032). */
@@ -21,11 +21,7 @@ function buffer(cwd, flags, article) {
     return { read: false, note: `Buffer was not read. To see what Buffer shows posted for the article's link, read the posts with your Buffer tools, save them as { "posts": [ { "id", "service", "status", "dueAt" or "sentAt", "text" } ] } in a found file (${PROGRESS_FOUND}), and run this again with --found=<file>.` };
   }
   if (typeof flags.found !== 'string') throw new Error(`--found needs the path of the found file, written as --found=${PROGRESS_FOUND} (put -- before the flags: npm run cirg:assistant -- progress <recipe> --found=<file>)`);
-  const file = path.resolve(cwd, flags.found);
-  if (!fs.existsSync(file)) throw new Error(`The found file ${flags.found} does not exist. Read Buffer with your Buffer tools and save the posts there first.`);
-  let found;
-  try { found = readJsonFile(file); } catch { throw new Error(`The found file ${flags.found} is not valid JSON.`); }
-  if (!Array.isArray(found?.posts)) throw new Error(`The found file ${flags.found} has no "posts" list. Save the posts you read from Buffer as "posts".`);
+  const found = readFound(cwd, flags.found, { hint: 'Read Buffer with your Buffer tools and save the posts there first.', lists: ['posts'], listHint: 'Save the posts you read from Buffer as "posts".' });
   if (!article.url) return { read: true, posts: [], note: 'The article is not live (or the site could not be asked), so there is no link to look for in the posts.' };
   const posts = found.posts.filter((p) => hasLink(p?.text, article.url)).map((p) => ({
     id: p.id, service: p.service ?? null, status: p.status ?? null, when: p.sentAt ?? p.dueAt ?? null,

@@ -113,3 +113,57 @@ test('it writes nothing: no log row, no output file', async () => {
   await insights(d);
   assert.deepEqual(fs.readdirSync(d).sort(), ['projects']);
 });
+
+const kindsOf = (r) => r.json.dataNotes.map((n) => n.kind);
+
+test('no data note when no limit applies: recent posts, every metric the network leaves out is there, no channel totals', async () => {
+  const d = workFolder();
+  found(d, { ...base, channels: [], posts: [p('a', 'facebook', { impressions: 500, clicks: 5, reach: 400 })] });
+  assert.deepEqual((await insights(d)).json.dataNotes, []);
+});
+
+test('a genuine 0 on a metric the network reports is not a zero-metric note; a metric it leaves out is', async () => {
+  const d = workFolder();
+  found(d, { ...base, channels: [], posts: [p('a', 'facebook', { impressions: 500, clicks: 0, reach: 400 })] });
+  assert.deepEqual(kindsOf(await insights(d)), []);
+  found(d, { ...base, channels: [], posts: [p('a', 'facebook', { impressions: 500, clicks: 3 })] });
+  assert.deepEqual(kindsOf(await insights(d)), ['zero-metric']);
+});
+
+test('the visible-only note appears when channel totals are shown, not for a plain list of posts', async () => {
+  const d = workFolder();
+  found(d, { ...base, channels: [ch('facebook', { impressions: 1000, clicks: 1, reach: 800 })], posts: [] });
+  assert.deepEqual(kindsOf(await insights(d)), ['visible-only']);
+});
+
+test('the old-posts note also reads a post that only has a due date', async () => {
+  const d = workFolder();
+  found(d, { ...base, channels: [], posts: [{ id: 'a', service: 'facebook', status: 'scheduled', dueAt: '2026-10-01T00:00:00Z', text: 'x', metrics: { impressions: 500, clicks: 1, reach: 1 } }] });
+  assert.deepEqual(kindsOf(await insights(d)), ['old-posts']);
+});
+
+test('a network with no judged metric (YouTube) is not called "too few views"; it says there is no rate', async () => {
+  const d = workFolder();
+  found(d, { ...base, channels: [ch('youtube', { views: 5000, postCount: 2 })], posts: [p('y', 'youtube', { views: 5000 })] });
+  const r = await insights(d);
+  const c = r.json.channels[0];
+  assert.equal(c.judged, false);
+  assert.equal(c.tooFewViews, undefined);
+  assert.match(c.note, /no rate/);
+  const n = r.json.networks[0];
+  assert.deepEqual(n.tooFewViews, []);
+  assert.doesNotMatch(n.note, /too few/);
+  assert.doesNotMatch(r.json.summary, /too few/i);
+});
+
+test('TikTok is judged on views, unless reach is present, and 99/100 is the boundary', async () => {
+  const d = workFolder();
+  found(d, { ...base, channels: [ch('tiktok', { views: 99 }), ch('tiktok', { views: 100 }), ch('tiktok', { views: 5000, reach: 99 })], posts: [] });
+  assert.deepEqual((await insights(d)).json.channels.map((c) => c.judged), [false, true, false]);
+});
+
+test('a prior period of a different length is rejected', async () => {
+  const d = workFolder();
+  found(d, { ...base, prior: { from: '2026-11-01', to: '2026-11-17' }, channels: [], posts: [] });
+  await assert.rejects(insights(d), /not the same length/);
+});
