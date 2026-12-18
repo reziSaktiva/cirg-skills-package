@@ -44,6 +44,18 @@ export const keepsSound = (seg, output = {}) => (output.music === false ? seg.so
  * changed only when the editor asks. A video without a voice-over needs music, unless the editor said no music (reel).
  */
 export const needsMusic = (name, o) => !OUTPUTS[name]?.onlyClipSound && o.music == null && (name === 'reel' || !o.voiceover);
+/**
+ * Why the complete video of an output cannot be rendered yet, or null when it can: `{ missing: 'voiceover' | 'music', reason }`
+ * (`reason` is the plain sentence to show; callers branch on `missing`). The complete reel needs music and the
+ * complete story a voice-over (or `"voiceover": false` and music: the editor chose a story without one), unless the
+ * editor chose to go without (`"music": false` on the reel). The full video and the video without sounds never wait.
+ */
+export function completeBlocker(name, o) {
+  if (OUTPUTS[name]?.onlyClipSound) return null;
+  if (name === 'story' && typeof o.voiceover !== 'string' && o.voiceover !== false) return { missing: 'voiceover', reason: 'the story has no voice-over yet (make one, or set "voiceover" to false if the editor wants none)' };
+  if (needsMusic(name, o)) return { missing: 'music', reason: `the ${name} has no music yet` };
+  return null;
+}
 /** The voice-over file `cirg video voice` writes for an output: the story keeps the old name. */
 export const voiceoverName = (name, tool) => (name === 'story' ? `voiceover-${tool}.mp3` : `voiceover-${name}-${tool}.mp3`);
 /** How long each half of a swipe lasts: the old part leaves over its last SWIPE_SECONDS, the new one arrives over its first. */
@@ -198,8 +210,8 @@ export function validatePlan(plan, only = null) {
       if (x.volume !== undefined && (!num(x.volume) || x.volume < 0 || x.volume > 2)) problems.push(`${at}: volume must be between 0 and 2 (default 1).`);
     });
     if (o.script !== undefined && o.script !== null && typeof o.script !== 'string') problems.push(`${name}: script is the approved voice-over text, as one string.`);
-    if (o.voiceover !== undefined && o.voiceover !== null && (typeof o.voiceover !== 'string' || !VOICEOVER_FILE.test(o.voiceover))) {
-      problems.push(`${name}: voiceover must be the file name of the voice-over in the footage folder, like voiceover.m4a.`);
+    if (o.voiceover !== undefined && o.voiceover !== null && o.voiceover !== false && (typeof o.voiceover !== 'string' || !VOICEOVER_FILE.test(o.voiceover))) {
+      problems.push(`${name}: voiceover must be the file name of the voice-over in the footage folder, like voiceover.m4a (or false for none).`);
     }
     if (OUTPUTS[name].onlyClipSound) {
       if ((o.captions ?? []).length) problems.push(`${name}: the ${name} video has no captions in version one. Remove "captions".`);

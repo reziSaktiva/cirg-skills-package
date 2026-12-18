@@ -272,6 +272,75 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
 }
 
 /**
+ * Writes one finished file from the joined parts: draws the logo and captions, adds the sound track the output `o` asks for,
+ * and checks the result against the frame (length and size). `job`: { plan, name, sourceRoot, tmp, seconds, joined, frame }.
+ */
+async function finishVideo({ plan, name, sourceRoot, tmp, seconds, joined, frame, fonts }, outFile, o) {
+  const audio = await buildAudio({ ...plan, outputs: { ...plan.outputs, [name]: o } }, name, sourceRoot, tmp, seconds);
+  const captions = o.captions ?? [];
+  const args = ['-y', '-i', joined];
+  const graph = [];
+  let v = '0:v';
+  let inputs = 1;
+  if (frame.logo !== false) {
+    const logo = await renderLogo(frame);
+    fs.writeFileSync(path.join(tmp, 'logo.png'), logo.png);
+    args.push('-i', path.join(tmp, 'logo.png'));
+    graph.push(`[${v}][${inputs}:v]overlay=${logo.left}:${logo.top}[logo]`);
+    v = 'logo';
+    inputs++;
+  }
+  for (const [i, c] of captions.entries()) {
+    if (c.style === 'clock') {
+      // An animated icon: one picture per frame, shifted to its start time, shown only while it lasts.
+      const clock = await renderClock(c.end - c.start, frame);
+      const dir = path.join(tmp, `clock-${i}`);
+      fs.mkdirSync(dir, { recursive: true });
+      clock.frames.forEach((png, k) => fs.writeFileSync(path.join(dir, `f-${String(k).padStart(4, '0')}.png`), png));
+      args.push('-framerate', rateOf(frame), '-start_number', '0', '-i', path.join(dir, 'f-%04d.png'));
+      graph.push(`[${inputs}:v]format=rgba,setpts=PTS+${c.start}/TB[k${i}]`);
+      graph.push(`[${v}][k${i}]overlay=${clock.left}:${clock.top}:eof_action=pass:enable='between(t,${c.start},${c.end})'[v${i}]`);
+      v = `v${i}`;
+      inputs++;
+      continue;
+    }
+    const img = await renderCaption(c, fonts, frame);
+    const file = path.join(tmp, `caption-${i}.png`);
+    fs.writeFileSync(file, img.png);
+    const on = `enable='between(t,${c.start},${c.end})'`;
+    if (c.effect === 'zoom-out') {
+      // Starts ZOOM_OUT.from times its size and eases down to it over ZOOM_OUT.seconds, centred on its place.
+      const z = `(1+${ZOOM_OUT.from - 1}*pow(max(0,1-t/${ZOOM_OUT.seconds}),2))`;
+      args.push('-loop', '1', '-framerate', rateOf(frame), '-t', String(c.end - c.start), '-i', file);
+      graph.push(`[${inputs}:v]format=rgba,scale=w='trunc(iw*${z}/2)*2':h='trunc(ih*${z}/2)*2':eval=frame,setpts=PTS+${c.start}/TB[z${i}]`);
+      graph.push(`[${v}][z${i}]overlay=x='${img.left + img.width / 2}-w/2':y='${img.top + img.height / 2}-h/2':eval=frame:${on}[v${i}]`);
+    } else {
+      args.push('-i', file);
+      graph.push(`[${v}][${inputs}:v]overlay=${img.left}:${img.top}:${on}[v${i}]`);
+    }
+    v = `v${i}`;
+    inputs++;
+  }
+  if (audio) args.push('-i', audio);
+  // Nothing is drawn on the picture (full video: no logo, no captions): the joined parts are used as they are.
+  if (graph.length) args.push('-filter_complex', graph.join(';'), '-map', `[${v}]`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', rateOf(frame));
+  else args.push('-map', '0:v', '-c:v', 'copy');
+  if (audio) args.push('-map', `${inputs}:a`, '-c:a', 'copy', '-shortest');
+  args.push('-t', String(seconds), '-movflags', '+faststart', outFile);
+  const f = await runFfmpeg(args);
+  if (f.code !== 0) throw new Error(`ffmpeg failed adding the logo, captions or sound to ${name}: ${tail(f)}`);
+  const made = await probe(outFile);
+  if (made.duration > OUTPUTS[name].maxSeconds + 0.02) {
+    fs.rmSync(outFile, { force: true });
+    throw new Error(`${name} came out ${made.duration}s, over the ${OUTPUTS[name].maxSeconds}s limit. Shorten some segments in the plan.`);
+  }
+  if (made.width !== frame.width || made.height !== frame.height) {
+    fs.rmSync(outFile, { force: true });
+    throw new Error(`${name} came out ${made.width}x${made.height}, not the planned ${frame.width}x${frame.height}.`);
+  }
+}
+
+/**
  * Renders one output (reel or story) from its segments. Returns { file, segments, steadied }: the written file, the
  * segments as cut (a shaky one may have moved to a steadier stretch of its clip, same length), and one report per
  * steadied part ({ segment, file, subject, why, before, after, zoom, tries, moved?, steady }; before and after are
@@ -279,7 +348,7 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
  * there (part-001.mp4, ...), for the version's assets. `fonts`: the caption fonts from captionFonts() (default: the
  * bundled font).
  */
-export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir = null, fonts } = {}) {
+export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir = null, fonts, withoutSoundsFile = null } = {}) {
   const frame = OUTPUTS[name];
   const o0 = plan.outputs[name];
   const segs = o0.segments.map((s) => ({ ...s }));
@@ -306,79 +375,22 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
     }
     const list = path.join(tmp, 'list.txt');
     fs.writeFileSync(list, parts.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'));
-    fs.mkdirSync(path.dirname(outFile), { recursive: true });
     const joined = path.join(tmp, 'joined.mp4');
     const r = await runFfmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', joined]);
     if (r.code !== 0) throw new Error(`ffmpeg failed joining ${name}: ${tail(r)}`);
     const seconds = Math.round((segs.reduce((t, s) => t + segmentFrames(s, frame), 0) / frame.fps) * 1000) / 1000;
 
-    const audio = await buildAudio({ ...plan, outputs: { ...plan.outputs, [name]: o } }, name, sourceRoot, tmp, seconds);
-    const captions = o.captions ?? [];
-    const args = ['-y', '-i', joined];
-    const graph = [];
-    let v = '0:v';
-    let inputs = 1;
-    if (frame.logo !== false) {
-      const logo = await renderLogo(frame);
-      fs.writeFileSync(path.join(tmp, 'logo.png'), logo.png);
-      args.push('-i', path.join(tmp, 'logo.png'));
-      graph.push(`[${v}][${inputs}:v]overlay=${logo.left}:${logo.top}[logo]`);
-      v = 'logo';
-      inputs++;
-    }
-    for (const [i, c] of captions.entries()) {
-      if (c.style === 'clock') {
-        // An animated icon: one picture per frame, shifted to its start time, shown only while it lasts.
-        const clock = await renderClock(c.end - c.start, frame);
-        const dir = path.join(tmp, `clock-${i}`);
-        fs.mkdirSync(dir);
-        clock.frames.forEach((png, k) => fs.writeFileSync(path.join(dir, `f-${String(k).padStart(4, '0')}.png`), png));
-        args.push('-framerate', rateOf(frame), '-start_number', '0', '-i', path.join(dir, 'f-%04d.png'));
-        graph.push(`[${inputs}:v]format=rgba,setpts=PTS+${c.start}/TB[k${i}]`);
-        graph.push(`[${v}][k${i}]overlay=${clock.left}:${clock.top}:eof_action=pass:enable='between(t,${c.start},${c.end})'[v${i}]`);
-        v = `v${i}`;
-        inputs++;
-        continue;
-      }
-      const img = await renderCaption(c, fonts, frame);
-      const file = path.join(tmp, `caption-${i}.png`);
-      fs.writeFileSync(file, img.png);
-      const on = `enable='between(t,${c.start},${c.end})'`;
-      if (c.effect === 'zoom-out') {
-        // Starts ZOOM_OUT.from times its size and eases down to it over ZOOM_OUT.seconds, centred on its place.
-        const z = `(1+${ZOOM_OUT.from - 1}*pow(max(0,1-t/${ZOOM_OUT.seconds}),2))`;
-        args.push('-loop', '1', '-framerate', rateOf(frame), '-t', String(c.end - c.start), '-i', file);
-        graph.push(`[${inputs}:v]format=rgba,scale=w='trunc(iw*${z}/2)*2':h='trunc(ih*${z}/2)*2':eval=frame,setpts=PTS+${c.start}/TB[z${i}]`);
-        graph.push(`[${v}][z${i}]overlay=x='${img.left + img.width / 2}-w/2':y='${img.top + img.height / 2}-h/2':eval=frame:${on}[v${i}]`);
-      } else {
-        args.push('-i', file);
-        graph.push(`[${v}][${inputs}:v]overlay=${img.left}:${img.top}:${on}[v${i}]`);
-      }
-      v = `v${i}`;
-      inputs++;
-    }
-    if (audio) args.push('-i', audio);
-    // Nothing is drawn on the picture (full video: no logo, no captions): the joined parts are used as they are.
-    if (graph.length) args.push('-filter_complex', graph.join(';'), '-map', `[${v}]`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', rateOf(frame));
-    else args.push('-map', '0:v', '-c:v', 'copy');
-    if (audio) args.push('-map', `${inputs}:a`, '-c:a', 'copy', '-shortest');
-    args.push('-t', String(seconds), '-movflags', '+faststart', outFile);
-    const f = await runFfmpeg(args);
-    if (f.code !== 0) throw new Error(`ffmpeg failed adding the logo, captions or sound to ${name}: ${tail(f)}`);
-    const made = await probe(outFile);
-    if (made.duration > OUTPUTS[name].maxSeconds + 0.02) {
-      fs.rmSync(outFile, { force: true });
-      throw new Error(`${name} came out ${made.duration}s, over the ${OUTPUTS[name].maxSeconds}s limit. Shorten some segments in the plan.`);
-    }
-    if (made.width !== frame.width || made.height !== frame.height) {
-      fs.rmSync(outFile, { force: true });
-      throw new Error(`${name} came out ${made.width}x${made.height}, not the planned ${frame.width}x${frame.height}.`);
-    }
+    // One picture, up to two sound tracks: the complete video, and the video without sounds (no music, no voice-over, no
+    // sound effects; clip sound stays as the plan has it).
+    const job = { plan, name, sourceRoot, tmp, seconds, joined, frame, fonts };
+    fs.mkdirSync(path.dirname(outFile ?? withoutSoundsFile), { recursive: true });
+    if (outFile) await finishVideo(job, outFile, o);
+    if (withoutSoundsFile) await finishVideo(job, withoutSoundsFile, { ...o, music: o.music === false ? false : null, voiceover: null, sfx: [] });
     if (clipsDir) {
       fs.mkdirSync(clipsDir, { recursive: true });
       parts.forEach((p, i) => fs.copyFileSync(p, path.join(clipsDir, `part-${String(i + 1).padStart(3, '0')}.mp4`)));
     }
-    return { file: outFile, segments: segs, steadied };
+    return { file: outFile, withoutSoundsFile, segments: segs, steadied };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
