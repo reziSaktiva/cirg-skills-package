@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PURPOSE_NAMES, ROLE_NAMES } from '../images/roles.mjs';
 import { latestImage, imageTypeDir } from './images.mjs';
-import { unix } from '../paths.mjs';
+import { unix, logFile } from '../paths.mjs';
 
 // One log file per skill: logs/<skill>/log.md, one table row per run (per image or video for those two).
 // The code writes the rows so every run looks the same; the skill only passes the facts.
@@ -20,7 +20,6 @@ export function columns(skill) {
 const cell = (v) => String(v ?? '').replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim();
 const pad = (n) => String(n).padStart(2, '0');
 
-export const logFile = (cwd, skill) => path.join(cwd, 'logs', skill, 'log.md');
 
 export function header(skill) {
   const cols = columns(skill);
