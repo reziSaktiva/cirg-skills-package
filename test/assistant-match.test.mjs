@@ -88,8 +88,45 @@ test('one block per network with its own metrics; totals only for metrics every 
   assert.equal(n.instagram.totals.shares, undefined, 'one Instagram post did not report shares');
   assert.equal(n.facebook.totals.clicks, 30);
   assert.equal(n.facebook.totals.views, undefined);
-  assert.equal(r.json.totals.reach, 750, 'reach is reported by every matched post');
-  assert.equal(r.json.totals.clicks, undefined, 'Instagram does not report clicks');
+  assert.deepEqual(r.json.totals, { postCount: 3 }, 'reach and views mean different things per network, so only the count is added across networks');
+});
+
+test('across networks only metrics that mean the same everywhere are added', async () => {
+  const d = workFolder();
+  found(d, [p('i', 'instagram', { views: 600, reach: 300, reactions: 5, comments: 1 }, URL_), p('f', 'facebook', { impressions: 700, reactions: 7, comments: 2 }, URL_)]);
+  const r = await match(d);
+  assert.deepEqual(r.json.totals, { postCount: 2, reactions: 12, comments: 3 });
+});
+
+test('two posts of 60 impressions: each post is too few on its own, the network total of 120 is judged by the same rule as insights', async () => {
+  const d = workFolder();
+  found(d, [p('f-1', 'facebook', { impressions: 60, clicks: 3, reactions: 3 }, URL_), p('f-2', 'facebook', { impressions: 60, clicks: 3, reactions: 3 }, URL_)]);
+  const n = (await match(d)).json.networks[0];
+  assert.deepEqual(n.posts.map((x) => x.judged), [false, false]);
+  assert.equal(n.postsJudged, 0);
+  assert.equal(n.judged, true);
+  assert.equal(n.rate, 10);
+});
+
+test('a network total under 100 is not judged; 100 is (the same boundary as insights)', async () => {
+  for (const [a, b, judged] of [[49, 50, false], [50, 50, true]]) {
+    const d = workFolder();
+    found(d, [p('f-1', 'facebook', { impressions: a }, URL_), p('f-2', 'facebook', { impressions: b }, URL_)]);
+    const n = (await match(d)).json.networks[0];
+    assert.equal(n.judged, judged);
+    if (!judged) { assert.equal(n.rate, null); assert.equal(n.note, 'too few views to judge'); }
+  }
+});
+
+test('a network with no judged metric (YouTube) is not called "too few views"', async () => {
+  const d = workFolder();
+  found(d, [p('y', 'youtube', { views: 5000 }, URL_)]);
+  const r = await match(d);
+  const n = r.json.networks[0];
+  assert.equal(n.judged, false);
+  assert.match(n.note, /no rate/);
+  assert.equal(n.posts[0].tooFewViews, undefined);
+  assert.match(n.posts[0].note, /no rate/);
 });
 
 test('under 100 reach or impressions: raw counts with "too few views to judge", no rate', async () => {

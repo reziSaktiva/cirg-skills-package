@@ -189,3 +189,40 @@ test('an unknown recipe is refused, a missing name too, and so is an unknown sub
 });
 
 void readJson;
+
+test('drafts in Buffer that were never scheduled are not posted: step 6 stays not started, the draft shows, next is scheduling', async () => {
+  const d = workFolder();
+  write(d, `projects/${RECIPE}/draft/draft.json`, JSON.stringify({}));
+  await allImages(d);
+  record(d, 'pinterest', 'images', 1, [post('pinterest-pin', 'draft')]);
+  record(d, 'instagram-post', 'images', 1, [post('instagram-post', 'draft')]);
+  const r = await progress(d);
+  assert.equal(statuses(r.json)[6], 'not started');
+  assert.match(r.json.steps[5].detail, /Pinterest pin.*waiting as a draft/);
+  assert.match(r.json.steps[5].detail, /0 of 2 posted/);
+  assert.deepEqual([r.json.next.n, r.json.next.skill], [6, 'cirg-schedule-posts']);
+});
+
+test('a step with one of two outputs posted says how many are posted', async () => {
+  const d = workFolder();
+  await allImages(d);
+  record(d, 'pinterest', 'images', 1, [post('pinterest-pin', 'scheduled')]);
+  record(d, 'instagram-post', 'images', 1, [post('instagram-post', 'draft')]);
+  const s = (await progress(d)).json.steps[5];
+  assert.equal(s.status, 'not started');
+  assert.match(s.detail, /1 of 2 posted/);
+  assert.match(s.detail, /Instagram post.*waiting as a draft/);
+});
+
+test('a video step with every output only a draft is not done and next is scheduling it', async () => {
+  const d = workFolder();
+  write(d, `projects/${RECIPE}/draft/draft.json`, JSON.stringify({}));
+  await allImages(d);
+  record(d, 'pinterest', 'images', 1, [post('p', 'sent')]);
+  record(d, 'instagram-post', 'images', 1, [post('i', 'sent')]);
+  record(d, 'reel', 'videos', 1, [post('instagram-reel', 'draft')]);
+  record(d, 'story', 'videos', 1, [post('instagram-story', 'draft')]);
+  const r = await progress(d);
+  assert.equal(statuses(r.json)[7], 'not started');
+  assert.deepEqual([r.json.next.n, r.json.next.skill], [7, 'cirg-schedule-posts']);
+});

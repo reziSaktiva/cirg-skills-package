@@ -29,6 +29,10 @@ Usage:
                                           Read-only: where a recipe is in the eight-step recipe workflow, what comes next, whether its article is live and what Buffer shows posted for its link (from a found file)
   cirg assistant insights --found=<file>
                                           Read-only: totals per channel against the prior period, best posts per network and the "too few views to judge" rule, from a found file of what Buffer showed
+  cirg assistant match <recipe> --found=<file> [--link=<url>]
+                                          Read-only: how a recipe or its article did across networks, posts matched by post record or the article's link, from a found file
+  cirg assistant article find <topic words> | seo <slug> | low
+                                          Read-only: find an article on the site, read its SEO state (keyphrase, scores, numbers that disagree), or list recent articles that score low
   cirg log add <skill> --title=... --status=... --path=...   Add a row to logs/<skill>/log.md
   cirg log images <projects/recipe>                          Log every image of a recipe, one row each
   cirg wp validate | create-draft <file>   Check a draft file, then save it to WordPress as a draft

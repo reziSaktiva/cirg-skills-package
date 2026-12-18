@@ -5,8 +5,7 @@ import path from 'node:path';
 import { ROLE_NAMES } from '../images/roles.mjs';
 import { OUTPUTS } from '../posts/outputs.mjs';
 import { recipePosts } from '../posts/history.mjs';
-import { draftFile, outputPath, versions } from '../paths.mjs';
-import { logFile } from '../commands/log.mjs';
+import { draftFile, logFile, outputPath, versions } from '../paths.mjs';
 
 export const SKILL = {
   draft: 'cirg-create-recipe-draft', images: 'cirg-image-edit', post: 'cirg-schedule-posts',
@@ -29,18 +28,22 @@ function draftState(cwd, recipe) {
   return null;
 }
 
+/** A post counts as posted once it is scheduled or sent; a bare draft in Buffer still waits for scheduling. */
+const isPosted = (p) => p.status === 'scheduled' || p.status === 'sent';
 const stateOf = (p) => (p.status === 'scheduled' ? `scheduled${p.scheduledAt ? ` for ${p.scheduledAt}` : ''}` : p.status === 'sent' ? 'sent' : 'waiting as a draft');
 
-/** For a list of outputs: whether each was made, and its posts that did not end in an error. */
+/** For a list of outputs: whether each was made, its posts that did not end in an error, and whether each is posted (not a bare draft). */
 function postsOf(cwd, recipe, ids, recorded) {
   const rows = ids.map((id) => {
     const posts = recorded.filter((p) => p.output === id && p.status !== 'error');
-    return { id, label: OUTPUTS[id].label, made: madeOutput(cwd, recipe, id), posts };
+    return { id, label: OUTPUTS[id].label, made: madeOutput(cwd, recipe, id), posts, posted: posts.some(isPosted) };
   });
-  const detail = rows.map((r) => (r.posts.length
+  const lines = rows.map((r) => (r.posts.length
     ? `${r.label}: ${r.posts.map((p) => `${p.network ?? 'post'} ${stateOf(p)}`).join(', ')}`
     : `${r.label}: ${r.made ? 'not posted' : 'not made'}`)).join('; ');
-  return { rows, done: rows.every((r) => r.posts.length > 0), detail };
+  const count = rows.filter((r) => r.posted).length;
+  const done = count === rows.length;
+  return { rows, done, detail: done ? lines : `${count} of ${rows.length} posted; ${lines}` };
 }
 
 /**
@@ -73,7 +76,7 @@ export function readSteps(cwd, recipe) {
   if (todo) {
     // A made video waits for posting; a video not made yet waits for its video skill. Posting is one skill for every step.
     const videoStep = { 7: shortPosts, 8: fullPosts }[todo.n];
-    const skill = todo.n === 6 ? SKILL.post : videoStep ? (videoStep.rows.every((r) => r.made) ? SKILL.post : todo.skill) : todo.skill;
+    const skill = todo.n === 6 ? SKILL.post : videoStep ? (videoStep.rows.every((r) => r.made || r.posts.length) ? SKILL.post : todo.skill) : todo.skill;
     const posting = skill === SKILL.post && todo.n > 6;
     next = { n: todo.n, name: todo.name, skill, say: `Say yes and I will use ${skill} for step ${todo.n} (${todo.name.toLowerCase()}${posting ? ', posting it' : ''}).` };
   }

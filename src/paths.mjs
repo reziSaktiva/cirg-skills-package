@@ -24,6 +24,8 @@ export const outputPath = (recipe, ...parts) => path.join(OUTPUT, recipe, ...par
 
 export const KEYWORD_RUNS = path.join(PROJECTS, 'keyword-research');
 export const KEYWORD_INDEX = path.join(OUTPUT, 'keywords-research.md');
+/** The log of a skill: logs/<skill>/log.md under the work folder. */
+export const logFile = (cwd, skill) => path.join(cwd, 'logs', skill, 'log.md');
 export const draftFile = (recipe) => projectPath(recipe, 'draft', 'draft.json');
 
 const VERSION = /^v-(\d+)$/;
