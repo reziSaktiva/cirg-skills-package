@@ -27,6 +27,8 @@ If it starts with `READY`: skip to Step 5. If it ends with `Update available`, o
 
 ## Step 3. Credentials
 
+Right after the jobs are chosen (Step 1), check each service they need and connect what is missing. For each chosen job run `npm run cirg:check <skill>` (or read the doctor output above) and list the services that are not connected. Offer only services the chosen jobs use: a service no chosen job uses is never offered (recipe drafts only: no Buffer sign-in). Then go one service at a time: say which one and why, connect it, re-check it and confirm it is ready before the next. A missing MCP sign-in (Buffer, Notion) is done in the agent's own MCP menu (authenticate there, then click Allow in the browser); a missing key goes through the keys form below, never in chat. If the editor's tool cannot use Buffer's server, tell them that only Claude Code, Codex or Cursor can post.
+
 Collect the accounts that are not connected or are rejected from the doctor output (only chosen skills are listed, so only their accounts come up). They all go in one form; the editor fills the ones they have and leaves the others for later.
 
 First tell them what they need for the services in this run:

@@ -120,3 +120,18 @@ test('the full video skill shows the finished video (or a clickable path) before
   assert.ok(show >= 0 && ask > show, 'a "Show the finished video" step must come before the approval question');
   assert.match(t, /clickable path/i);
 });
+
+test('the setup guide and the setup skill add a sign-in and key step after the jobs are chosen', () => {
+  const root = path.join(skillsDir, '..');
+  const guide = fs.readFileSync(path.join(root, 'guides', 'AGENT-SETUP.md'), 'utf8').replace(/\r\n/g, '\n');
+  const skill = fs.readFileSync(path.join(skillsDir, 'cirg-setup', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+  for (const [name, text] of [['AGENT-SETUP.md', guide], ['cirg-setup', skill]]) {
+    assert.match(text, /one service at a time/i, `${name}: one at a time`);
+    assert.match(text, /re-?check/i, `${name}: re-check after each`);
+    assert.match(text, /MCP menu/i, `${name}: MCP sign-in is done in the agent's MCP menu`);
+    assert.match(text, /only (?:the )?services? the chosen jobs use|not offer[^\n]*(?:no chosen job|chosen jobs)/i, `${name}: only chosen jobs' services`);
+    assert.match(text, /cirg:check/, `${name}: runs the readiness check per chosen job`);
+    assert.match(text, /Claude Code, Codex or Cursor[^\n]*(?:can post|can use Buffer)|(?:can post|can use Buffer)[^\n]*Claude Code, Codex or Cursor/i, `${name}: names the tools that can post`);
+  }
+  assert.match(guide, /^## Step 5\. Sign in and add keys/m);
+});
