@@ -91,3 +91,32 @@ test('the short-video skill describes the complete video and the video without s
   assert.ok(text.indexOf('show each complete video in the chat session') < text.indexOf('ask "Happy with the videos?"'));
   assert.doesNotMatch(text, /output\/<recipe>\/videos\/<reel\|story>\/v-N\/<reel\|story>\.mp4/);
 });
+
+// Show before approval (#155): the editor sees a result in its finished form before being asked to approve it.
+const repoRoot = path.join(skillsDir, '..');
+const readText = (...p) => fs.readFileSync(path.join(repoRoot, ...p), 'utf8').replace(/\r\n/g, '\n');
+
+test('the shared agent instructions say never to ask for approval of something the editor has not seen or heard', () => {
+  assert.match(readText('templates', 'AGENTS.md'), /never ask .*approv.* not (seen|heard).* finished form/i);
+});
+
+test('the recipe draft skill shows the whole assembled draft before the WordPress question', () => {
+  const t = readText('skills', 'cirg-create-recipe-draft', 'SKILL.md');
+  const show = t.search(/Show the assembled draft/i);
+  const ask = t.indexOf('Do you want me to create this as a draft on WordPress?');
+  assert.ok(show >= 0 && ask > show, 'a "Show the assembled draft" step must come before the WordPress question');
+});
+
+test('the recipe draft skill shows the edit link after creation and says it is not published', () => {
+  const t = readText('skills', 'cirg-create-recipe-draft', 'SKILL.md');
+  assert.match(t, /edit link/i);
+  assert.match(t, /not published/i);
+});
+
+test('the full video skill shows the finished video (or a clickable path) before "Happy with the full video?"', () => {
+  const t = readText('skills', 'cirg-create-full-videos', 'SKILL.md');
+  const show = t.search(/Show the finished video/i);
+  const ask = t.indexOf('Ask "Happy with the full video?"');
+  assert.ok(show >= 0 && ask > show, 'a "Show the finished video" step must come before the approval question');
+  assert.match(t, /clickable path/i);
+});

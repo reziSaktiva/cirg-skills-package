@@ -69,6 +69,8 @@ Tell the editor: the **clips used** in order (file, view), the **clips not used*
 
 ## Step 7. Get the video approved
 
+Show the finished video: play it in the chat session. If you cannot show a video there, give a clickable path to the saved file. Do not ask before the editor has seen it.
+
 Ask "Happy with the full video?" with options "Yes" (Recommended) and "I want to change something". On the second, go to "Editing an existing video". Repeat until yes.
 
 On yes, log it: `npm run cirg:log -- add videos --title="<recipe name>" --type=full --status=done --path=<the video file> --notes="<anything the editor should know, or leave out>"`. Use `--status="partly done"` if the editor stopped before approving. Never show the editor the command; at most say "I added this to your log".

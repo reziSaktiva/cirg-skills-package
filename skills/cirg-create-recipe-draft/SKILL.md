@@ -138,9 +138,11 @@ When every part is approved, re-read the JSON once against the approved parts, t
 
 ## Step 8. Optional WordPress draft
 
-Ask: "Do you want me to create this as a draft on WordPress?" ("Yes, create the draft" / "No, not now").
+Show the assembled draft: before asking, show the whole assembled draft in chat once (title, story, sections, FAQ, links, SEO fields), not only the parts reviewed in Step 6.
 
-- **Yes:** run `npm run cirg:wp create-draft projects/<recipe>/draft/draft.json`. It saves the article, title, slug, meta description, categories and tags, and tries the focus keyphrase.
+Then ask: "Do you want me to create this as a draft on WordPress?" ("Yes, create the draft" / "No, not now").
+
+- **Yes:** run `npm run cirg:wp create-draft projects/<recipe>/draft/draft.json`. It saves the article, title, slug, meta description, categories and tags, and tries the focus keyphrase. After it succeeds, show the WordPress edit link and say it is a draft and not published.
   - Slug already exists: offer a variant title and a new slug.
   - Any other error: tell the editor in one sentence that the site needs the site admin's help, quote the error text, and stop. Do not retry with changed content.
   - Site not ready for drafts: "The website is not ready for automatic drafts yet. Please ask whoever manages the website to install the draft plugin, then try again." Stop.

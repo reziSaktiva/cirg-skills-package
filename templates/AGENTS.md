@@ -30,6 +30,10 @@ Skills are in `.agents/skills` (and the same copy in `.claude/skills` for Claude
 
 Guides for the editor are in `guides/` (start with `guides/START-HERE.md`).
 
+## Show before approval
+
+Never ask for approval of something the editor has not seen or heard in its finished form (a script, a voice-over, a video, a draft). Show it in the chat first; if you cannot show a file there, give a clickable path to it.
+
 ## Asking questions
 
 When you need a choice, use your question tool with clickable options instead of asking for typed answers. Run commands yourself when you can; otherwise give each command in its own fenced `bash` block.
