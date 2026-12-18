@@ -45,3 +45,17 @@ test('the posts skill has its Posting heading, on a line of its own, after the f
   assert.ok(text.indexOf('\n## Posting\n') > text.indexOf('## When it fails'));
   for (const row of ['The account is not the team\'s', 'You cannot reach any account', 'A later upload says the permission is missing']) assert.ok(text.includes(`| ${row}`), row);
 });
+
+test('the assistant skill is read-only and says so, and names the limits editors meet', () => {
+  const dir = path.join(skillsDir, 'cirg-assistant');
+  const text = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(text, /^---\nname: cirg-assistant\ndescription: .+\n---\n/);
+  assert.match(text, /read-only/i);
+  assert.match(text, /never writes a log row/i);
+  assert.match(text, /only when (the editor )?asks/i);
+  assert.match(text, /Claude Code, Codex (and|or) Cursor/);
+  assert.match(text, /npm run cirg:assistant -- progress/);
+  for (const forbidden of ['create_post', 'edit_post', 'delete_post']) assert.match(text, new RegExp(`never[^\\n]*${forbidden}`, 'i'));
+  // every reference the skill points at exists
+  for (const m of text.matchAll(/references\/[\w.-]+\.md/g)) assert.ok(fs.existsSync(path.join(dir, m[0])), m[0]);
+});
