@@ -17,7 +17,7 @@ Read https://raw.githubusercontent.com/reziSaktiva/cirg-skills-package/main/guid
 Never ask me for a password or key in this chat and never read the .env file.
 ```
 
-3. Answer the agent's questions. Click the options it shows. When the agent shows the keys form, type your passwords there and press Save, never in a chat message.
+3. The agent states which AI coding tool it is, or asks you to choose from Claude Code, Codex, Cursor, Gemini, Copilot, Windsurf, OpenCode, Amp or other (other last) before it writes anything. Answer the agent's questions. Click the options it shows. When the agent shows the keys form, type your passwords there and press Save, never in a chat message.
 
 The agent asks which jobs you do (keyword research, recipe drafts, images, short videos, full videos) and only connects the accounts those need. You end with a **READY / NOT READY** summary for each job you chose. You can run `npm run cirg:doctor` in the folder at any time to see it again.
 
@@ -49,7 +49,7 @@ npx --no-install cirg init
 
 The first line downloads the newest release once (about 230 MB: the tool, the skills, and 5 example reels and 5 example stories to watch). The second sets up the folder and pins it to that version. Later, `npm run cirg:update` (or "update cirg" to your agent) moves it to a newer release and keeps your keys and work.
 
-The skills go into `.agents/skills` (read by Codex, Cursor, Gemini CLI, Copilot, OpenCode, Amp and Windsurf) and `.claude/skills` (Claude Code). `--agent` names the agents you use, for example `init --agent cursor` or `init --agent claude,codex` (or `--agent all`): it picks the rules file and the Ahrefs connection for each. Names: `claude`, `codex`, `cursor`, `gemini`, `copilot`, `windsurf`, `opencode`, `amp`. Without `--agent`, `init` uses the agents already set up in the folder, or Claude if there are none. Copies left in older per-agent folders (`.cursor/skills`, `.gemini/skills` and so on) are removed, so no agent lists a skill twice.
+The skills go only into the folder your tool reads: `.claude/skills` for Claude Code, `.agents/skills` for Codex, Cursor, Gemini CLI, Copilot, OpenCode, Amp and Windsurf (ADR 0033). `--agent` names the tools you use, for example `init --agent cursor` or `init --agent claude,codex` (or `--agent all`): it picks the skill folder, the rules file and the Ahrefs connection for each. Names: `claude`, `codex`, `cursor`, `gemini`, `copilot`, `windsurf`, `opencode`, `amp`, and `other` (only `AGENTS.md` and `.agents/skills`, no tool-specific files). Without `--agent`, `init` uses the tools already set up in the folder; if there are none it stops, writes nothing and lists the choices. Copies left in older per-agent folders (`.cursor/skills`, `.gemini/skills` and so on) are removed, so no agent lists a skill twice.
 
 `init` also writes `AGENTS.md` (the rules every agent reads: never read `.env`, secrets only in the form, run the doctor first) and a small file for the agents that need their own: `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.cursor/rules/cirg.mdc`, `.windsurf/rules/cirg.md`. If one of these files already exists, only a marked `cirg` block is added or refreshed; the rest of the file is kept.
 

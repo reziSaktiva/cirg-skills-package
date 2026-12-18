@@ -18,25 +18,39 @@ test('init copies skills to .claude/skills', () => {
   assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-image-edit/assets/fonts/Lovelo-Black.otf')));
 });
 
-test('init installs the full-video skill with the other skills, in both agent folders', () => {
+test('init installs the full-video skill with the other skills, in the platform folder', () => {
   const d = tmp();
   const { names } = installSkills(d, 'claude');
   assert.ok(names.includes('cirg-create-full-videos'));
-  for (const dir of ['.claude/skills', '.agents/skills']) assert.ok(fs.existsSync(path.join(d, dir, 'cirg-create-full-videos/SKILL.md')), dir);
+  assert.ok(fs.existsSync(path.join(d, '.claude/skills/cirg-create-full-videos/SKILL.md')));
   const skill = fs.readFileSync(path.join(d, '.claude/skills/cirg-create-full-videos/SKILL.md'), 'utf8');
   assert.match(skill, /^---\r?\nname: cirg-create-full-videos\r?\n/);
   assert.ok(OUTPUT_SKILLS.includes('cirg-create-full-videos'));
   assert.ok(fs.existsSync(path.join(fileURLToPath(new URL('../skills/cirg-create-full-videos/output-README.md', import.meta.url)))), 'its output folder is explained');
 });
 
-test('init always installs into .agents/skills and .claude/skills, whatever the agent', () => {
-  for (const agent of ['claude', 'cursor', 'codex', 'all']) {
+test('init writes skills only into the folder the chosen platform reads (ADR 0033)', () => {
+  const cases = { claude: ['.claude/skills'], codex: ['.agents/skills'], cursor: ['.agents/skills'], gemini: ['.agents/skills'], copilot: ['.agents/skills'], windsurf: ['.agents/skills'], opencode: ['.agents/skills'], amp: ['.agents/skills'], other: ['.agents/skills'] };
+  for (const [agent, expected] of Object.entries(cases)) {
     const d = tmp();
     const { targets } = installSkills(d, agent);
-    assert.deepEqual(targets, ['.agents/skills', '.claude/skills']);
-    for (const t of targets) assert.ok(fs.existsSync(path.join(d, t, 'cirg-setup/SKILL.md')), `${agent}: ${t}`);
-    for (const t of ['.cursor/skills', '.gemini/skills', '.github/skills', '.windsurf/skills', '.opencode/skills']) assert.ok(!fs.existsSync(path.join(d, t)), `${agent}: no ${t}`);
+    assert.deepEqual(targets, expected, agent);
+    for (const t of ['.agents/skills', '.claude/skills', '.cursor/skills', '.gemini/skills', '.github/skills', '.windsurf/skills', '.opencode/skills']) {
+      assert.equal(fs.existsSync(path.join(d, t, 'cirg-setup/SKILL.md')), expected.includes(t), `${agent}: ${t}`);
+    }
   }
+});
+
+test('several platforms: each skill folder is written once', () => {
+  const d = tmp();
+  assert.deepEqual(installSkills(d, 'claude,codex,cursor').targets, ['.agents/skills', '.claude/skills']);
+  assert.deepEqual(installSkills(tmp(), 'codex,cursor,amp').targets, ['.agents/skills']);
+});
+
+test('no platform and no markers: stops with the list of choices and writes nothing', () => {
+  const d = tmp();
+  assert.throws(() => installSkills(d, 'auto'), /Which AI coding tool.*Claude Code.*Codex.*Cursor.*Gemini.*Copilot.*Windsurf.*OpenCode.*Amp.*other/s);
+  assert.deepEqual(fs.readdirSync(d), []);
 });
 
 test('--agent takes real agent names and aliases; auto detects the agents already set up', () => {
@@ -44,12 +58,13 @@ test('--agent takes real agent names and aliases; auto detects the agents alread
   assert.deepEqual(resolveAgents(tmp(), 'agents,claude-code,vscode,devin'), ['codex', 'claude', 'copilot', 'windsurf']);
   assert.deepEqual(resolveAgents(tmp(), 'codex,agents'), ['codex'], 'duplicates collapse');
   assert.ok(resolveAgents(tmp(), 'all').includes('amp'));
-  assert.deepEqual(resolveAgents(tmp()), ['claude'], 'nothing found: Claude');
+  assert.throws(() => resolveAgents(tmp()), /Which AI coding tool/, 'nothing found: no silent Claude default');
+  assert.deepEqual(resolveAgents(tmp(), 'other'), ['other']);
   const d = tmp();
   fs.mkdirSync(path.join(d, '.cursor'));
   fs.mkdirSync(path.join(d, '.codex'));
   assert.deepEqual(resolveAgents(d), ['codex', 'cursor']);
-  installSkills(d, 'cursor');
+  installSkills(d, 'claude');
   assert.deepEqual(resolveAgents(d), ['codex', 'cursor'], 'the .claude and .agents folders init makes do not count as agents');
 });
 
