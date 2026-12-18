@@ -20,7 +20,7 @@ import { projectPath, unix } from '../../paths.mjs';
 export const INSIGHTS_FOUND = unix(projectPath('insights', 'insights-found.json'));
 
 export const MIN_VIEWS = 100;
-const TOO_FEW = 'too few views to judge';
+export const TOO_FEW = 'too few views to judge';
 const DAY = 86400000;
 
 /** Per network: the metrics it reports, the one the 100 rule tests, and the rankings (name, metric) in order. */
@@ -31,20 +31,20 @@ const NETWORKS = {
   tiktok: { metrics: ['views', 'reach', 'watchTime'], judge: 'reach', rank: [['byViews', 'views'], ['byWatchTime', 'watchTime']] },
 };
 const INTERACTIONS = ['reactions', 'likes', 'comments', 'shares', 'saves', 'clicks', 'pinClicks'];
-const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+export const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const round = (n) => Math.round(n * 100) / 100;
 
-const spec = (service) => NETWORKS[service] ?? { metrics: [], judge: null, rank: [] };
+export const spec = (service) => NETWORKS[service] ?? { metrics: [], judge: null, rank: [] };
 /** The metrics with every one the network reports present (a missing one is 0) and any extra number kept. */
-function normalise(service, metrics = {}) {
+export function normalise(service, metrics = {}) {
   const o = {};
   for (const k of spec(service).metrics) o[k] = num(metrics[k]);
   for (const [k, v] of Object.entries(metrics ?? {})) if (typeof v === 'number' && !(k in o)) o[k] = v;
   return o;
 }
 const views = (service, m) => (spec(service).judge ? num(m[spec(service).judge]) : 0);
-const judged = (service, m) => spec(service).judge !== null && views(service, m) >= MIN_VIEWS;
-const rateOf = (service, m) => round((INTERACTIONS.reduce((s, k) => s + num(m[k]), 0) / views(service, m)) * 100);
+export const judged = (service, m) => spec(service).judge !== null && views(service, m) >= MIN_VIEWS;
+export const rateOf = (service, m) => round((INTERACTIONS.reduce((s, k) => s + num(m[k]), 0) / views(service, m)) * 100);
 
 function channelRow(c) {
   const service = c.service;
@@ -73,7 +73,7 @@ function networkRow(service, posts) {
   return row;
 }
 
-function dataNotes(channels, posts, now) {
+export function dataNotes(channels, posts, now) {
   const notes = [];
   const tiktok = [...channels, ...posts].some((x) => x.service === 'tiktok');
   if (tiktok) notes.push({ kind: 'tiktok', text: 'TikTok numbers look unreliable: a video can show a reaction and no views. Treat them as rough.' });

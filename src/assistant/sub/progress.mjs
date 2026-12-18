@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readSteps } from '../workflow.mjs';
 import { articleSlug, findLiveArticle } from '../../posts/live-article.mjs';
+import { hasLink } from '../link.mjs';
 import { out } from '../../posts/print.mjs';
 import { readJsonFile } from '../../json.mjs';
 import { projectPath, unix } from '../../paths.mjs';
@@ -14,9 +15,6 @@ import { projectPath, unix } from '../../paths.mjs';
 export const PROGRESS_FOUND = unix(projectPath('insights', 'progress-found.json'));
 
 const known = (cwd, recipe) => ['footage', 'projects', 'output'].some((d) => fs.existsSync(path.join(cwd, d, recipe)));
-
-/** True when the post text holds the article's link (the same address, not a longer one such as <slug>-2). */
-const hasLink = (text, url) => new RegExp(`${url.replace(/\/+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9-])`, 'i').test(String(text ?? ''));
 
 function buffer(cwd, flags, article) {
   if (flags.found === undefined) {
