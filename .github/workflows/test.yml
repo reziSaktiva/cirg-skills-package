@@ -78,4 +78,4 @@ jobs:
           npm install --save-dev --no-audit --no-fund "$RUNNER_TEMP/cirg.tgz"
           npx --no-install cirg init --agent claude,codex,cursor
       - name: Check the work folder
-        run: node scripts/ci-install-check.mjs "$RUNNER_TEMP/work"
+        run: node scripts/ci-install-check.mjs "$RUNNER_TEMP/work" claude,codex,cursor

@@ -139,8 +139,14 @@ export function removeOldSkillCopies(cwd, names = []) {
     if (!d.isDirectory() || !d.name.startsWith('.')) continue;
     for (const old of RETIRED_SKILLS) fs.rmSync(path.join(cwd, d.name, 'skills', old), { recursive: true, force: true });
   }
+  return removeOurSkills(cwd, LEGACY_SKILL_DIRS, names);
+}
+
+// Remove the named skills (the ones this package ships) from each folder; returns the folders that had any.
+// Skills the editor wrote are never touched, and a folder is only removed when it ends up empty.
+function removeOurSkills(cwd, dirs, names) {
   const removed = [];
-  for (const dir of LEGACY_SKILL_DIRS) {
+  for (const dir of dirs) {
     const abs = path.join(cwd, dir);
     let found = false;
     for (const name of names) {
@@ -150,7 +156,6 @@ export function removeOldSkillCopies(cwd, names = []) {
     }
     if (!found) continue;
     removed.push(dir);
-    // Leave the folder if the user keeps other skills in it.
     if (fs.existsSync(abs) && !fs.readdirSync(abs).length) fs.rmdirSync(abs);
   }
   return removed;
@@ -159,7 +164,8 @@ export function removeOldSkillCopies(cwd, names = []) {
 export function installSkills(cwd, agent = 'auto') {
   const dirs = skillDirsFor(resolveAgents(cwd, agent)); // fail on an unknown or missing platform before touching anything
   const names = fs.readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  const removed = removeOldSkillCopies(cwd, names);
+  // Also our skills in the shared folder the chosen platform does not read (ADR 0033, re-running init with another platform).
+  const removed = [...removeOldSkillCopies(cwd, names), ...removeOurSkills(cwd, SKILL_DIRS.filter((d) => !dirs.includes(d)), names)];
   for (const t of dirs) {
     for (const name of names) {
       const dest = path.join(cwd, t, name);
