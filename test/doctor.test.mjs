@@ -116,3 +116,43 @@ test('init --agent writes AGENTS.md and only the chosen pointer files, and keeps
   assert.match(g, /^# mine/);
   assert.equal(g.split('cirg:begin').length, 2);
 });
+
+test('the assistant is always listed with its sources and is never NOT READY', async () => {
+  const d = tmp();
+  const bare = await doctor({ cwd: d, offline: true, env: {} });
+  assert.equal(bare.assistant.ready, true);
+  assert.deepEqual(bare.assistant.sources.map((s) => [s.id, s.ok]), [['wordpress', false], ['buffer', false]]);
+  assert.ok(bare.assistant.sources.every((s) => s.fix));
+  const text = format(bare);
+  assert.match(text, /Assistant/);
+  assert.match(text, /WordPress login: not saved/);
+  assert.match(text, /Buffer: not added/);
+  assert.doesNotMatch(text.split('\n').find((l) => /Assistant/.test(l)), /NOT READY/);
+  // the project-wide verdict does not depend on it
+  const key = 'sekret-wp-password';
+  fs.writeFileSync(path.join(d, '.mcp.json'), JSON.stringify({ mcpServers: { buffer: { type: 'http', url: 'https://mcp.buffer.com/mcp' } } }));
+  fs.writeFileSync(path.join(d, 'cirg.json'), JSON.stringify({ agents: ['claude'] }));
+  const full = await doctor({ cwd: d, offline: true, env: { WP_USER: 'u', WP_APP_PASSWORD: key } });
+  assert.deepEqual(full.assistant.sources.map((s) => s.ok), [true, true]);
+  assert.ok(!JSON.stringify(full).includes(key));
+  assert.match(format(full), /Assistant[\s\S]*WordPress login: saved[\s\S]*Buffer: added/);
+});
+
+test('the assistant shows even when the editor chose other jobs, and is not a job', async () => {
+  const d = tmp();
+  fs.writeFileSync(path.join(d, 'cirg.json'), JSON.stringify({ skills: ['cirg-image-edit'] }));
+  const r = await doctor({ cwd: d, offline: true, env: {} });
+  assert.equal(r.assistant.ready, true);
+  assert.ok(!r.skills.some((s) => s.skill === 'cirg-assistant'));
+});
+
+test('init installs cirg-assistant for every editor, whatever jobs are chosen, and it is not a job to choose', async () => {
+  const d = tmp();
+  fs.writeFileSync(path.join(d, 'cirg.json'), JSON.stringify({ skills: ['cirg-image-edit'] }));
+  const log = console.log; console.log = () => {};
+  try { await init({ flags: { 'no-install': true, agent: 'claude' }, cwd: d }); } finally { console.log = log; }
+  for (const dir of ['.claude/skills', '.agents/skills']) assert.ok(fs.existsSync(path.join(d, dir, 'cirg-assistant', 'SKILL.md')), dir);
+  const { JOB_SKILLS, resolveJobs } = await import('../src/chosen.mjs');
+  assert.ok(!JOB_SKILLS.includes('cirg-assistant'));
+  assert.throws(() => resolveJobs(['assistant']), /Unknown job/);
+});
