@@ -1,6 +1,6 @@
 // cirg assistant <subcommand>: the read-only front door for where a recipe is and how it did (ADR 0032). It never writes to Buffer,
 // WordPress or a log, and never calls Buffer (the agent reads Buffer and saves what it read in a file). Each subcommand is a file in
-// src/assistant/sub/ (progress now; insights and WordPress reads come with the later slices).
+// src/assistant/sub/ (progress, insights, match and article).
 import { load, names } from '../assistant/registry.mjs';
 
 export default async function assistant(ctx) {

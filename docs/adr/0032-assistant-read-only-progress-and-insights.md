@@ -39,6 +39,6 @@ Editors take each recipe through the **recipe workflow** in chat, one skill per 
 
 ## Consequences
 
-Not built yet. Still to check: that an Editor-role WordPress account can call the Yoast read abilities; that Buffer's TikTok figures match TikTok's own analytics before the assistant relies on them; and the live Buffer question on each Tier 1 agent (both go on the smoke checklist).
+Built and unit-tested (progress, insights, match and article). The live checks are still open and are on the smoke checklist (`docs/SMOKE-CHECKLIST.md`): that an Editor-role WordPress account can call the Yoast read abilities; that Buffer's TikTok figures match TikTok's own analytics before the assistant relies on them; and the live Buffer question on each Tier 1 agent (both go on the smoke checklist).
 
 Left for other decisions: putting images into the draft (step 5); full video version two (0031, independent of this); traffic and search data; and three things found while checking, none of which change this design: a published article whose title says 7 recipes and whose meta description says 8, the YouTube channel not yet connected in Buffer (the full video cannot post until it is, 0030), and the WordPress public users list showing authors.
