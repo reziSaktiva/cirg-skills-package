@@ -50,15 +50,32 @@ function wpClient({ wp, cwd }) {
   return env.WP_USER && env.WP_APP_PASSWORD ? createWp({ url: WP_URL, user: env.WP_USER, password: env.WP_APP_PASSWORD }) : null;
 }
 
-const nums = (s) => [...new Set(String(s ?? '').match(/\d+/g) ?? [])];
+const singular = (w) => w.toLowerCase().replace(/ies$/, 'y').replace(/s$/, '');
 
-/** Numbers in the title that the meta description does not carry ("7" against "8"). Nothing when either has no numbers. */
-export function numberDifferences(title, description) {
-  const t = nums(title); const d = nums(description);
-  if (!t.length || !d.length) return [];
-  const inDesc = d.map((x) => `"${x}"`).join(', ');
-  return t.filter((n) => !d.includes(n)).map((n) => `"${n}" in the title, but ${inDesc} in the description`);
+/** The numbers in a text with the quantity each one counts: the word after it ("7 recipes", "20 minutes"). A leading number in a title also counts the title's last word ("7 Quick Dinner Recipes"). */
+function quantities(text, { title = false } = {}) {
+  const s = String(text ?? '');
+  const last = title ? singular(s.split(/\s+[|–—-]\s+/)[0].trim().split(/\s+/).pop().replace(/[^A-Za-z]/g, '')) : null;
+  return [...s.matchAll(/(\d+)\s+([A-Za-z]+)/g)].flatMap((m) => {
+    const units = [singular(m[2])];
+    if (last && m.index === 0) units.push(last);
+    return [{ n: m[1], units }];
+  });
 }
+
+/** Numbers in the title that disagree with a number counting the same thing in the description ("7 recipes" against "8 recipes"). Different quantities ("5 Ingredient Pasta", "ready in 20 minutes") are not compared. */
+export function numberDifferences(title, description) {
+  const d = quantities(description);
+  const out = [];
+  for (const t of quantities(title, { title: true })) {
+    const same = d.filter((x) => x.units.some((u) => t.units.includes(u)));
+    if (same.length && !same.some((x) => x.n === t.n)) out.push(`"${t.n}" in the title, but ${same.map((x) => `"${x.n}"`).join(', ')} in the description`);
+  }
+  return out;
+}
+
+/** Whether a comparison was possible: both texts exist and both carry a number. */
+const comparable = (title, description) => /\d/.test(title ?? '') && /\d/.test(description ?? '');
 
 const scoreList = (r) => (Array.isArray(r) ? r : r?.posts ?? []);
 
@@ -92,15 +109,20 @@ async function seo({ slug, fetchFn, wp, cwd }) {
       state = { read: false, ...pub, note: `I could not read the focus keyphrase and the scores (${e.message}). The title and meta description are the public ones.` };
     }
   }
-  const differences = numberDifferences(state.seoTitle, state.metaDescription);
-  const numbers = { checked: true, agree: !differences.length, differences };
+  const title = plain(post.title?.rendered) || state.seoTitle;
+  const differences = numberDifferences(title, state.metaDescription);
+  const checked = comparable(title, state.metaDescription);
+  const numbers = { checked, agree: checked ? !differences.length : null, differences };
   const summary = differences.length ? `Numbers disagree: ${differences.join('; ')}.` : state.read ? 'SEO state read.' : state.note;
   out({ step: 'article-seo', summary, article: publicFields(post, cats), seo: state, numbers });
   return 0;
 }
 
-const GOOD = new Set(['good', 'green']);
-const isLow = (v) => (typeof v === 'number' ? v < 70 : typeof v === 'string' && v !== '' && !GOOD.has(v.toLowerCase()) && v.toLowerCase() !== 'na');
+/** A numeric score under this is low (Yoast's own scale is 0-100, good from 70). */
+const LOW_SCORE_BELOW = 70;
+const GOOD_SCORES = new Set(['good', 'green']);
+const NOT_APPLICABLE = 'na';
+const isLow = (v) => (typeof v === 'number' ? v < LOW_SCORE_BELOW : typeof v === 'string' && v !== '' && !GOOD_SCORES.has(v.toLowerCase()) && v.toLowerCase() !== NOT_APPLICABLE);
 
 async function low({ fetchFn, wp, cwd }) {
   const [posts, cats] = await Promise.all([
@@ -112,12 +134,17 @@ async function low({ fetchFn, wp, cwd }) {
   if (!client) return unread('no WordPress login is saved; say "connect wp" to save one');
   let rows;
   try { rows = scoreList(await client.callAbility(YOAST_SCORES, {})); } catch (e) { if (!(e instanceof WpError)) throw e; return unread(e.message); }
+  // A post with no row in the scores list was not read: it is neither low nor fine.
+  const notRead = posts.filter((p) => !rows.some((x) => x.post_id === p.id)).map((p) => publicFields(p, cats));
   const lowPosts = posts.flatMap((p) => {
     const row = rows.find((x) => x.post_id === p.id);
     const kinds = row ? [['seo', row.seo_score], ['readability', row.readability_score], ['inclusiveLanguage', row.inclusive_language_score]].filter(([, v]) => isLow(v)) : [];
     return kinds.length ? [{ ...publicFields(p, cats), low: kinds.map(([k]) => k), scores: { seo: row.seo_score, readability: row.readability_score, inclusiveLanguage: row.inclusive_language_score } }] : [];
   });
-  out({ step: 'article-low', summary: lowPosts.length ? `${lowPosts.length} of the ${posts.length} most recently changed articles score low.` : `None of the ${posts.length} most recently changed articles score low.`, read: true, checked: posts.length, low: lowPosts });
+  const checked = posts.length - notRead.length;
+  const said = lowPosts.length ? `${lowPosts.length} of the ${checked} articles read score low` : `None of the ${checked} articles read score low`;
+  const summary = notRead.length ? `${said}; ${notRead.length} of the ${posts.length} most recently changed articles were not read (no scores for them).` : lowPosts.length ? `${lowPosts.length} of the ${posts.length} most recently changed articles score low.` : `None of the ${posts.length} most recently changed articles score low.`;
+  out({ step: 'article-low', summary, read: true, checked, low: lowPosts, notRead });
   return 0;
 }
 
