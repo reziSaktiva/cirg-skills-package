@@ -151,8 +151,33 @@ test('init installs cirg-assistant for every editor, whatever jobs are chosen, a
   fs.writeFileSync(path.join(d, 'cirg.json'), JSON.stringify({ skills: ['cirg-image-edit'] }));
   const log = console.log; console.log = () => {};
   try { await init({ flags: { 'no-install': true, agent: 'claude' }, cwd: d }); } finally { console.log = log; }
-  for (const dir of ['.claude/skills', '.agents/skills']) assert.ok(fs.existsSync(path.join(d, dir, 'cirg-assistant', 'SKILL.md')), dir);
+  for (const dir of ['.claude/skills']) assert.ok(fs.existsSync(path.join(d, dir, 'cirg-assistant', 'SKILL.md')), dir);
   const { JOB_SKILLS, resolveJobs } = await import('../src/chosen.mjs');
   assert.ok(!JOB_SKILLS.includes('cirg-assistant'));
   assert.throws(() => resolveJobs(['assistant']), /Unknown job/);
+});
+
+test('init --agent other writes only AGENTS.md and the shared skill folder', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
+  const log = console.log; console.log = () => {};
+  try { assert.equal(await init({ flags: { agent: 'other', 'no-install': true }, cwd: d }), 0); } finally { console.log = log; }
+  assert.ok(fs.existsSync(path.join(d, 'AGENTS.md')));
+  assert.ok(fs.existsSync(path.join(d, '.agents/skills/cirg-setup/SKILL.md')));
+  for (const f of ['.claude', 'CLAUDE.md', '.mcp.json', '.cursor', '.codex', 'GEMINI.md', '.github', '.windsurf']) assert.ok(!fs.existsSync(path.join(d, f)), `no ${f}`);
+});
+
+test('init with no platform and no markers stops with the choices and writes nothing', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
+  const err = console.error; let said = ''; console.error = (m) => { said += m; };
+  try { assert.equal(await init({ flags: { 'no-install': true }, cwd: d }), 1); } finally { console.error = err; }
+  assert.match(said, /Which AI coding tool/);
+  assert.deepEqual(fs.readdirSync(d), []);
+});
+
+test('init for Codex writes no Claude, Cursor or other tool files', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
+  const log = console.log; console.log = () => {};
+  try { assert.equal(await init({ flags: { agent: 'codex', 'no-install': true }, cwd: d }), 0); } finally { console.log = log; }
+  assert.ok(fs.existsSync(path.join(d, '.agents/skills/cirg-setup/SKILL.md')));
+  for (const f of ['.claude', 'CLAUDE.md', '.mcp.json', '.cursor', 'GEMINI.md']) assert.ok(!fs.existsSync(path.join(d, f)), `no ${f}`);
 });
