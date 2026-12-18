@@ -9,7 +9,8 @@ The user is a content editor, not a developer: plain English, short answers, no 
 
 ## Rules that never change
 
-- It only reads. Never call a write tool: never `create_post`, `edit_post` or `delete_post` in Buffer, and never create, change or delete anything on the WordPress site (no write ability, no setting, no SEO change).
+- It only reads. In Buffer, only these Buffer tools may be called: get_account, list_channels, get_channel, list_posts, get_post, get_aggregated_post_metrics, list_assets, list_ideas, list_idea_groups, list_tags, get_tag, list_post_templates, get_post_template. Any other Buffer tool is off limits, so never call a tool that creates, edits, deletes, updates or uploads, such as create_post, edit_post or delete_post.
+- On WordPress, only these WordPress abilities may be called: yoast-seo/get-post-seo-data, yoast-seo/get-post-scores. Never create, change or delete anything on the site (no write ability, no setting, no SEO change).
 - It never writes a log row, because a question is not work. It saves an answer only when the editor asks ("save this"), and then to `output/insights/<date>-<topic>.md`.
 - A fix you spot is proposed in one sentence, never made. The skill that owns the work does it, after the editor says yes (for example `cirg-schedule-posts` for a post).
 - Do not read `.env`.
@@ -29,6 +30,8 @@ The recipe workflow has eight steps. Each shows as `done`, `not started`, `by ha
 | 7 | Short video, then post it | `done` or `not started` | `cirg-create-short-videos`, `cirg-schedule-posts` |
 | 8 | Full video, then post it | `done` or `not started` | `cirg-create-full-videos`, `cirg-schedule-posts` |
 
+A posting step is `done` only when every output of the step is scheduled or sent; a draft waiting in Buffer is not posted, and the step's detail says how many are posted (for example "1 of 2 posted") and which ones wait as a draft, so say that and offer `cirg-schedule-posts`.
+
 Steps 2 and 5 are done by hand on purpose: never say a skill is missing for them, and never guess step 1.
 
 1. Run `npm run cirg:assistant -- progress <recipe>`. The recipe is its folder name (the focus keyword, like `air-fryer-garlic-bread`). It reads the work folder (logs, `output/<recipe>/`, the post records, the draft files) and checks the site for the live article. It writes nothing.
@@ -44,14 +47,14 @@ The agent never reads `.env`; `cirg` reads WordPress. The public site gives titl
 
 - Find by topic words: `npm run cirg:assistant -- article find <topic words>`. Show title, date, categories and link.
 - One article's SEO: `npm run cirg:assistant -- article seo <slug>`. Show the focus keyphrase, the SEO, readability and inclusive-language scores, the SEO title and the meta description. If the answer says it could not read the keyphrase and scores (no login saved, or the account is not allowed), say so in one sentence, offer "connect wp" when no login is saved, and still give the public title and meta description. Never guess a score.
-- Numbers that disagree: the same answer carries `numbers`. When they differ ("7" in the title, "8" in the description), say so and propose the fix in one sentence; `cirg-create-recipe-draft` or the editor makes it, after a yes. Say nothing about numbers when they agree or there are none.
-- Recent articles that score low: `npm run cirg:assistant -- article low`. It covers the most recently changed posts (Yoast scores only the ten latest). Say plainly when scores could not be read.
+- Numbers that disagree: the same answer carries `numbers` (the post title against the meta description, the same quantity only, so "5 Ingredient Pasta" against "ready in 20 minutes" is not a disagreement). When they differ ("7" in the title, "8" in the description), say so and propose the fix in one sentence; `cirg-create-recipe-draft` or the editor makes it, after a yes. Say nothing about numbers when they agree or `checked` is false.
+- Recent articles that score low: `npm run cirg:assistant -- article low`. It covers the most recently changed posts (Yoast scores only the ten latest). Say plainly when scores could not be read, and name any article the answer lists as `notRead`: it is neither low nor fine.
 
 ## How the posts did, from Buffer
 
 Questions: how did we do this week or month, which posts did best, how did one post do. Needs Buffer (see below); if it is not connected, offer "connect buffer" first.
 
-- **Period.** Default is the last 30 days against the 30 days before, in the Buffer account's time zone (`get_account` gives it). The editor can name another period; use the same length for the one before it.
+- **Period.** Default is the last 30 days against the 30 days before, in the Buffer account's time zone (`get_account` gives it). The editor can name another period; use the same length for the one before it (the command refuses a prior period of a different length).
 - **One post** ("how did this reel do"): find it with `list_posts` / `get_post` and read its metrics. Answer directly. No file, no command.
 - **Many posts or totals** (the week or month, best posts, per network): read with `get_aggregated_post_metrics` (per channel, for the period and for the one before) and `list_posts` with metrics for the posts. Save them as one scratch file `projects/insights/insights-found.json`, overwriting it each time, and run `npm run cirg:assistant -- insights --found=projects/insights/insights-found.json`. Do not add up, rank or judge the numbers yourself; explain what the command prints.
 
@@ -63,12 +66,12 @@ Questions: how did we do this week or month, which posts did best, how did one p
 
 `service` is `instagram`, `facebook`, `pinterest` or `tiktok`. Metric names: `views`, `reach`, `impressions`, `clicks`, `pinClicks`, `watchTime`, `saves`, `shares`, `follows`, `reactions`, `comments`, `postCount`. Leave out a metric Buffer does not return; do not invent it.
 
-- **How a recipe or article did** ("how did <recipe> do", "how did <article> do"): read the recipe's posts with `list_posts` with metrics (include posts first made on the network), save them as `posts` in `projects/insights/insights-found.json` (same shape as above), and run `npm run cirg:assistant -- match <recipe> --found=projects/insights/insights-found.json`. For an article with no recipe folder add `--link=<article url>` and leave out the recipe. The command matches posts without guessing: exactly where a post record holds the Buffer post ID (it shows the output and version), otherwise by the article's link in the post text, and anything else is `unmatched`. Never match by a similar title, and never match an unmatched post yourself. Show one block per network with that network's own metrics; totals appear only for metrics every matched post reports. If nothing matched, say so plainly and say how many posts are unmatched (for example a Pinterest pin with no link). The 100 rule and the data notes apply as above.
+- **How a recipe or article did** ("how did <recipe> do", "how did <article> do"): read the recipe's posts with `list_posts` with metrics (include posts first made on the network), save them as `posts` in `projects/insights/insights-found.json` (same shape as above), and run `npm run cirg:assistant -- match <recipe> --found=projects/insights/insights-found.json`. For an article with no recipe folder add `--link=<article url>` and leave out the recipe. The command matches posts without guessing: exactly where a post record holds the Buffer post ID (it shows the output and version), otherwise by the article's link in the post text, and anything else is `unmatched`. Never match by a similar title, and never match an unmatched post yourself. Show one block per network with that network's own metrics; totals per network appear only for metrics every post in that network reports, and across networks only the post count, reactions and comments are added (views, reach and impressions mean different things per network). A network's total is judged by the 100 rule on its total, and each post keeps its own verdict next to it. If nothing matched, say so plainly and say how many posts are unmatched (for example a Pinterest pin with no link). The 100 rule and the data notes apply as above.
 - **Rankings are per network, by that network's own metrics:** Instagram views and reach, Facebook impressions and clicks, Pinterest impressions and pin clicks, TikTok views and watch time.
-- **Under 100 reach or impressions** the command gives raw counts with "too few views to judge": say that, and give no rate and no best or worst. The scratch file is never listed as output, and nothing is logged.
-- **Data notes.** The command lists the notes that apply (`dataNotes`); put each one in a single line under the answer, and only those that apply: TikTok numbers look unreliable, posts older than about 30 days no longer refresh, a metric a network leaves out shows as `0`, and only posts Buffer can see are counted.
+- **Under 100 reach or impressions** (TikTok: reach when present, otherwise views) the command gives raw counts with "too few views to judge": say that, and give no rate and no best or worst. A network with no views metric the rule knows (for example YouTube) is not judged at all: the command says there is no rate; do not call that "too few views". The scratch file is never listed as output, and nothing is logged.
+- **Data notes.** The command lists the notes that apply (`dataNotes`); put each one in a single line under the answer, and only those that apply, and none when none applies (the list can be empty): TikTok numbers look unreliable; posts older than about 30 days no longer refresh; a metric Buffer is known to leave out for a network (for example saves, shares and follows on Instagram) is missing or `0`; and, only when the answer shows channel totals, only posts Buffer can see are counted. A real `0` on a metric the network does report is not a note.
 - **Saving.** Only when the editor asks ("save this"), write the answer to `output/insights/<date>-<topic>.md`.
-- **Never** call a Buffer write tool (`create_post`, `edit_post`, `delete_post`, `create_idea`, `create_tag`, templates, uploads) for any of this.
+- **Never** call a Buffer tool that is not in the allowed list under "Rules that never change" for any of this.
 
 ## Buffer, and which agents have it
 

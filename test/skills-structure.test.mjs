@@ -64,3 +64,14 @@ test('cirg-assistant explains the Buffer insights flow and its limits', () => {
   const text = fs.readFileSync(path.join(skillsDir, 'cirg-assistant', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
   for (const re of [/assistant -- insights --found=projects\/insights\/insights-found\.json/, /last 30 days against the 30 days before/, /too few views to judge/, /output\/insights\/<date>-<topic>\.md/, /get_aggregated_post_metrics/, /Claude Code, Codex or Cursor/]) assert.match(text, re);
 });
+
+test('cirg-assistant allows only the named read tools and never names a write tool outside a "never" sentence', () => {
+  const text = fs.readFileSync(path.join(skillsDir, 'cirg-assistant', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+  const buffer = ['get_account', 'list_channels', 'get_channel', 'list_posts', 'get_post', 'get_aggregated_post_metrics', 'list_assets', 'list_ideas', 'list_idea_groups', 'list_tags', 'get_tag', 'list_post_templates', 'get_post_template'];
+  assert.match(text, new RegExp(`only these Buffer tools may be called: ${buffer.join(', ')}`, 'i'));
+  assert.match(text, /only these WordPress abilities may be called: yoast-seo\/get-post-seo-data, yoast-seo\/get-post-scores/i);
+  for (const line of text.split('\n')) {
+    const writes = line.match(/\b(create|edit|delete|update|upload)_[a-z_]+/g);
+    if (writes) assert.match(line, /\bnever\b/i, `a write tool is named outside a "never" sentence: ${line}`);
+  }
+});
