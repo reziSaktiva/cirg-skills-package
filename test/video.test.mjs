@@ -786,6 +786,7 @@ test('the reel and story still come out 1080x1920 at 30fps and 44.1 kHz, next to
   plan.outputs.reel.music = false;
   plan.outputs.story.segments = [seg('top', 't1.mp4', 0, 2)];
   plan.outputs.story.music = listMusic()[0];
+  plan.outputs.story.voiceover = false;
   plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 2)];
   save(planFile, plan);
   const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
