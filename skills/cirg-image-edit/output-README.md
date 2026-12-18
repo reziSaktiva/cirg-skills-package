@@ -6,4 +6,4 @@
 - `output/<recipe>/images/contact-sheet.jpg`: the newest version of every image on one page, to check quickly.
 - `projects/<recipe>/images/crop-plan.json`: the agent's choices (which photo, where to crop, title). It changes when you ask for an edit.
 
-To make them, put your photos in `footage/<recipe>/` and ask your AI agent: "make the images for this recipe". Your original photos are never changed and nothing is uploaded.
+To make them, put your photos in `footage/<recipe>/` and ask your AI agent: "make the images for this recipe". Your original photos are never changed. Nothing is posted on its own: once you approve the work, your agent can offer to make drafts in Buffer (if you chose the posts job), and nothing is scheduled until you say yes.

@@ -21,6 +21,10 @@ Usage:
                                           Make the 8 branded images from recipe photos
   cirg video plan <folder> | frames [plan] [--rendered] | apply [plan] [--only=reel,story]
                                           Cut raw side and top clips into a reel and a story
+  cirg posts plan <recipe> [--outputs=..] [--versions=..] [--found=<file>] [--captions=<file>] [--again=<target>]
+        | record <recipe> --target=... --post-id=... | schedule <recipe> --posts=<IDs> [--at=<time>] [--found=<file>] [--done]
+        | list <recipe> [--status=..] | board [--found=<file> --choose=<name>]
+                                          Post finished work (reel, story, full video, Pinterest pin, Instagram post) to Buffer as drafts: check every value and print the posts, record what Buffer created, then schedule the drafts the editor said yes to. Exit 5: read Buffer first; exit 4: the editor must say yes to a repeat
   cirg log add <skill> --title=... --status=... --path=...   Add a row to logs/<skill>/log.md
   cirg log images <projects/recipe>                          Log every image of a recipe, one row each
   cirg wp validate | create-draft <file>   Check a draft file, then save it to WordPress as a draft
@@ -41,6 +45,7 @@ const COMMANDS = {
   skills: () => import('./commands/skills.mjs'),
   update: () => import('./commands/update.mjs'),
   notion: () => import('./commands/notion.mjs'),
+  posts: () => import('./commands/posts.mjs'),
 };
 
 export function parseArgs(argv) {

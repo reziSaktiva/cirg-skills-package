@@ -5,7 +5,7 @@ description: Turn an editor's recipe photos into the eight branded Cook It Real 
 
 # CIRG Image Edit
 
-The user is a content editor, not a developer: plain English, no raw JSON, command output, role names or tool names unless asked; explain any problem in one sentence with what to do. You look at the photos, choose the best one for each image and where to crop it. The `cirg images` command does the cropping, text and logo exactly the same way every time, and saves every image as a near-lossless JPEG so it keeps the quality of the raw photo. You never edit the original photos, never repaint or add anything to the food, and never upload anything.
+The user is a content editor, not a developer: plain English, no raw JSON, command output, role names or tool names unless asked; explain any problem in one sentence with what to do. You look at the photos, choose the best one for each image and where to crop it. The `cirg images` command does the cropping, text and logo exactly the same way every time, and saves every image as a near-lossless JPEG so it keeps the quality of the raw photo. You never edit the original photos, never repaint or add anything to the food. Posting the finished pin and Instagram post is the job of `cirg-schedule-posts`, which you offer in Step 6 and which sends nothing until the editor says yes.
 
 The goal is that the editor gives a folder and gets finished images. Do the work yourself and ask only what is listed under "The only questions". Never stop on a warning: fix it, or finish and say what needs a look.
 
@@ -103,7 +103,7 @@ Fix a single image by editing its `crop` and running `apply <plan> --only=<role>
 
 Open `output/<recipe>/images/contact-sheet.jpg` and check that nothing important is cut off. Show it to the editor (one contact sheet per recipe in a bulk run). Then ask one question: "Happy with these?" with the options "Yes, they are good" (Recommended) and "I want to change something".
 
-On the second, go to "Changing an image". When they are happy, go to Step 5.
+On the second, go to "Changing an image". When they are happy, go to Step 5, then Step 6.
 
 ## Step 5. Report
 
@@ -117,6 +117,10 @@ Tell the editor where the images are (`output/<recipe>/images/`, one folder per 
 In a bulk run, a short list per recipe.
 
 Then log it, once per recipe: `npm run cirg:log -- images projects/<recipe>`. It adds one row per image (made, made with a note, or not made) by itself; do not type rows. After "Changing an image", run it again with only the images you re-rendered: `npm run cirg:log -- images projects/<recipe> --only=<role>,<role>` (role names from the plan file), and only if the result changed. Never show the editor the command or its output; at most say "I added this to your log".
+
+## Step 6. Offer posting
+
+Right after Step 5, offer to post what was just approved, once per run ("Changing an image" and its new approval do not ask again in the same conversation), following `references/handover.md` in `cirg-schedule-posts` for the readiness check, the question and the hand-over. Name what this run made and the editor approved: the Pinterest pin (`pinterest`) and the Instagram post (`instagram-post`), whichever were rendered, as "the Pinterest pin and the Instagram post", "the Pinterest pin" or "the Instagram post"; the other images are not part of this question, and when the run made neither there is no question. Hand over each recipe and the `version` in the `apply` output, for example "garlic-bread: the Pinterest pin, version 2, and the Instagram post, version 1".
 
 ## Changing an image
 
@@ -133,4 +137,4 @@ If the editor named a change but not its new value ("change the title"), ask for
 | move or resize the crop of one image | that role's `crop` | `apply <plan> --only=<role>` |
 | fix or add an ingredient label | `outputs.ingredient.labels` | `apply <plan> --only=ingredient` |
 
-After rendering, open the changed image, check it, tell the editor which images got a new version (the `version` and `file` in the output; the old version is kept), and ask "Happy with it now?" ("Yes" / "Change something else"). The other images stay as they were.
+After rendering, open the changed image, check it, tell the editor which images got a new version (the `version` and `file` in the output; the old version is kept), and ask "Happy with it now?" ("Yes" / "Change something else"). The other images stay as they were. On yes, run Step 6 for the postable images that got a new version, unless this conversation already asked it.

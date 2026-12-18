@@ -3,7 +3,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { ROLES, ROLE_NAMES } from './roles.mjs';
 import { uprightSize } from './render.mjs';
-import { draftFile, slugify } from '../paths.mjs';
+import { draftFile, slugify, unix } from '../paths.mjs';
 
 const IMAGE_EXT = /\.(jpe?g|png|webp|heic|tiff?)$/i;
 const SKIP_CATEGORIES = new Set(['recipes', 'uncategorized']);
@@ -24,7 +24,7 @@ export { slugify };
 
 // Recipe facts come from the draft when there is one, so nobody types them twice.
 export function recipeFromDraft(cwd, slug) {
-  const rel = draftFile(slug).split(path.sep).join('/');
+  const rel = unix(draftFile(slug));
   if (!fs.existsSync(path.join(cwd, rel))) return null;
   const file = path.join(cwd, rel);
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));

@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ensureGitignore } from '../env.mjs';
 import { installAgentFiles } from '../agent-files.mjs';
-import { installAhrefsMcpFor, installNotionMcpFor } from './mcp.mjs';
+import { installAhrefsMcpFor, installNotionMcpFor, installBufferMcpFor } from './mcp.mjs';
 import { LOG_SKILLS, ensureLog } from './log.mjs';
-import { readAgents, writeConfig } from '../chosen.mjs';
+import { readAgents, readChosen, writeConfig } from '../chosen.mjs';
 import { releaseUrl, LATEST_URL, ownVersion } from '../release.mjs';
 
 const SKILLS_DIR = fileURLToPath(new URL('../../skills', import.meta.url));
@@ -70,6 +70,7 @@ export const CIRG_SCRIPTS = {
   'cirg:notion': 'cirg notion',
   'cirg:images': 'cirg images',
   'cirg:video': 'cirg video',
+  'cirg:posts': 'cirg posts',
   'cirg:wp': 'cirg wp',
   'cirg:log': 'cirg log',
   'cirg:skills': 'cirg skills',
@@ -263,6 +264,9 @@ export default async function init({ flags, cwd }) {
   const denied = chosen.includes('claude') ? installEnvDeny(cwd) : null;
   const mcpDone = installAhrefsMcpFor(cwd, chosen).filter((m) => m.result === 'created' || m.result === 'updated');
   const notionDone = installNotionMcpFor(cwd, chosen).filter((m) => m.result === 'created' || m.result === 'updated');
+  // Buffer's server only with the posts job (ADR 0030). Nothing chosen yet is not a yes: `cirg skills choose` adds it when posts is chosen.
+  const bufferDone = readChosen(cwd)?.includes('cirg-schedule-posts')
+    ? installBufferMcpFor(cwd, chosen).filter((m) => m.result === 'created' || m.result === 'updated') : [];
   const envCopied = copyEnvExample(cwd);
   const guidesCopied = copyGuides(cwd);
   const workFolders = createWorkFolders(cwd);
@@ -285,6 +289,7 @@ export default async function init({ flags, cwd }) {
   if (mcpDone.length) console.log(`Added the Ahrefs MCP to ${mcpDone.map((m) => m.file).join(', ')}.`);
   if (mcpDone.some((m) => m.env)) console.log('Some of these agents cannot read .env: after the Ahrefs key is saved, the agent runs npm run cirg:mcp -- env (it asks first).');
   if (notionDone.length) console.log(`Added the Notion MCP to ${notionDone.map((m) => m.file).join(', ')} (the editor signs in to Notion once in the agent; no secret).`);
+  if (bufferDone.length) console.log(`Added the Buffer MCP to ${bufferDone.map((m) => m.file).join(', ')} for cirg-schedule-posts (the editor signs in to Buffer once in the agent; no secret).`);
   if (guidesCopied) console.log('Added guides/ (start with guides/START-HERE.md).');
   if (workFolders.length) console.log(`Added ${workFolders.join(' and ')} with a README (put raw photos and clips in footage/<recipe>/; finished work goes to output/).`);
   if (envCopied) console.log('Added .env.example (the credentials template; the cirg-setup skill fills .env for you).');

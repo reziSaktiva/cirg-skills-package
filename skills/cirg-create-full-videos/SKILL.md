@@ -5,7 +5,7 @@ description: Turn an editor's raw side and top cooking videos and the final reci
 
 # CIRG Create Full Videos
 
-The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. You read the recipe, write the script, watch the footage, choose what to keep and write the cut plan. The `cirg video` command cuts, joins and exports exactly what the plan says. You never change the original videos and never upload anything. One recipe per run.
+The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. You read the recipe, write the script, watch the footage, choose what to keep and write the cut plan. The `cirg video` command cuts, joins and exports exactly what the plan says. You never change the original videos. Posting the finished video is the job of `cirg-schedule-posts`, which you offer in Step 8 and which sends nothing until the editor says yes. One recipe per run.
 
 Vertical reels and stories belong to `cirg-create-short-videos`; use it when the editor asks for those. Both skills share one recipe folder, one footage folder and one cut plan.
 
@@ -31,7 +31,7 @@ Ask as `../cirg-create-short-videos/SKILL.md` describes under "Asking questions"
 
 | Mode | When | Do |
 | --- | --- | --- |
-| New video | No `output/<recipe>/videos/full/` yet. | Steps 1 to 9. |
+| New video | No `output/<recipe>/videos/full/` yet. | Steps 1 to 8. |
 | Edit | A full video exists and the editor wants a change. | "Editing an existing video". |
 
 If the editor gives a folder holding several recipes, ask which one first.
@@ -72,6 +72,10 @@ Tell the editor: the **clips used** in order (file, view), the **clips not used*
 Ask "Happy with the full video?" with options "Yes" (Recommended) and "I want to change something". On the second, go to "Editing an existing video". Repeat until yes.
 
 On yes, log it: `npm run cirg:log -- add videos --title="<recipe name>" --type=full --status=done --path=<the video file> --notes="<anything the editor should know, or leave out>"`. Use `--status="partly done"` if the editor stopped before approving. Never show the editor the command; at most say "I added this to your log".
+
+## Step 8. Offer posting
+
+Right after the log line of Step 7, offer to post the video just approved, once per run ("Editing an existing video" and its new approval do not ask again), following `references/handover.md` in `cirg-schedule-posts` for the readiness check, the question and the hand-over. Skip it when the editor stopped before approving. Name "the full video", and say the draft only waits in Buffer as an unlisted YouTube test. Hand over the recipe and the `v-N` of the file `apply` made, for example "garlic-bread: the full video, version 1".
 
 ## Editing rules
 

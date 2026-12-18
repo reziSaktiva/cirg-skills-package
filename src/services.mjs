@@ -81,6 +81,7 @@ export const SKILL_SERVICES = {
   'cirg-image-edit': [],
   'cirg-create-short-videos': ['elevenlabs'],
   'cirg-create-full-videos': [], // the cut alone, no voice-over in version one (ADR 0029)
+  'cirg-schedule-posts': [], // Buffer's MCP sign-in, no key (ADR 0030): readiness is the MCP entry, see check.mjs
 };
 
 // Services a skill can use but does not need to start. A missing one never blocks the skill; it only limits one step.
