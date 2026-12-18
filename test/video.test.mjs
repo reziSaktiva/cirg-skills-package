@@ -17,7 +17,10 @@ import { check } from '../src/commands/check.mjs';
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-vid-'));
 // The work-folder layout (ADR 0023): the cut plan in projects/<recipe>/videos/, versioned videos in output/<recipe>/videos/.
 const planPath = (cwd, slug) => path.join(cwd, 'projects', slug, 'videos', 'cut-plan.json');
-const videoPath = (cwd, slug, name, v = 1) => path.join(cwd, 'output', slug, 'videos', name, `v-${v}`, `${name}.mp4`);
+// The complete reel or story is <recipe>-<type>.mp4 and the one without sounds <recipe>-<type>-wo-sounds.mp4; the full video is full.mp4.
+const videoDir = (cwd, slug, name, v = 1) => path.join(cwd, 'output', slug, 'videos', name, `v-${v}`);
+const videoPath = (cwd, slug, name, v = 1) => path.join(videoDir(cwd, slug, name, v), name === 'full' ? 'full.mp4' : `${slug}-${name}.mp4`);
+const woPath = (cwd, slug, name, v = 1) => path.join(videoDir(cwd, slug, name, v), `${slug}-${name}-wo-sounds.mp4`);
 
 async function clip(file, { w = 320, h = 568, secs = 3, audio = false, madeAt = null, noise = false } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -155,6 +158,7 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
     { angle: 'top', file: 'a1.mp4', subject: 'food', start: 1, end: 3 },
     { angle: 'top', file: 'a1.mp4', subject: 'food', start: 0, end: 2 },
   ];
+  plan.outputs.reel.music = listMusic()[0];
   fs.writeFileSync(planFile, JSON.stringify(plan));
 
   const fr = await quiet(() => video({ args: ['frames', planFile], flags: {}, cwd }));
@@ -174,7 +178,8 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
   const info = await probe(reel);
   assert.equal(info.width, 1080);
   assert.equal(info.height, 1920);
-  assert.equal(info.hasAudio, false); // clip sound is muted by default and this reel has no music
+  assert.equal(info.hasAudio, true);
+  assert.equal((await probe(woPath(cwd, 'garlic-bread', 'reel'))).hasAudio, false); // the clips carry their own sound, but it is muted unless a segment asks for it
   assert.ok(Math.abs(info.duration - 6) < 0.4, `duration ${info.duration}`);
 
   const fin = await quiet(() => video({ args: ['frames', planFile], flags: { rendered: true }, cwd }));
@@ -204,8 +209,10 @@ test('reel gets captions and music; story stays silent until it gets music', asy
   assert.equal(ap.code, 0, ap.out);
   const res = JSON.parse(ap.out)[0];
   assert.match(res.askUser, /No music yet on: story./);
+  assert.ok(!fs.existsSync(videoPath(cwd, 'r', 'story')), 'the complete story waits for its voice-over or music');
+  assert.ok(fs.existsSync(woPath(cwd, 'r', 'story')), 'the story without sounds never waits');
   const reel = await probe(videoPath(cwd, 'r', 'reel'));
-  const story = await probe(videoPath(cwd, 'r', 'story'));
+  const story = await probe(woPath(cwd, 'r', 'story'));
   const reelAssets = path.join(cwd, 'output/r/videos/reel/v-1/assets');
   assert.equal(JSON.parse(fs.readFileSync(path.join(reelAssets, 'captions.json'), 'utf8')).length, 3);
   assert.match(fs.readFileSync(path.join(reelAssets, 'subtitles.srt'), 'utf8'), /^1\n00:00:00,000 --> 00:00:02,000\nAir Fryer Garlic Bread\n/);
@@ -215,11 +222,14 @@ test('reel gets captions and music; story stays silent until it gets music', asy
   assert.ok(Math.abs(reel.duration - 5) < 0.3, `reel ${reel.duration}`);
   // plan with music on the story too: it gets a sound track from the music alone
   plan.outputs.story.music = listMusic()[1];
+  plan.outputs.story.voiceover = false; // the editor chose a story without a voice-over
   fs.writeFileSync(planFile, JSON.stringify(plan));
   const again = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'story' }, cwd }));
   assert.equal(again.code, 0, again.out);
-  assert.equal((await probe(videoPath(cwd, 'r', 'story', 2))).hasAudio, true);
-  assert.equal((await probe(videoPath(cwd, 'r', 'story', 1))).hasAudio, false, 'the first story is kept as v-1');
+  // The version that only held the story without sounds is completed in place: no second version.
+  assert.equal((await probe(videoPath(cwd, 'r', 'story'))).hasAudio, true);
+  assert.equal((await probe(woPath(cwd, 'r', 'story'))).hasAudio, false);
+  assert.ok(!fs.existsSync(videoDir(cwd, 'r', 'story', 2)));
   assert.ok(!fs.existsSync(videoPath(cwd, 'r', 'reel', 2)), 'the reel was not re-rendered');
 });
 
@@ -593,10 +603,11 @@ test('apply renders swipes, labels on a bowl rim and a clock icon', async () => 
     { start: 2.5, end: 4, style: 'label', text: 'Water', rim: { x: 540, y: 960, radius: 380, angle: 35 } },
     { start: 3, end: 4.2, style: 'clock' },
   ];
+  plan.outputs.reel.music = listMusic()[0];
   fs.writeFileSync(planFile, JSON.stringify(plan));
   const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel' }, cwd }));
   assert.equal(ap.code, 0, ap.out);
-  const reel = await probe(videoPath(cwd, 'r', 'reel'));
+  const reel = await probe(woPath(cwd, 'r', 'reel'));
   assert.ok(Math.abs(reel.duration - 6) < 0.2, `reel ${reel.duration}`);
   assert.equal(reel.hasAudio, false, 'clip sound stays muted without "sound": true');
   const srt = fs.readFileSync(path.join(cwd, 'output/r/videos/reel/v-1/assets/subtitles.srt'), 'utf8');
@@ -1038,4 +1049,122 @@ test('full: a vertical clip drawn whole reports its shake at the size it is show
   const tall = await wob(360, 640); // fitted by height: 1080/640 = 1.69x, not 1920/360 = 5.3x
   assert.ok(wide && tall, 'both wobbles are steadied');
   assert.ok(tall.shakeBefore < wide.shakeBefore, `vertical ${tall.shakeBefore}px vs landscape ${wide.shakeBefore}px`);
+});
+
+// --- Short videos: the complete video and the video without sounds, one render, one version (#156) ---
+
+async function shortPlan(cwd, slug = 'toast') {
+  await clip(path.join(cwd, `footage/${slug}/top/a.mp4`), { secs: 4, audio: true });
+  await quiet(() => video({ args: ['plan', `footage/${slug}`], flags: {}, cwd }));
+  const planFile = planPath(cwd, slug);
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  const segs = [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 2 }];
+  plan.outputs.reel.segments = segs;
+  plan.outputs.story.segments = segs;
+  const save = () => fs.writeFileSync(planFile, JSON.stringify(plan));
+  return { plan, planFile, save };
+}
+
+test('one render writes the complete and the without-sounds video of each type into one version, with the agreed names', async () => {
+  const cwd = tmp();
+  const { plan, planFile, save } = await shortPlan(cwd);
+  plan.outputs.reel.music = listMusic()[0];
+  plan.outputs.story.music = listMusic()[1];
+  plan.outputs.story.voiceover = false;
+  save();
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  const res = JSON.parse(ap.out)[0];
+  for (const name of ['reel', 'story']) {
+    assert.deepEqual(fs.readdirSync(videoDir(cwd, 'toast', name, 1)).sort(), ['assets', `toast-${name}-wo-sounds.mp4`, `toast-${name}.mp4`]);
+    assert.ok(!fs.existsSync(videoDir(cwd, 'toast', name, 2)));
+    assert.equal((await probe(videoPath(cwd, 'toast', name))).hasAudio, true, `${name} complete has its music`);
+    const wo = await probe(woPath(cwd, 'toast', name));
+    assert.equal(wo.hasAudio, false, `${name} without sounds has no music (the clips' own sound is muted by default)`);
+    assert.equal(wo.width, 1080);
+    assert.equal(wo.height, 1920);
+  }
+  const reel = res.written.find((w) => w.output === 'reel');
+  assert.equal(reel.version, 'v-1');
+  assert.match(reel.file, /toast-reel\.mp4$/);
+  assert.match(reel.withoutSounds, /toast-reel-wo-sounds\.mp4$/);
+});
+
+test('the complete reel waits for music and the complete story for a voice-over, the one without sounds does not', async () => {
+  const cwd = tmp();
+  const { plan, planFile, save } = await shortPlan(cwd);
+  save();
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
+  const res = JSON.parse(ap.out)[0];
+  assert.equal(ap.code, 0, ap.out);
+  for (const name of ['reel', 'story']) {
+    assert.ok(!fs.existsSync(videoPath(cwd, 'toast', name)), `no complete ${name} yet`);
+    assert.ok(fs.existsSync(woPath(cwd, 'toast', name)), `${name} without sounds is made`);
+  }
+  assert.match(res.askUser, /No music yet on: reel/);
+  assert.match(res.askUser, /voice-over/);
+  assert.deepEqual(res.waiting.map((w) => w.output), ['reel', 'story']);
+  assert.deepEqual(res.written.map((w) => [w.output, w.file ?? null]), [['reel', null], ['story', null]]);
+  // The editor says "no music" on the reel on purpose: the complete reel is made, in the same version.
+  plan.outputs.reel.music = false;
+  save();
+  const again = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel' }, cwd }));
+  assert.equal(again.code, 0, again.out);
+  assert.ok(fs.existsSync(videoPath(cwd, 'toast', 'reel', 1)));
+  assert.ok(!fs.existsSync(videoDir(cwd, 'toast', 'reel', 2)), 'a version that only waited for audio is completed in place');
+  assert.ok(!fs.existsSync(videoPath(cwd, 'toast', 'story')));
+});
+
+test('a revision makes a new version with both videos; --in-place re-renders the newest version and leaves no failed one', async () => {
+  const cwd = tmp();
+  const { plan, planFile, save } = await shortPlan(cwd);
+  plan.outputs.reel.music = listMusic()[0];
+  save();
+  await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel' }, cwd }));
+  const first = fs.statSync(videoPath(cwd, 'toast', 'reel', 1)).mtimeMs;
+  // The editor asks for a change: v-2 holds both files again, v-1 is kept.
+  await new Promise((r) => setTimeout(r, 20));
+  const rev = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel' }, cwd }));
+  assert.equal(rev.code, 0, rev.out);
+  assert.deepEqual(fs.readdirSync(videoDir(cwd, 'toast', 'reel', 2)).sort(), ['assets', 'toast-reel-wo-sounds.mp4', 'toast-reel.mp4']);
+  assert.equal(fs.statSync(videoPath(cwd, 'toast', 'reel', 1)).mtimeMs, first);
+  // The agent's own check found a problem: fix it in place, no v-3.
+  const fix = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel', 'in-place': true }, cwd }));
+  assert.equal(fix.code, 0, fix.out);
+  assert.equal(JSON.parse(fix.out)[0].written[0].version, 'v-2');
+  assert.ok(!fs.existsSync(videoDir(cwd, 'toast', 'reel', 3)));
+  assert.ok(fs.statSync(videoPath(cwd, 'toast', 'reel', 2)).mtimeMs > first);
+  // A failed in-place render keeps the good files.
+  const bad = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  bad.outputs.story.voiceover = 'voiceover-missing.mp3';
+  fs.writeFileSync(planFile, JSON.stringify(bad));
+  const fail = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'story', 'in-place': true }, cwd }));
+  assert.equal(fail.code, 1);
+  assert.ok(!fs.existsSync(videoDir(cwd, 'toast', 'story', 1)), 'a failed render leaves no version');
+  assert.ok(fs.existsSync(videoPath(cwd, 'toast', 'reel', 2)));
+});
+
+test('--in-place without a version yet makes version one', async () => {
+  const cwd = tmp();
+  const { plan, planFile, save } = await shortPlan(cwd);
+  plan.outputs.reel.music = listMusic()[0];
+  save();
+  const r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel', 'in-place': true }, cwd }));
+  assert.equal(r.code, 0, r.out);
+  assert.ok(fs.existsSync(videoPath(cwd, 'toast', 'reel', 1)));
+});
+
+test('a story whose voice-over is a file is complete; the full video keeps full.mp4 and has no without-sounds file', async () => {
+  const cwd = tmp();
+  const { plan, planFile, save } = await shortPlan(cwd);
+  const vo = await runFfmpeg(['-y', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=2', '-c:a', 'aac', path.join(cwd, 'footage/toast/voiceover.m4a')]);
+  assert.equal(vo.code, 0, vo.stderr);
+  plan.outputs.story.voiceover = 'voiceover.m4a';
+  plan.outputs.full.segments = [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 2 }];
+  save();
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'story,full' }, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  assert.equal((await probe(videoPath(cwd, 'toast', 'story'))).hasAudio, true);
+  assert.equal((await probe(woPath(cwd, 'toast', 'story'))).hasAudio, false, 'the voice-over is not in the video without sounds');
+  assert.deepEqual(fs.readdirSync(videoDir(cwd, 'toast', 'full', 1)).sort(), ['assets', 'full.mp4']);
 });

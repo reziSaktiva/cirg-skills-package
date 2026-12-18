@@ -1,11 +1,12 @@
 // The finished outputs that can be posted, and where their newest version lives (ADR 0023). All five are defined here so a
 // new target adds a file and never an output.
-//   reel, story, full  -> output/<recipe>/videos/<id>/v-N/<id>.mp4
+//   reel, story, full  -> output/<recipe>/videos/<id>/v-N/<recipe>-<id>.mp4 (the complete video; full is full.mp4, older reels <id>.mp4)
+//                         The <recipe>-<id>-wo-sounds.mp4 beside it is never posted.
 //   pinterest, instagram-post -> output/<recipe>/images/<id>/v-N/<id>.jpg
 // "story" here is the video; the 1080x1920 story image role is never posted.
 import fs from 'node:fs';
 import path from 'node:path';
-import { outputPath, latestVersion, versions, unix } from '../paths.mjs';
+import { outputPath, latestVersion, versions, unix, videoFile } from '../paths.mjs';
 
 export const OUTPUTS = {
   reel: { kind: 'video', folder: 'videos', ext: 'mp4', label: 'reel' },
@@ -29,7 +30,8 @@ export function findOutput(cwd, recipe, id, wanted) {
     dir = path.join(typeDir, `v-${wanted}`);
   } else dir = latestVersion(typeDir);
   if (!dir) return null;
-  const name = `${id}.${o.ext}`;
+  let name = o.kind === 'video' ? videoFile(recipe, id) : `${id}.${o.ext}`;
+  if (o.kind === 'video' && !fs.existsSync(path.join(dir, name))) name = `${id}.${o.ext}`; // a version made before the complete video was named by recipe
   const file = path.join(dir, name);
   if (!fs.existsSync(file)) return null;
   const number = Number(path.basename(dir).slice(2));
