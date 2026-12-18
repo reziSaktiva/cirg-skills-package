@@ -1,6 +1,6 @@
 ---
 name: cirg-assistant
-description: Answer a Cook It Real Good editor's questions about where a recipe is and what to do next, in plain words, without changing anything. Use when an editor asks "where is <recipe>", "what's next for <recipe>", "what step is this recipe at", or how far a recipe has got.
+description: Answer a Cook It Real Good editor's questions about where a recipe is and what to do next, and how posts did on Buffer, in plain words, without changing anything. Use when an editor asks "where is <recipe>", "what's next for <recipe>", "what step is this recipe at", how far a recipe has got, how the team did this week or month, which posts did best, or how one post did.
 ---
 
 # CIRG Assistant
@@ -38,8 +38,30 @@ Steps 2 and 5 are done by hand on purpose: never say a skill is missing for them
 
 Another editor's local work is not visible here, only this folder and the two team-wide checks (the site, and Buffer).
 
+## How the posts did, from Buffer
+
+Questions: how did we do this week or month, which posts did best, how did one post do. Needs Buffer (see below); if it is not connected, offer "connect buffer" first.
+
+- **Period.** Default is the last 30 days against the 30 days before, in the Buffer account's time zone (`get_account` gives it). The editor can name another period; use the same length for the one before it.
+- **One post** ("how did this reel do"): find it with `list_posts` / `get_post` and read its metrics. Answer directly. No file, no command.
+- **Many posts or totals** (the week or month, best posts, per network): read with `get_aggregated_post_metrics` (per channel, for the period and for the one before) and `list_posts` with metrics for the posts. Save them as one scratch file `projects/insights/insights-found.json`, overwriting it each time, and run `npm run cirg:assistant -- insights --found=projects/insights/insights-found.json`. Do not add up, rank or judge the numbers yourself; explain what the command prints.
+
+```
+{ "timezone": "<account time zone>", "period": { "from": "YYYY-MM-DD", "to": "YYYY-MM-DD" }, "prior": { "from": "...", "to": "..." },
+  "channels": [ { "id", "name", "service", "current": { <metrics> }, "prior": { <metrics> } } ],
+  "posts": [ { "id", "service", "status", "sentAt" or "dueAt", "text", "metrics": { <metrics> } } ] }
+```
+
+`service` is `instagram`, `facebook`, `pinterest` or `tiktok`. Metric names: `views`, `reach`, `impressions`, `clicks`, `pinClicks`, `watchTime`, `saves`, `shares`, `follows`, `reactions`, `comments`, `postCount`. Leave out a metric Buffer does not return; do not invent it.
+
+- **Rankings are per network, by that network's own metrics:** Instagram views and reach, Facebook impressions and clicks, Pinterest impressions and pin clicks, TikTok views and watch time.
+- **Under 100 reach or impressions** the command gives raw counts with "too few views to judge": say that, and give no rate and no best or worst. The scratch file is never listed as output, and nothing is logged.
+- **Data notes.** The command lists the notes that apply (`dataNotes`); put each one in a single line under the answer, and only those that apply: TikTok numbers look unreliable, posts older than about 30 days no longer refresh, a metric a network leaves out shows as `0`, and only posts Buffer can see are counted.
+- **Saving.** Only when the editor asks ("save this"), write the answer to `output/insights/<date>-<topic>.md`.
+- **Never** call a Buffer write tool (`create_post`, `edit_post`, `delete_post`, `create_idea`, `create_tag`, templates, uploads) for any of this.
+
 ## Buffer, and which agents have it
 
-Buffer is read through its own MCP server (`buffer`), signed in once in the agent, in Claude Code, Codex and Cursor only. When a question first needs Buffer and it is not added, offer "connect buffer" and follow `cirg-schedule-posts` for the same sign-in. On any other agent, still answer the progress question, and say in one plain sentence that Buffer data needs Claude Code, Codex or Cursor.
+Buffer is read through its own MCP server (`buffer`), signed in once in the agent, in Claude Code, Codex and Cursor only. When a question first needs Buffer and it is not added, offer "connect buffer" and follow `cirg-schedule-posts` for the same sign-in. On any other agent, still answer the progress question, and say in one plain sentence that performance (how posts did) needs Claude Code, Codex or Cursor.
 
 `npm run cirg:doctor` lists the sources the assistant can use (the WordPress login saved, the Buffer server added). A missing source only limits some answers; the assistant is never "not ready".
