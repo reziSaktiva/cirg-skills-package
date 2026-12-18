@@ -56,3 +56,10 @@ export function newVersion(typeDir) {
 
 /** Removes a version folder whose render failed, so no empty version is left and the highest number stays the latest. */
 export const dropVersion = (dir) => fs.rmSync(dir, { recursive: true, force: true });
+
+/**
+ * The file names inside a video version folder. A reel or story is `<recipe>-<type>.mp4` (the complete video, with its
+ * sounds) and `<recipe>-<type>-wo-sounds.mp4` (no music, no voice-over). The full video stays `full.mp4`.
+ */
+export const videoFile = (recipe, type) => (type === 'full' ? 'full.mp4' : `${recipe}-${type}.mp4`);
+export const videoWithoutSoundsFile = (recipe, type) => (type === 'full' ? null : `${recipe}-${type}-wo-sounds.mp4`);

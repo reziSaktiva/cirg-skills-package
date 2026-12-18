@@ -75,3 +75,19 @@ test('cirg-assistant allows only the named read tools and never names a write to
     if (writes) assert.match(line, /\bnever\b/i, `a write tool is named outside a "never" sentence: ${line}`);
   }
 });
+
+test('the short-video skill describes the complete video and the video without sounds, and asks for music before the render', () => {
+  const text = fs.readFileSync(path.join(skillsDir, 'cirg-create-short-videos', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+  for (const re of [
+    /<recipe slug>-reel\.mp4/, /<recipe slug>-story\.mp4/, /<recipe slug>-reel-wo-sounds\.mp4/, /<recipe slug>-story-wo-sounds\.mp4/,
+    /complete video/i, /video without sounds/i,
+    /same render/i, /--in-place/,
+    /clips do carry their own sound/,
+    /Posting uses the complete video, never the video without sounds/,
+    /show each complete video in the chat session/,
+  ]) assert.match(text, re);
+  // the music question comes before the first render, and the approval question after the videos are shown
+  assert.ok(text.indexOf('Ask for the music before the first render') < text.indexOf('Run `npm run cirg:video -- apply <planFile>`'));
+  assert.ok(text.indexOf('show each complete video in the chat session') < text.indexOf('ask "Happy with the videos?"'));
+  assert.doesNotMatch(text, /output\/<recipe>\/videos\/<reel\|story>\/v-N\/<reel\|story>\.mp4/);
+});
