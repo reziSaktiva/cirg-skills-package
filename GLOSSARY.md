@@ -3,7 +3,7 @@
 Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 
 - **Admin** (also **editor**): a Cook It Real Good content editor who runs skills in an AI agent from their work folder. Not a developer: the agent runs every command and asks before changing the system; the editor never types an install command.
-- **Skill**: a folder `skills/<name>/SKILL.md` (prefix `cirg-`) installed into the work folder's `.agents/skills` and `.claude/skills` by `cirg init`. Plain procedure; contains no secrets and no house content.
+- **Skill**: a folder `skills/<name>/SKILL.md` (prefix `cirg-`) installed by `cirg init` into the one folder the chosen platform reads: `.claude/skills` for Claude Code, `.agents/skills` for every other platform (ADR 0033). Plain procedure; contains no secrets and no house content.
 - **`cirg` CLI**: the Node CLI in this package, installed into the work folder from a release file. Skills call it through `npm run cirg:<command>`. Owns the calls to WordPress, and to Notion when there is a Notion token, plus `cirg auth`. It never calls Ahrefs: the agent does, through the Ahrefs MCP, and the CLI reads the saved results (ADR 0022). With the Notion sign-in, the agent reads and writes Notion and the CLI decides every value (ADR 0027).
 - **Release file**: `cirg.tgz`, attached to each GitHub Release. It is what editors install, pinned to one version; `cirg update` moves to a newer one (ADR 0026).
 - **Agent**: the AI coding app the editor talks to, such as Claude Code, Codex or Cursor. **Tier 1** agents (Claude Code, Codex, Cursor) are smoke-tested every release; **Tier 2** agents (Gemini CLI, Copilot in VS Code, OpenCode, Windsurf, Amp) are supported from their docs (ADR 0024).

@@ -76,10 +76,10 @@ test('init without the posts job adds no Buffer server; with it, adds one and sa
   assert.doesNotMatch(again.printed, /Added the Buffer MCP/, 'idempotent');
 });
 
-test('init installs the posts skill in both skill folders, whatever the job', async () => {
+test('init installs the posts skill in the platform skill folder, whatever the job', async () => {
   const d = tmp();
   await capture(() => init({ flags: { agent: 'claude', 'no-install': true }, cwd: d }));
-  for (const dir of ['.agents/skills', '.claude/skills']) {
+  for (const dir of ['.claude/skills']) {
     assert.match(read(d, `${dir}/${POSTS}/SKILL.md`).replace(/\r\n/g, '\n'), new RegExp(`^---\\nname: ${POSTS}\\n`)); // CRLF-tolerant: git autocrlf on Windows
   }
 });
@@ -217,7 +217,7 @@ const POST_IT = [
 for (const p of POST_IT) {
   test(`${p.skill} offers posting once, after approval, naming its outputs and following the shared hand-over rules`, async () => {
     const d = tmp();
-    await capture(() => init({ flags: { agent: 'claude', 'no-install': true }, cwd: d }));
+    await capture(() => init({ flags: { agent: 'claude,codex', 'no-install': true }, cwd: d }));
     for (const dir of ['.agents/skills', '.claude/skills']) {
       const installed = lfText(read(d, `${dir}/${p.skill}/SKILL.md`));
       assert.equal(installed, lfText(fs.readFileSync(new URL(`../skills/${p.skill}/SKILL.md`, import.meta.url), 'utf8')), `${dir} copy matches skills/`);

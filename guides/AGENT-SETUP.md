@@ -55,7 +55,7 @@ A new install is often not visible in the same session. Run `node --version` aga
 
 ## Step 2. Install the skills
 
-Run these two commands in the current folder, one after the other. Replace `<agent>` with the agent you are:
+Run these two commands in the current folder, one after the other. Replace `<agent>` with the agent you are (see the platform question below the table):
 
 ```bash
 npm install --save-dev --no-audit --no-fund https://github.com/reziSaktiva/cirg-skills-package/releases/latest/download/cirg.tgz
@@ -75,9 +75,9 @@ The first downloads the newest release once (about 230 MB, a few minutes on a sl
 | OpenCode | `opencode` |
 | Amp | `amp` |
 
-Inside an app that runs agents for the user (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban), use the name of the agent you are, not the app (see "Inside a host app" below). Another agent, or not sure: use `claude`. The skills always go into `.agents/skills` and `.claude/skills`, which every supported agent reads; the name only picks the rules file and the Ahrefs connection.
+Inside an app that runs agents for the user (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban), use the name of the agent you are, not the app (see "Inside a host app" below).
 
-If you are not sure which one you are, ask the user.
+**Know the platform before you run `init`.** If you can tell which agent you are, use its name from the table. If you cannot, ask the user which AI coding tool they use, as clickable options with "other" last (more than one is allowed): Claude Code, Codex, Cursor, Gemini, Copilot, Windsurf, OpenCode, Amp, other. Never guess and never default to Claude. "Other" uses `--agent other`. Without `--agent`, `init` keeps the agents already set up in the folder; if there are none it stops, writes nothing and lists the choices. `init` writes the skills only into the folder that platform reads (`.claude/skills` for Claude Code, `.agents/skills` for the rest, `other` included) and the rules file and MCP config only for the platforms chosen.
 
 ## Step 3. Read AGENTS.md
 
