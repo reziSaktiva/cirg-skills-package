@@ -25,6 +25,8 @@ Usage:
         | record <recipe> --target=... --post-id=... | schedule <recipe> --posts=<IDs> [--at=<time>] [--found=<file>] [--done]
         | list <recipe> [--status=..] | board [--found=<file> --choose=<name>]
                                           Post finished work (reel, story, full video, Pinterest pin, Instagram post) to Buffer as drafts: check every value and print the posts, record what Buffer created, then schedule the drafts the editor said yes to. Exit 5: read Buffer first; exit 4: the editor must say yes to a repeat
+  cirg assistant progress <recipe> [--found=<file>]
+                                          Read-only: where a recipe is in the eight-step recipe workflow, what comes next, whether its article is live and what Buffer shows posted for its link (from a found file)
   cirg log add <skill> --title=... --status=... --path=...   Add a row to logs/<skill>/log.md
   cirg log images <projects/recipe>                          Log every image of a recipe, one row each
   cirg wp validate | create-draft <file>   Check a draft file, then save it to WordPress as a draft

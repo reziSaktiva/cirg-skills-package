@@ -71,6 +71,7 @@ export const CIRG_SCRIPTS = {
   'cirg:images': 'cirg images',
   'cirg:video': 'cirg video',
   'cirg:posts': 'cirg posts',
+  'cirg:assistant': 'cirg assistant',
   'cirg:wp': 'cirg wp',
   'cirg:log': 'cirg log',
   'cirg:skills': 'cirg skills',
