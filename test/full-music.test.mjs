@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
-import { validatePlan } from '../src/video/plan.mjs';
 import video from '../src/commands/video.mjs';
 
 // Music on the full video (ADR 0031, ticket 134), tested through `cirg video` on small generated clips and small generated
@@ -62,9 +61,9 @@ async function fixture({ secs = 8 } = {}) {
   return { cwd, plan };
 }
 
-const apply = async (cwd, plan) => {
+const apply = async (cwd, plan, only = 'full') => {
   fs.writeFileSync(planPath(cwd), JSON.stringify(plan));
-  const r = await quiet(() => video({ args: ['apply', planPath(cwd)], flags: { only: 'full' }, cwd }));
+  const r = await quiet(() => video({ args: ['apply', planPath(cwd)], flags: only ? { only } : {}, cwd }));
   return { code: r.code, res: JSON.parse(r.out)[0] };
 };
 
@@ -102,17 +101,26 @@ async function withBundledTrack() {
   return rendered;
 }
 
-test('the plan check accepts -10 and a little louder on the full video only', async () => {
+test('the music loudness limit is -6 on the full video (-8 is rendered at -8) and stays -10 on the reel and story', async () => {
   const music = await musicFolder();
-  const clips = [{ angle: 'side', file: 's1.mp4', duration: 20, width: 640, height: 360 }];
-  const segments = [seg('side', 's1.mp4', 0, 8)];
-  const check = (name, musicLoudness) => withMusicFolder(music, () => validatePlan({ clips, outputs: { [name]: { segments, music: 'long-a.m4a', musicLoudness } } }, [name]));
-  assert.deepEqual(await check('full', -10), []);
-  assert.deepEqual(await check('full', -8), []);
-  assert.match((await check('full', -4)).join(' '), /musicLoudness must be a number between -60 and -6/);
-  assert.match((await check('reel', -8)).join(' '), /musicLoudness must be a number between -60 and -10/, 'the reel limit is unchanged');
-  assert.match((await check('story', -8)).join(' '), /musicLoudness must be a number between -60 and -10/, 'the story limit is unchanged');
-  assert.deepEqual(await check('reel', -24), []);
+  const { cwd, plan } = await fixture({ secs: 4 });
+  plan.outputs.reel.segments = plan.outputs.story.segments = [seg('side', 's1.mp4', 0, 2)];
+  plan.outputs.reel.music = plan.outputs.story.music = 'long-a.m4a';
+  plan.outputs.reel.musicLoudness = plan.outputs.story.musicLoudness = -8;
+  plan.outputs.full.music = 'long-a.m4a';
+  plan.outputs.full.musicLoudness = -4;
+  const refused = await withMusicFolder(music, () => apply(cwd, plan, null));
+  const problems = refused.res.problems.join(' | ');
+  assert.equal(refused.code, 1);
+  assert.match(problems, /full: musicLoudness must be a number between -60 and -6/);
+  assert.match(problems, /reel: musicLoudness must be a number between -60 and -10/);
+  assert.match(problems, /story: musicLoudness must be a number between -60 and -10/);
+  assert.ok(!fs.existsSync(path.join(cwd, 'output')), 'nothing is rendered');
+  plan.outputs.full.musicLoudness = -8;
+  const loud = await withMusicFolder(music, () => apply(cwd, plan));
+  assert.equal(loud.code, 0, JSON.stringify(loud.res));
+  const level = await lufs(fullFile(cwd));
+  assert.ok(level > -9.5 && level < -6.5, `integrated loudness ${level} LUFS`);
 });
 
 test('full with music: about -10 LUFS, 48 kHz, no clip sound heard, fades in and out', async () => {

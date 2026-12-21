@@ -239,7 +239,7 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
     inputs.push(...(frame.neverLoopMusic ? [] : ['-stream_loop', '-1']), '-i', path.join(musicDir(), o.music));
     const fade = Math.min(frame.fadeOutSeconds ?? 2, seconds / 4);
     const peak = frame.musicLufs != null ? -1.5 : -3; // a loud master has little room under the true-peak limit
-    parts.push(`[${mIdx}:a]${fit},atrim=0:${seconds},asetpts=PTS-STARTPTS,loudnorm=I=${o.musicLoudness ?? frame.musicLufs ?? (o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS)}:TP=${peak}:LRA=11,afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)},${pad}[music]`);
+    parts.push(`[${mIdx}:a]${fit},atrim=0:${seconds},asetpts=PTS-STARTPTS,loudnorm=I=${o.musicLoudness ?? frame.musicLufs ?? (o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS)}:TP=${peak}:LRA=11,${fit},afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)},${pad}[music]`);
     bed.push('[music]');
   }
   if (o.voiceover) {
