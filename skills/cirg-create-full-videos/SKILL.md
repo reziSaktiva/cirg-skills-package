@@ -125,8 +125,9 @@ Length and shots:
 Every full video now has captions and music, and `apply` refuses one without captions.
 
 1. Get the final recipe and the footage (Step 1). Fill the "On-screen text" column of `projects/<recipe>/videos/full-script.md` as under "Captions" (write the script as in Step 2 when the file is missing), show the whole script and get "Yes".
-2. Time the captions onto the existing `outputs.full.segments` as in Step 4, using the contact sheets (run `frames` if they are gone). Make the change the editor asked for, if any, in the same pass.
-3. Set `outputs.full.music` to `null` and carry on from Step 5, without `--in-place`: the old version is kept and the upgrade is a new one.
+2. Check the existing `outputs.full.segments` against the script on the contact sheets (run `frames` if they are gone): every ingredient and every step must be visible inside a cut, since a version one take may end before the last ingredient goes in. Where one is not, change that cut, show the editor the changed rows and get "Yes".
+3. Time the captions onto the cuts as in Step 4. Make the change the editor asked for, if any, in the same pass.
+4. Set `outputs.full.music` to `null` and carry on from Step 5, without `--in-place`: the old version is kept and the upgrade is a new one.
 
 ## Editing an existing video
 

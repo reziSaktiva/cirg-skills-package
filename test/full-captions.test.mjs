@@ -168,3 +168,17 @@ test('frames --rendered shows every full caption on the parts sheet, also severa
     assert.ok(data.some((v) => v > 200), `tile ${tile} shows its caption`);
   }
 });
+
+test('full captions have the bundled font, so a computer without the team fonts is told of none missing', async () => {
+  const { cwd, plan } = await fixture();
+  plan.outputs.full.captions = [cap('Mix.', 0.5, 2)];
+  const before = process.env.CIRG_FONTS_DIR;
+  process.env.CIRG_FONTS_DIR = tmp(); // no team fonts
+  try {
+    const { code, res } = await apply(cwd, plan);
+    assert.equal(code, 0, JSON.stringify(res));
+    assert.equal(res.fontsMissing, undefined);
+  } finally {
+    if (before === undefined) delete process.env.CIRG_FONTS_DIR; else process.env.CIRG_FONTS_DIR = before;
+  }
+});

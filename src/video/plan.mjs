@@ -266,7 +266,7 @@ export function validatePlan(plan, only = null) {
       problems.push(`${name}: voiceover must be the file name of the voice-over in the footage folder, like voiceover.m4a (or false for none).`);
     }
     const frame = OUTPUTS[name];
-    if (frame.noSfx && (o.sfx ?? []).length) problems.push(`${name}: the ${name} video has no sound effects in version one. Remove "sfx".`);
+    if (frame.noSfx && (o.sfx ?? []).length) problems.push(`${name}: the ${name} video has no sound effects. Remove "sfx".`);
     if (frame.noVoiceover && o.voiceover) problems.push(`${name}: the ${name} video has no voice-over. Remove "voiceover".`);
     if (o.music === false) {
       if (name === 'story') problems.push(`${name}: music false (no music, the clips' own sound instead) is only for the reel and the full video. Leave music out or null for no music.`);

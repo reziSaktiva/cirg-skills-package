@@ -199,7 +199,7 @@ export const DUCK = { threshold: 0.02, ratio: 8, attack: 20, release: 400, knee:
 export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
   const frame = OUTPUTS[name];
   // The full video has no voice-over or sound effects, whatever the plan says. With music the clips' own sound is muted (the
-  // music replaces it, ADR 0031); with `music: false` it is the whole track, as in version one.
+  // music replaces it, ADR 0031); with `music: false` it is the whole track.
   const o = frame.noVoiceover ? { ...plan.outputs[name], voiceover: null, sfx: [] } : plan.outputs[name];
   const segs = o.segments;
   const wantClips = frame.clipSound && !(frame.musicReplacesClips && o.music);
@@ -448,10 +448,10 @@ export async function partsSheet(videoFile, segments, outFile, frame = OUTPUTS.r
     first += n;
     return shot;
   });
-  const read = frame.recipeCaptions ? captions : [];
+  const captionsToRead = frame.recipeCaptions ? captions : []; // must be readable on the sheet
   const [perRow, width] = frame.recipeCaptions ? [4, 480] : [6, 180];
   const picks = shots.map((s) => ({ frame: s.mid, subject: s.subject }));
-  for (const c of read) {
+  for (const c of captionsToRead) {
     if (picks.some((p) => fullyShown(c, p.frame / frame.fps))) continue;
     const at = Math.min(first - 1, Math.round(((c.start + c.end) / 2) * frame.fps));
     picks.push({ frame: at, subject: shots.find((s) => at >= s.from && at < s.to)?.subject ?? null });
@@ -468,7 +468,7 @@ export async function partsSheet(videoFile, segments, outFile, frame = OUTPUTS.r
     perRow,
     parts: parts.map((p, tile) => {
       const t = p.frame / frame.fps;
-      const shown = read.filter((c) => t >= c.start && t <= c.end).map((c) => c.text);
+      const shown = captionsToRead.filter((c) => t >= c.start && t <= c.end).map((c) => c.text);
       return { tile, at: Math.round(t * 100) / 100, subject: p.subject, ...(shown.length ? { captions: shown } : {}) };
     }),
   };

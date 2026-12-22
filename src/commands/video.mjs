@@ -190,7 +190,8 @@ async function applyOne(planFile, cwd, only, inPlace = false) {
     try {
       const made = await renderOutput(p, name, source, partial(complete), { clipsDir: path.join(dir, 'assets', 'clips'), fonts, withoutSoundsFile: partial(withoutSounds) });
       for (const f of [complete, withoutSounds]) if (f) fs.renameSync(partial(f), f);
-      for (const c of o.captions ?? []) {
+      // Recipe captions (the full video) have their own bundled font, whatever the team fonts.
+      for (const c of OUTPUTS[name].recipeCaptions ? [] : o.captions ?? []) {
         const style = c.style ?? 'step';
         if (isWebsite(c)) usedRoles.add(fonts.label === FALLBACK ? 'title' : 'label'); // without SF Pro it is a plain step caption
         else if (style === 'step' || (style === 'label' && c.prefix)) usedRoles.add('title');
