@@ -2,6 +2,8 @@ name: Test
 
 # Editors use Windows and macOS (fully supported) and sometimes Linux (best effort), ADR 0024.
 # `test`: the unit tests on Windows and macOS on Node 24 (what setup installs), and on Ubuntu on Node 20 (the oldest supported).
+# The Mac unit tests run on Intel: Apple silicon runners (macos-latest) can sit queued until GitHub cancels the job.
+# The install job stays on macos-latest, so Apple silicon is still covered.
 # `install`: the editors' real install path from a release file (ADR 0026) on Windows and macOS: npm pack, install the
 # file into an empty folder, run init, then check the skills, the cirg scripts, ffmpeg, sharp and the doctor
 # (scripts/ci-install-check.mjs).
@@ -33,7 +35,7 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, node: 24 }
-          - { os: macos-latest, node: 24 }
+          - { os: macos-15-intel, node: 24 }
           - { os: ubuntu-latest, node: 20 }
     runs-on: ${{ matrix.os }}
     steps:
