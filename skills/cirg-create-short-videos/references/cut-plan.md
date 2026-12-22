@@ -59,7 +59,7 @@ The total of all segments of an output must not pass its `maxSeconds`; `apply` r
 
 ## The full video
 
-`outputs.full` is made by `apply --only=full` into `output/<recipe>/videos/full/v-N/full.mp4`. Its segments take the fields of the reel's (`angle`, `file`, `subject`, `start`, `end`, `crop`, `pan`, `steady`) with these differences:
+`outputs.full` is made by `apply --only=full` into `output/<recipe>/videos/full/v-N/<recipe slug>-full.mp4`, with a silent `<recipe slug>-full-wo-sounds.mp4` beside it. Its segments take the fields of the reel's (`angle`, `file`, `subject`, `start`, `end`, `crop`, `pan`, `steady`) with these differences:
 
 | | `full` |
 | --- | --- |

@@ -12,7 +12,8 @@ import video from '../src/commands/video.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-fm-'));
 const planPath = (cwd) => path.join(cwd, 'projects', 'pasta', 'videos', 'cut-plan.json');
-const fullFile = (cwd) => path.join(cwd, 'output', 'pasta', 'videos', 'full', 'v-1', 'full.mp4');
+const fullFile = (cwd) => path.join(cwd, 'output', 'pasta', 'videos', 'full', 'v-1', 'pasta-full.mp4');
+const silentFile = (cwd) => path.join(path.dirname(fullFile(cwd)), 'pasta-full-wo-sounds.mp4');
 const seg = (angle, file, start, end) => ({ angle, file, subject: 'food', start, end });
 
 async function quiet(fn) {
@@ -182,13 +183,15 @@ test('music false keeps version one\'s sound: the clips\' own, low and even, wit
   assert.equal(res.written[0].licence, undefined, 'no track, no licence line');
 });
 
-test('with no music set, apply lists only the bundled tracks long enough for the video, with the licence warning, and renders nothing', async () => {
+test('with no music set, apply lists only the bundled tracks long enough for the video, with the licence warning, and makes only the video without sounds', async () => {
   const music = await musicFolder();
   const { cwd, plan } = await fixture(); // 8s: long-a (12s), long-b (10s) and xmas (11s) fit; short (5s) does not; mine is not a bundled track
   const { code, res } = await withMusicFolder(music, () => apply(cwd, plan));
   assert.equal(code, 0, JSON.stringify(res));
-  assert.deepEqual(res.written, []);
-  assert.ok(!fs.existsSync(path.join(cwd, 'output')), 'no render and no version while the music waits');
+  assert.equal(res.written[0].file, undefined, 'the complete video waits for its music');
+  assert.match(res.written[0].withoutSounds, /pasta-full-wo-sounds\.mp4$/);
+  assert.match(res.askUser, /without sounds is/i);
+  assert.ok(fs.existsSync(silentFile(cwd)) && !fs.existsSync(fullFile(cwd)));
   assert.deepEqual(res.waiting, [{ output: 'full', reason: 'the full video has no music yet' }]);
   const { tracks, videoSeconds, licence } = res.musicChoices;
   assert.equal(videoSeconds, 8);
@@ -225,4 +228,35 @@ test('the licence line comes with the written video for a bundled track, and not
   assert.equal(own.res.written[0].music, 'mine.m4a');
   assert.equal(own.res.written[0].licence, undefined);
   assert.equal(own.res.askUser, undefined);
+});
+
+test('one render makes the complete full video and a silent one with the same picture, in one version', async () => {
+  const music = await musicFolder();
+  for (const choice of ['long-a.m4a', false]) {
+    const { cwd, plan } = await fixture();
+    plan.outputs.full.music = choice;
+    plan.outputs.full.segments[0].sound = true; // even a part that asks for its clip sound is silent here
+    const { code, res } = await withMusicFolder(music, () => apply(cwd, plan));
+    assert.equal(code, 0, JSON.stringify(res));
+    assert.match(res.written[0].file, /pasta-full\.mp4$/);
+    assert.match(res.written[0].withoutSounds, /pasta-full-wo-sounds\.mp4$/);
+    const [complete, silent] = [await probe(fullFile(cwd)), await probe(silentFile(cwd))];
+    assert.equal(complete.hasAudio, true);
+    assert.equal(silent.hasAudio, false, 'no music and no clip sound');
+    assert.deepEqual([silent.width, silent.height], [complete.width, complete.height]);
+    assert.ok(Math.abs(silent.duration - complete.duration) < 0.05);
+  }
+});
+
+test('choosing the music later completes the same version; a version with an old full.mp4 is left alone', async () => {
+  const music = await musicFolder();
+  const { cwd, plan } = await fixture();
+  await withMusicFolder(music, () => apply(cwd, plan));
+  plan.outputs.full.music = 'long-a.m4a';
+  const done = await withMusicFolder(music, () => apply(cwd, plan));
+  assert.equal(done.res.written[0].version, 'v-1', JSON.stringify(done.res));
+  assert.ok(fs.existsSync(fullFile(cwd)) && fs.existsSync(silentFile(cwd)));
+  fs.renameSync(fullFile(cwd), path.join(path.dirname(fullFile(cwd)), 'full.mp4'));
+  const next = await withMusicFolder(music, () => apply(cwd, plan));
+  assert.equal(next.res.written[0].version, 'v-2', 'an old finished version is never overwritten');
 });
