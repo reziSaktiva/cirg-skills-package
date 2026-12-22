@@ -161,3 +161,26 @@ test('setup, the shared instructions and the README offer the roundup draft job'
   assert.match(readText('templates', 'AGENTS.md'), /`cirg-create-roundup-draft`/);
   assert.match(readText('README.md'), /cirg-create-roundup-draft/);
 });
+
+test('the roundup draft skill writes the article: story first, parts approved list first, validated, then the result file', () => {
+  const dir = path.join(skillsDir, 'cirg-create-roundup-draft');
+  const t = readText('skills', 'cirg-create-roundup-draft', 'SKILL.md');
+  const at = (s) => { const i = t.indexOf(s); assert.ok(i >= 0, `missing: ${s}`); return i; };
+  assert.match(t, /npm run cirg:references fetch/);
+  assert.match(t, /npm run cirg:roundup -- read/);
+  assert.ok(at('your own story') < at('projects/<roundup>/draft/roundup.json'), 'the story is asked for before the article is written');
+  assert.ok(at('1. **The recipe list**') < at('2. **Intro'), 'the recipe list is approved first');
+  assert.ok(at('2. **Intro') < at('npm run cirg:roundup -- validate'), 'approval, then validation');
+  assert.ok(at('npm run cirg:roundup -- validate') < at('output/<roundup>/article-draft'), 'validated before the result file is written');
+  assert.match(t, /extra topic sections? only when/i);
+  assert.match(t, /makes? no images/i);
+  // every file the skill points at exists, its own and the recipe draft's
+  for (const m of t.matchAll(/`((?:\.\.\/[\w-]+\/)?references\/[\w.-]+\.md)`/g)) assert.ok(fs.existsSync(path.join(dir, m[1])), m[1]);
+});
+
+test('the roundup article example in the reference passes validation', async () => {
+  const ref = readText('skills', 'cirg-create-roundup-draft', 'references', 'roundup-article.md');
+  const { validateRoundup } = await import('../src/roundup/validate.mjs');
+  const example = JSON.parse(ref.match(/```json\n([\s\S]*?)\n```/)[1]);
+  assert.deepEqual(validateRoundup(example).errors, []);
+});

@@ -7,21 +7,34 @@ const API = `${WP_URL}/wp-json/wp/v2`;
 const PER_SEARCH = 25;
 const POST_FIELDS = 'id,title,link,date';
 
-const text = (html) => decode(String(html ?? '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+export const text = (html) => decode(String(html ?? '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 
 // A roundup embeds a WP Recipe Maker List; older ones only have the numbered title ("11 Crispy Fritters Recipe").
 const isRoundup = (p) => /wprm-list-\d+/.test(p.content?.rendered ?? '') || /\b\d+\b.*\brecipes?\b/i.test(text(p.title.rendered));
 
-export async function findForRoundup(queries, { fetchFn = fetch } = {}) {
-  const get = async (path) => {
+export const cardIds = (post) => [...(post.content?.rendered ?? '').matchAll(/wprm-recipe-container-(\d+)/g)].map((m) => Number(m[1]));
+
+export function siteReader(fetchFn) {
+  return async (path) => {
     const res = await fetchFn(`${API}/${path}`, { headers: { accept: 'application/json' } });
     if (!res.ok) throw new Error(`Could not read the site: the site answered ${res.status}. Try again in a minute.`);
     return res.json();
   };
+}
+
+// The post slug of a CIRG link, or why it is not looked up.
+export function slugOf(link) {
+  let url;
+  try { url = new URL(link); } catch { return { why: 'not a link' }; }
+  if (![FRONT_URL, WP_URL].some((site) => new URL(site).host === url.host)) return { why: 'another site\'s link: not looked up' };
+  return { slug: url.pathname.split('/').filter(Boolean).pop() ?? '' };
+}
+
+export async function findForRoundup(queries, { fetchFn = fetch } = {}) {
+  const get = siteReader(fetchFn);
   const records = new Map(); // recipe ID -> the recipe record, in the order found
   const roundups = new Map();
   const notFound = [];
-  const cardIds = (post) => [...(post.content?.rendered ?? '').matchAll(/wprm-recipe-container-(\d+)/g)].map((m) => Number(m[1]));
   const addRecords = async (ids) => {
     const wanted = [...new Set(ids)].filter((id) => !records.has(id));
     for (let i = 0; i < wanted.length; i += 100) {
@@ -31,12 +44,11 @@ export async function findForRoundup(queries, { fetchFn = fetch } = {}) {
 
   for (const query of queries) {
     if (/^https?:\/\//i.test(query)) {
-      const url = new URL(query);
-      if (![FRONT_URL, WP_URL].some((site) => new URL(site).host === url.host)) {
-        notFound.push({ query, why: 'another site\'s link: not looked up' });
+      const { slug, why } = slugOf(query);
+      if (why) {
+        notFound.push({ query, why });
         continue;
       }
-      const slug = url.pathname.split('/').filter(Boolean).pop() ?? '';
       const [post] = await get(`posts?slug=${encodeURIComponent(slug)}&_fields=${POST_FIELDS},content`);
       if (!post) notFound.push({ query, why: 'no published post has that link' });
       else if (!cardIds(post).length) notFound.push({ query, why: 'that post has no recipe card' });

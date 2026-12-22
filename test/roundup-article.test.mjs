@@ -1,0 +1,117 @@
+// `cirg roundup validate`: the roundup article file (roundup.json) is checked before the result file is written.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { run } from '../src/cli.mjs';
+
+const S = 'https://www.cookitrealgood.com';
+const p = (t) => `<!-- wp:paragraph -->\n<p>${t}</p>\n<!-- /wp:paragraph -->`;
+const h2 = (t) => `<!-- wp:heading -->\n<h2 class="wp-block-heading">${t}</h2>\n<!-- /wp:heading -->`;
+const faq = (n) => {
+  const q = Array.from({ length: n }, (_, i) => ({ id: `faq-question-179517318700${i}`, question: `Q${i}?`, answer: 'A.', jsonQuestion: `Q${i}?`, jsonAnswer: 'A.', images: [] }));
+  return `<!-- wp:yoast/faq-block ${JSON.stringify({ questions: q })} -->\n<div class="schema-faq wp-block-yoast-faq-block"></div>\n<!-- /wp:yoast/faq-block -->`;
+};
+const content = ({ questions = 4, more = true, link = `${S}/seafood-roundup/` } = {}) => [
+  p('Intro.'), h2('WHY YOU’LL LOVE THESE RECIPES'), p('Reasons.'), h2('2 EASY SALMON RECIPES'), '[[RECIPE_LIST]]',
+  h2('TIPS'), p('Tips.'), h2('FAQS'), faq(questions),
+  ...(more ? [h2('MORE RECIPE COLLECTIONS'), p(`<a href="${link}">Seafood</a>`)] : []), p('Which one will you try?'),
+].join('\n\n');
+
+const item = (id, slug) => ({ source: 'internal', recipeId: id, name: slug, link: `${S}/${slug}/`, summary: 'Crisp salmon. Ready in 20 minutes.', image: `https://wp.cookitrealgood.com/${slug}.jpg` });
+const article = (over = {}) => ({
+  title: '2 Easy Salmon Recipes',
+  slug: 'easy-salmon-recipes',
+  categories: ['Recipes', 'Recipe Roundups'],
+  tags: ['salmon'],
+  seo: { focus_keyphrase: 'easy salmon recipes', meta_description: 'Try these easy salmon recipes for quick dinners, from crisp air fryer salmon to sticky miso fillets, all ready in under half an hour.' },
+  related_keywords: ['salmon dinner ideas'],
+  story_source: 'editor',
+  items: [item(18038, 'salmon-air-fryer-recipe'), item(17478, 'miso-salmon-recipe')],
+  content: content(),
+  please_check: [],
+  ...over,
+});
+
+async function validate(a) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
+  fs.mkdirSync(path.join(cwd, 'reference'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'reference', 'links.md'), ['salmon-air-fryer-recipe', 'miso-salmon-recipe', 'seafood-roundup'].map((s) => `- ${S}/${s}/ ${s} [Recipes]`).join('\n'));
+  fs.writeFileSync(path.join(cwd, 'reference', 'tags.md'), '- salmon (3)\n');
+  fs.writeFileSync(path.join(cwd, 'roundup.json'), typeof a === 'string' ? a : JSON.stringify(a));
+  const real = { cwd: process.cwd(), log: console.log };
+  let text = '';
+  process.chdir(cwd);
+  console.log = (s) => { text += s; };
+  try {
+    const code = await run(['roundup', 'validate', 'roundup.json']);
+    return { code, ...JSON.parse(text) };
+  } finally { process.chdir(real.cwd); console.log = real.log; }
+}
+
+const errorsOf = async (over) => (await validate(article(over))).errors.join('\n');
+
+test('validate: a whole article passes; with fewer than 5 recipes it only warns', async () => {
+  const r = await validate(article());
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.code, 0);
+  assert.match(r.warnings.join('\n'), /fewer than 5/i);
+});
+
+test('validate: the SEO fields, categories, tags and internal links follow the recipe draft rules', async () => {
+  assert.match(await errorsOf({ title: '' }), /title is required/);
+  assert.match(await errorsOf({ slug: 'Easy Salmon' }), /slug/);
+  assert.match(await errorsOf({ categories: ['Recipes'] }), /Recipe Roundups/);
+  assert.match(await errorsOf({ tags: ['trout'] }), /Tag not on the site: "trout"/);
+  assert.match(await errorsOf({ seo: { focus_keyphrase: 'Easy Salmon', meta_description: 'Short.' } }), /lower case[\s\S]*120 to 140/);
+  assert.match(await errorsOf({ seo: undefined }), /seo is required/);
+  assert.match(await errorsOf({ content: content({ link: `${S}/made-up/` }) }), /Internal link not in the link index/);
+});
+
+test('validate: the article has the shape of a roundup', async () => {
+  const good = content();
+  assert.match(await errorsOf({ content: good.replace('[[RECIPE_LIST]]', '') }), /\[\[RECIPE_LIST\]\] exactly once/);
+  assert.match(await errorsOf({ content: good.replace('WHY YOU’LL LOVE THESE RECIPES', 'ABOUT') }), /Why you.ll love/i);
+  assert.match(await errorsOf({ content: good.replace('>TIPS<', '>NOTES<') }), /Tips/);
+  assert.match(await errorsOf({ content: content({ questions: 3 }) }), /4 to 5/);
+  assert.match(await errorsOf({ content: content({ questions: 6 }) }), /4 to 5/);
+  assert.match(await errorsOf({ content: content({ more: false }) }), /more roundups/i);
+  assert.match(await errorsOf({ content: `${good}\n<img src="x.jpg">` }), /<img>/);
+  assert.match(await errorsOf({ content: `${good}\n<!-- wp:paragraph -->` }), /Block comments do not match/);
+});
+
+test('validate: every entry keeps its recipe ID, link and a 2 to 3 sentence summary', async () => {
+  const [a, b] = article().items;
+  assert.match(await errorsOf({ items: [{ ...a, recipeId: undefined }, b] }), /items\[0\]\.recipeId/);
+  assert.match(await errorsOf({ items: [{ ...a, link: `${S}/made-up/` }, b] }), /items\[0\][^\n]*link index/);
+  assert.match(await errorsOf({ items: [{ ...a, summary: 'One sentence of 1.5 lb salmon.' }, b] }), /items\[0\]\.summary/);
+  assert.match(await errorsOf({ items: [{ ...a, summary: 'One. Two. Three. Four.' }, b] }), /items\[0\]\.summary/);
+  assert.match(await errorsOf({ items: [{ ...a, summary: '<p>One. Two.</p>' }, b] }), /items\[0\]\.summary/);
+  assert.match(await errorsOf({ items: [a, a] }), /twice/);
+  assert.match(await errorsOf({ items: [a] }), /title says 2 but the list has 1/);
+  assert.match(await errorsOf({ items: [] }), /at least one/);
+  const bare = await validate(article({ items: [{ ...a, image: '' }, b] }));
+  assert.match(bare.warnings.join('\n'), /items\[0\][^\n]*photo/);
+});
+
+test('validate: another site\'s recipe names its source, has no recipe ID, and never outnumbers ours', async () => {
+  const [a, b] = article().items;
+  const other = { source: 'external', name: 'Salmon Bites', link: 'https://example.com/bites/', credit: 'example.com', summary: 'Small bites. Great for parties.' };
+  assert.deepEqual((await validate(article({ title: '3 Easy Salmon Recipes', items: [a, b, other] }))).errors, []);
+  assert.match(await errorsOf({ items: [a, { ...other, credit: '' }] }), /items\[1\]\.credit/);
+  assert.match(await errorsOf({ items: [a, { ...other, recipeId: 5 }] }), /items\[1\][^\n]*recipeId/);
+  assert.match(await errorsOf({ items: [a, { ...other, link: `${S}/miso-salmon-recipe/` }] }), /items\[1\]\.link/);
+  assert.match(await errorsOf({ items: [a, other] }), /majority/);
+});
+
+test('validate: a story written for the editor is flagged under Please check', async () => {
+  assert.match(await errorsOf({ story_source: undefined }), /story_source/);
+  assert.match(await errorsOf({ story_source: 'written' }), /story[^\n]*Please check/i);
+  assert.deepEqual((await validate(article({ story_source: 'written', please_check: ['The story was written for you.'] }))).errors, []);
+});
+
+test('validate: a file that is not JSON, or no file, is one plain sentence', async () => {
+  await assert.rejects(() => validate('{'), /Cannot read roundup\.json as JSON/);
+  await assert.rejects(() => run(['roundup', 'validate']), /Usage: cirg roundup/);
+});

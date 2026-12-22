@@ -21,7 +21,7 @@ test('roundup is its own job, apart from recipe drafts; Notion is only for the k
   assert.throws(() => resolveJobs(['cooking']), /roundup/);
 });
 
-test('init installs the skill, its script and output notes; the doctor finds the job READY with no keys', async () => {
+test('init installs the skill, its script and output notes; the doctor finds the job READY with no keys once the articles are fetched', async () => {
   const d = tmp();
   installSkills(d, 'claude');
   installAgentFiles(d, ['claude']);
@@ -31,8 +31,13 @@ test('init installs the skill, its script and output notes; the doctor finds the
   writeChosen(d, [SKILL]);
   assert.ok(fs.existsSync(path.join(d, '.claude/skills', SKILL, 'SKILL.md')));
   assert.equal(CIRG_SCRIPTS['cirg:roundup'], 'cirg roundup');
-  assert.match(fs.readFileSync(path.join(d, 'output/README.md'), 'utf8'), /## Recipe roundups[\s\S]*recipe-list\.md/);
+  assert.match(fs.readFileSync(path.join(d, 'output/README.md'), 'utf8'), /## Recipe roundups[\s\S]*recipe-list\.md[\s\S]*article-draft/);
   assert.ok(fs.existsSync(path.join(d, 'logs/draft-roundup/log.md')));
+  const bare = await doctor({ cwd: d, offline: true, env: {} });
+  assert.match(format(bare), /Reference articles are missing[\s\S]*cirg:references fetch/);
+  fs.mkdirSync(path.join(d, 'reference', 'articles'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'reference', 'articles', 'a.md'), '# A');
+  fs.writeFileSync(path.join(d, 'reference', 'tags.md'), '- salmon (3)\n');
   const r = await doctor({ cwd: d, offline: true, env: {} });
   assert.equal(r.ready, true);
   assert.match(format(r), /✓ READY +Roundup draft/);

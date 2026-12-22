@@ -101,3 +101,19 @@ test('find: without words it says how to use it; a site error is one sentence', 
   await assert.rejects(() => run(['roundup', 'find']), /Usage: cirg roundup find/);
   await assert.rejects(() => roundup(['find', 'salmon'], async () => ({ ok: false, status: 503 })), /the site answered 503/);
 });
+
+test('read: a post\'s text for writing its summary, with its recipe\'s own photo and total time', async () => {
+  const salmon = recipe(18038, 'Salmon Air Fryer Recipe', 18012, { image_url: `${W}/wp-content/uploads/salmon.jpg`, total_time: '20' });
+  const posts = [post(18012, 'salmon-air-fryer-recipe', 'Salmon Air Fryer Recipe', `<p>Crisp outside &amp; juicy inside.</p><figure><img src="x.jpg"></figure>${card(18038)}<h3>Ingredients</h3><ul><li>4 salmon fillets</li></ul></div>`)];
+  const r = await roundup(['read', 'https://www.cookitrealgood.com/salmon-air-fryer-recipe/', 'https://www.cookitrealgood.com/no-such-post/', 'https://example.com/recipe/'], site({ recipes: [salmon], posts }));
+  assert.equal(r.code, 0);
+  assert.equal(r.json.posts.length, 1);
+  const [p] = r.json.posts;
+  assert.equal(p.title, 'Salmon Air Fryer Recipe');
+  assert.equal(p.link, 'https://www.cookitrealgood.com/salmon-air-fryer-recipe/');
+  assert.deepEqual(p.recipes, [{ recipeId: 18038, name: 'Salmon Air Fryer Recipe', image: `${W}/wp-content/uploads/salmon.jpg`, totalMinutes: 20 }]);
+  assert.match(p.text, /Crisp outside & juicy inside\./);
+  assert.match(p.text, /4 salmon fillets/);
+  assert.doesNotMatch(p.text, /<|x\.jpg/);
+  assert.deepEqual(r.json.notFound.map((x) => x.why), ['no published post has that link', 'another site\'s link: not looked up']);
+});

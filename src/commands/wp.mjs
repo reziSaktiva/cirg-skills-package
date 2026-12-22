@@ -6,7 +6,7 @@ import { WP_URL } from '../services.mjs';
 import { validateDraft, parseLinkIndex, parseTagIndex } from '../wp/validate.mjs';
 import { createDraft } from '../wp/create.mjs';
 
-function readDraft(cwd, file) {
+export function readDraft(cwd, file) {
   if (!file) throw new Error('Usage: cirg wp validate|create-draft <draft.json>');
   try {
     return JSON.parse(fs.readFileSync(path.resolve(cwd, file), 'utf8'));
@@ -15,12 +15,12 @@ function readDraft(cwd, file) {
   }
 }
 
-function linkIndex(cwd) {
+export function linkIndex(cwd) {
   const f = path.join(cwd, 'reference', 'links.md');
   return fs.existsSync(f) ? parseLinkIndex(fs.readFileSync(f, 'utf8')) : null;
 }
 
-function tagIndex(cwd) {
+export function tagIndex(cwd) {
   const f = path.join(cwd, 'reference', 'tags.md');
   return fs.existsSync(f) ? parseTagIndex(fs.readFileSync(f, 'utf8')) : null;
 }

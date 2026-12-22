@@ -75,7 +75,7 @@ Ask your agent in the **cirg-work** folder:
 
 - "do keyword research" (then send your keywords, typed or as a CSV)
 - "draft a post for this recipe" (then send the recipe document)
-- "make a recipe roundup about salmon" (the agent proposes published recipes and you approve the list)
+- "make a recipe roundup about salmon" (the agent proposes published recipes, you approve the list, then the article part by part)
 - "make the images for this folder of photos"
 - "make the reel and story from this folder of raw videos" (a `side` and a `top` folder inside; a reel with captions and music, and a story with a voice-over and subtitles)
 - "make the full video for this recipe" (the same `side` and `top` folders; a 16:9 YouTube cut, 2 to 3 minutes, with the clips' own sound)
@@ -99,6 +99,8 @@ Run `npm run cirg:doctor` first. See `guides/TROUBLESHOOTING.md` (installed into
 | `cirg skills [choose <jobs>]` | done (saves the editor's jobs, `keywords`, `recipe`, `roundup`, `images`, `videos`, `full-videos`, `posts` or `all`, in `cirg.json`; nothing chosen means every skill) |
 | `cirg mcp install [agents]`, `cirg mcp buffer [agents]`, `cirg mcp env [--remove]` | done (`buffer` adds Buffer's own MCP for the posts job to Claude Code, Cursor and Codex: the editor signs in once, no key; `install` adds the Ahrefs MCP to each agent's project file, never the key, and Notion's own MCP for Claude Code, Cursor and Codex; `env` saves `AHREFS_MCP_KEY` from `.env` for Cursor, Codex, Gemini CLI and OpenCode: a Windows user variable, or on macOS `launchctl` plus a login item and `~/.zprofile` that read `.env`) |
 | `cirg roundup find <words or recipe links...>` | done (read-only: published recipes with their recipe ID, and existing roundups on the same words; public API, no login) |
+| `cirg roundup read <post links...>` | done (read-only: a published post's text, recipe photo and total time) |
+| `cirg roundup validate <roundup.json>` | done (checks the roundup article file: shape, summaries, SEO fields, tags, internal links) |
 | `cirg check <skill> [--offline]` | done (used by the doctor) |
 | `cirg references fetch` | done (articles, link index, tag list) |
 | `cirg keywords check` / `run` / `related` / `related-save` / `related-notion` / `save` / `notion` | built, not tried against a live Ahrefs MCP key (ADR 0016, 0022) |

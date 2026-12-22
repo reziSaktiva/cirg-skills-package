@@ -1,13 +1,28 @@
 ---
 name: cirg-create-roundup-draft
-description: Draft a Cook It Real Good recipe roundup (a post collecting several published recipes around one theme), from theme and keywords to an approved recipe list saved as a result file. Use when an editor asks for a roundup, a recipe collection or an "N recipes for X" post. A single finished recipe belongs to cirg-create-recipe-draft.
+description: Draft a Cook It Real Good recipe roundup (a post collecting several published recipes around one theme), from theme and keywords through an approved recipe list to an approved article saved as a result file (md, docs or pdf). Use when an editor asks for a roundup, a recipe collection or an "N recipes for X" post. A single finished recipe belongs to cirg-create-recipe-draft.
 ---
 
 # CIRG Create Roundup Draft
 
 The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. A **recipe roundup** collects several recipes around one theme. The recipes are ones already published on Cook It Real Good; another site's recipe goes in only when the editor gives its link. A guide or buying article ("Best Air Fryers") is not a roundup: say so and stop.
 
-The flow: **inputs, then existing roundups, then the recipe list, then approval, then the result file, then the log.** The skill ends at the saved list: it writes no article and sends nothing to the website.
+The flow: **inputs, then existing roundups, then the recipe list, then the story, then the article approved part by part, then the result file, then the log.** The skill ends at the saved article: it sends nothing to the website.
+
+## Files
+
+Read before Step 6; never work from memory of other food blogs.
+
+| File | Use |
+| --- | --- |
+| `references/roundup-article.md` | The article's shape, the `roundup.json` fields and the result file's layout. |
+| `../cirg-create-recipe-draft/references/recipe-post-template.md` | Voice (section 1), SEO fields and linking rules (section 4), guardrails (section 5). |
+| `../cirg-create-recipe-draft/references/keyword-usage.md` | Where the focus and related keywords go (skip the recipe card lines). |
+| `../cirg-create-recipe-draft/references/block-markup.md` | Exact WordPress block patterns. |
+| `reference/articles/` (working folder) | The latest published posts: current voice. Copy the pattern, never the sentences. |
+| `reference/links.md`, `reference/tags.md` (working folder) | The only allowed sources of internal links and tags. |
+
+If a file is missing, say so and stop.
 
 ## Asking questions
 
@@ -15,7 +30,7 @@ One question per message, then wait. Ask with your question tool (for example `A
 
 ## Step 1. Preflight
 
-Run `npm run cirg:check cirg-create-roundup-draft`. The skill starts with no account. Notion is optional, only for the keyword lookup in Step 2: if it is not `ready`, skip that lookup and ask for any keyword still missing, without mentioning Notion first. Never ask for a secret in chat and never read `.env`.
+Run `npm run cirg:check cirg-create-roundup-draft`. If `references.status` is `missing` or `stale`, run `npm run cirg:references fetch` yourself, then say "Refreshed the latest articles." The skill needs no account. Notion is optional, only for the keyword lookup in Step 2: if it is not `ready`, skip that lookup and ask for any keyword still missing, without mentioning Notion first. Never ask for a secret in chat and never read `.env`.
 
 ## Step 2. Inputs
 
@@ -34,12 +49,12 @@ All of theme, focus keyword and at least one related keyword must be known befor
 
 Run `npm run cirg:roundup -- find "<word>" "<word>" ...`, one argument per search. A search needs all its words and reads recipe names and post text, so search widely with short terms: the theme, each ingredient or dish it covers (a "seafood" theme: `seafood`, `fish`, `salmon`, `shrimp`, `tuna`), and the focus and related keywords. The result has `recipes` (published, each with `recipeId`, `name`, `link`, `summary`), `roundups` (published roundups that mention a search word) and `notFound`.
 
-If an entry in `roundups` covers the same theme (judge by its title; a mere mention does not count), show its title, link and date and ask: "Write a new angle (Recommended)" or "Stop". On a new angle, ask what the angle is, or offer two or three that the found recipes support. On stop, log the run as in Step 6 with `--status=failed`. Updating the old post is out of scope.
+If an entry in `roundups` covers the same theme (judge by its title; a mere mention does not count), show its title, link and date and ask: "Write a new angle (Recommended)" or "Stop". On a new angle, ask what the angle is, or offer two or three that the found recipes support. On stop, log the run as in Step 10 with `--status=failed`. Updating the old post is out of scope.
 
 ## Step 4. Build the list
 
 - **The editor gave a list:** use it, in their order. Run `find` with their links or recipe names to get each one's `link` and `recipeId`. Tell them any entry you could not find on the site and ask for its link. Add your own suggestions only when they ask.
-- **No list:** propose the recipes from the search that clearly fit the theme, each with one short reason. Open a recipe's link when its name and summary do not settle whether it fits.
+- **No list:** propose the recipes from the search that clearly fit the theme, each with one short reason. When a recipe's name and summary do not settle whether it fits, read its post: `npm run cirg:roundup -- read <link>`.
 
 A numbered list in chat: name, link, one reason. The editor adds, removes and reorders in plain words; show the whole list again after each change. A recipe they name that you do not have: `find` it first.
 
@@ -51,7 +66,7 @@ The theme is the editor's: never change the theme without asking. Never pad the 
 
 Then ask: "Is this list okay?" ("Approved" / "Change something"). Loop until "Approved".
 
-## Step 5. Save the result file
+## Step 5. Save the recipe list
 
 Write `output/<roundup>/recipe-list.md`, overwriting it on a later revision:
 
@@ -73,13 +88,53 @@ Write `output/<roundup>/recipe-list.md`, overwriting it on a later revision:
 - <fewer than 5 recipes, a keyword that was a guess; leave the section out when there is nothing>
 ```
 
-Give the editor the file path.
+Then go on to the article. A later change to the list (Step 8) updates this file too.
 
-## Step 6. Log, then wrap up
+## Step 6. Story, then write
 
-First add one row: `npm run cirg:log -- add draft-roundup --title="<theme>" --status=done --path=output/<roundup>/recipe-list.md --notes="<the Please check items in one short line, or leave out>"`. Use `--status="partly done"` if the editor stopped with a list not yet approved (save what there is first), or `--status=failed` with the reason in `--notes` if there is no list. Never show the command or its output; at most say "I added this to your log".
+Ask: "Do you have your own story for this roundup (why this theme, what your kitchen does with it)?" Options:
 
-Then say in plain words: the theme, how many recipes, the file path, and any Please check item.
+- **I'll write it:** say "Paste your story here." and wait. Build the story only from it.
+- **Write it for me:** a few sentences, shorter than a recipe post's story, in the site's voice, from the theme and the recipes only. Invent no facts: no events about family or health, no counts, no "I tested this". Set `story_source` to `written` and flag it under Please check.
+
+Then read every entry's post, one link per command: `npm run cirg:roundup -- read <link>`. It gives the post's `text`, the `recipes` with their `recipeId`, photo (`image`) and `totalMinutes`.
+
+- **Summary:** 2 to 3 fresh sentences per entry, using only facts from that recipe's post. Write it anew: the post's intro is not reused. A post that holds several recipes is summarised for the one on the list.
+- **Another site's recipe:** read the page, write our own summary and name the source; copy no text and no photo. A photo goes in only when the editor supplies one the team may use. If you cannot read the page, ask the editor to paste it.
+- **Photos:** each of our entries uses the recipe's existing photo, with a marked spot for the editor's own. The skill makes no images.
+- **Shape:** intro, "Why you'll love these", numbered list, tips, 4 to 5 FAQs, more roundups and closing, as in `references/roundup-article.md`. Extra topic sections only when the editor asks.
+- **SEO, categories, tags, internal links:** the recipe draft's rules (the template's sections 4 and 5, and `keyword-usage.md`): meta description 120 to 140 characters, slug from the focus keyword, 0 to 5 tags from `reference/tags.md`, 5 to 12 internal links from `reference/links.md` counting the entries, the editor's recommended links first. External links only ones the editor gave or you read, at most 2 besides the listed recipes.
+- **Facts:** health, history and food-safety claims need a named source you read; otherwise leave them out.
+
+Save it all to `projects/<roundup>/draft/roundup.json`. That JSON is the single source of truth: the approval, the result file and later the website draft are made from it, and the editor never sees it or any block markup. It keeps each recipe's `recipeId`.
+
+## Step 7. Approval, part by part
+
+One part per message, each with "Is this part okay?" ("Approved" / "Change something"):
+
+1. **The recipe list**: the numbered entries with name, link, summary and photo.
+2. **Intro, story and "Why you'll love these"**: say whether the story is the editor's or written for them.
+3. **Tips** and any extra section the editor asked for.
+4. **FAQ.**
+5. **More roundups and closing.**
+6. **Links:** internal and external, each with its sentence; ones you chose are suggestions to swap.
+7. **SEO fields:** title, slug, meta description, focus keyword, related keywords and where each is used, categories, tags.
+
+## Step 8. Corrections
+
+On "Change something", wait for the correction in the editor's own words, apply only that, update `roundup.json`, re-show the part and ask again, until "Approved". When a correction forces another part to change (an added or removed recipe changes the title's number), say so and re-show that part too. Never change a recipe's facts to suit new wording.
+
+## Step 9. Validate, then write the result file
+
+1. Run `npm run cirg:roundup -- validate projects/<roundup>/draft/roundup.json`. Fix every error silently; if a fix changes words the editor approved, re-show that part. Also check by hand: the keyword placements, and no invented fact, quantity or source.
+2. Ask the file type ("Markdown (.md) (Recommended)", "Word/Google-style doc", "PDF"). Build `output/<roundup>/article-draft.<ext>` from the JSON, as laid out in `references/roundup-article.md`; a revision overwrites it. A doc uses your docs tool or the `docx` skill, a PDF the `pdf` skill; with neither, write `.md` and say so.
+3. Give the editor the file path or link.
+
+## Step 10. Log, then wrap up
+
+First add one row: `npm run cirg:log -- add draft-roundup --title="<article title>" --status=done --path=<the result file> --notes="<the Please check items in one short line, or leave out>"`. Use `--status="partly done"` with the recipe list's path if the editor stopped before the article was approved (save what there is first), or `--status=failed` with the reason in `--notes` if there is no list. Never show the command or its output; at most say "I added this to your log".
+
+Then say in plain words: the title, how many recipes, the file path, the photo spots to fill, and any Please check item.
 
 ## Never
 

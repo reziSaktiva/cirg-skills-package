@@ -38,6 +38,8 @@ Usage:
   cirg wp validate | create-draft <file>   Check a draft file, then save it to WordPress as a draft
   cirg roundup find <words or recipe links...>
                                           Read-only: published recipes (with their recipe ID) and existing roundups for a theme
+  cirg roundup read <post links...>       Read-only: the text, recipe photo and total time of published posts
+  cirg roundup validate <roundup.json>    Check a roundup article file before its result file is written
 `;
 
 const COMMANDS = {
