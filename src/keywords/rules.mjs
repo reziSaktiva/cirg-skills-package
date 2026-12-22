@@ -37,11 +37,13 @@ export function evaluate(perCountry) {
   return { passing, best: passing[0] ?? null };
 }
 
-// The month with the most searches in the history ("2026-11"), or null when there is no history.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// The month name with the most searches in the history ("November"), or null when there is no history.
 export function trendingMonth(history) {
   const rows = (history ?? []).filter((h) => h?.date && h.volume != null);
   if (!rows.length) return null;
-  return rows.reduce((best, h) => (h.volume > best.volume ? h : best)).date.slice(0, 7);
+  return MONTHS[Number(rows.reduce((best, h) => (h.volume > best.volume ? h : best)).date.slice(5, 7)) - 1] ?? null;
 }
 
 // Best first: passing in the USA, then biggest SV, then lowest KD (using each keyword's best country).

@@ -16,12 +16,17 @@ export const COLUMNS = {
 // it is only needed once related keywords are saved (see relatedColumnProblem).
 export const RELATED_COLUMN = ['Related Keywords', 'rich_text'];
 
-export function relatedColumnProblem(db) {
-  const p = db.properties?.[RELATED_COLUMN[0]];
-  if (!p) return `The table is missing the column "${RELATED_COLUMN[0]}" (type text).`;
-  if (p.type !== RELATED_COLUMN[1]) return `The column "${RELATED_COLUMN[0]}" must be type text (it is ${p.type}).`;
+// Optional too: the US trending month of a keyword, as a month name. Only an empty cell is ever written.
+export const TREND_COLUMN = ['Google Trend', 'rich_text'];
+
+function textColumnProblem(db, [name, type]) {
+  const p = db.properties?.[name];
+  if (!p) return `The table is missing the column "${name}" (type text).`;
+  if (p.type !== type) return `The column "${name}" must be type text (it is ${p.type}).`;
   return null;
 }
+export const relatedColumnProblem = (db) => textColumnProblem(db, RELATED_COLUMN);
+export const trendColumnProblem = (db) => textColumnProblem(db, TREND_COLUMN);
 
 export function normalizeId(id) {
   const m = String(id).replace(/-/g, '').match(/[0-9a-f]{32}/i);
@@ -93,6 +98,8 @@ export function parseRow(page) {
     noteRich: p[COLUMNS.note[0]]?.rich_text ?? [],
     note: plain(p[COLUMNS.note[0]]?.rich_text),
     related: splitRelated(plain(p[RELATED_COLUMN[0]]?.rich_text)),
+    // undefined = the table has no such column, so nothing is known about the cell.
+    trend: p[TREND_COLUMN[0]] ? plain(p[TREND_COLUMN[0]].rich_text).trim() : undefined,
   };
 }
 
@@ -145,6 +152,8 @@ export function foundNotion(found) {
         kd: num(r[COLUMNS.kd[0]]), sv: num(r[COLUMNS.sv[0]]), country: list(r[COLUMNS.country[0]]),
         noteRich: note ? [{ plain_text: note }] : [], note,
         related: splitRelated(String(r[RELATED_COLUMN[0]] ?? '')),
+        // undefined = the agent did not read the cell, so it is never written.
+        trend: TREND_COLUMN[0] in r ? String(r[TREND_COLUMN[0]] ?? '').trim() : undefined,
       }];
     },
     async updatePage(page, properties) {

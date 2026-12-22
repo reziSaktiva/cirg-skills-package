@@ -34,7 +34,7 @@ test('buildRun: one call per country, filter, rank, trending month', async () =>
   const run = await buildRun({ ahrefs, keywords: ['hard one', 'uk only', 'beef stew', 'no such'], now: new Date('2026-12-09T00:00:00Z') });
   assert.deepEqual(ahrefs.calls, ['US', 'CA', 'AU', 'GB', 'NZ']);
   assert.deepEqual(run.rows.map((r) => [r.keyword, r.result]), [['beef stew', 'passed'], ['uk only', 'passed'], ['hard one', 'notPassed'], ['no such', 'noData']]);
-  assert.equal(run.rows[0].trendingMonth, '2026-10');
+  assert.equal(run.rows[0].trendingMonth, 'October');
   assert.equal(run.rows[1].best.name, 'UK');
 });
 
@@ -65,7 +65,7 @@ test('keyword index: replace by keyword, find checked, approved keywords get a r
   assert.equal(hit[1].checked, null);
   // The approved check made projects/beef-stew/keyword.md; the rejected re-check keeps it but the index wins.
   assert.ok(fs.existsSync(path.join(dir, 'projects', 'beef-stew', 'keyword.md')));
-  assert.match(fs.readFileSync(path.join(dir, 'output', 'keywords-research.md'), 'utf8'), /\| keyword \| status \| checked on \| country \| SV \| KD \| recipe folder \|/);
+  assert.match(fs.readFileSync(path.join(dir, 'output', 'keywords-research.md'), 'utf8'), /\| keyword \| status \| checked on \| country \| SV \| KD \| trending month \| recipe folder \|/);
   assert.equal(fs.existsSync(path.join(dir, 'results')), false);
   assert.deepEqual(parseCsv(toCsv([{ keyword: 'x,y', outcome: 'z' }], ['keyword', 'outcome'])), [['keyword', 'outcome'], ['x,y', 'z']]);
 });
