@@ -88,7 +88,7 @@ A new `v-N` is for a change the editor asked for; `--in-place` fixes a problem y
 Offer up to three tracks from `musicChoices.tracks`, all of them long enough for this video: ones that suit the recipe, leaving out any whose `note` says it is out of season today. Fewer fit, offer fewer. Add "My own track". With bundled tracks in the question, tell the editor `musicChoices.licence` word for word. Offer "no music" only when the editor asked to go without: then set `"music": false`, which keeps the clips' own sound.
 
 - **None long enough** (`tracks` is empty): offer their own track, or the clips' own sound only.
-- **Their own track:** copy it into `node_modules/cirg/skills/cirg-create-short-videos/assets/music/` (the folder the command reads; m4a, mp3, aac, wav or mp4) and set its file name. It gets no licence warning. A track is never looped: when `apply` says it is shorter than the video, give both lengths and ask for another.
+- **Their own track:** copy it into `music/` in the work folder (make the folder if it is not there; m4a, mp3, aac, wav or mp4) and set its file name. Never copy it into the package: an update removes it. It gets no licence warning. A track is never looped: when `apply` says it is shorter than the video, give both lengths and ask for another.
 
 ## Step 6. Summary
 

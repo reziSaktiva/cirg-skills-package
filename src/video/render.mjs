@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { probe, runFfmpeg } from './ffmpeg.mjs';
-import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, musicDir, SFX_DIR, OUTPUTS, SWIPE_SECONDS, keepsSound, rateOf, needsSideBars, screenScale } from './plan.mjs';
+import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, musicPath, SFX_DIR, OUTPUTS, SWIPE_SECONDS, keepsSound, rateOf, needsSideBars, screenScale } from './plan.mjs';
 import { renderCaption, renderClock } from './captions.mjs';
 import { renderLogo } from './logo.mjs';
 import { RECIPE_STYLE } from './wrap.mjs';
@@ -196,7 +196,7 @@ export const DUCK = { threshold: 0.02, ratio: 8, attack: 20, release: 400, knee:
  * VOICE_LUFS, and the music and clip sound under it dip whenever it speaks (DUCK), so the voice stays clear.
  * Returns null when there is none.
  */
-export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
+export async function buildAudio(plan, name, sourceRoot, tmp, seconds, workDir = null) {
   const frame = OUTPUTS[name];
   // The full video has no voice-over or sound effects, whatever the plan says. With music the clips' own sound is muted (the
   // music replaces it, ADR 0031); with `music: false` it is the whole track.
@@ -237,7 +237,7 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
   if (o.music) {
     const mIdx = nextInput();
     // A short track loops under a reel or story; under the full video a track is never looped (the plan check refuses a short one).
-    inputs.push(...(frame.neverLoopMusic ? [] : ['-stream_loop', '-1']), '-i', path.join(musicDir(), o.music));
+    inputs.push(...(frame.neverLoopMusic ? [] : ['-stream_loop', '-1']), '-i', musicPath(workDir, o.music));
     const fade = Math.min(frame.fadeOutSeconds ?? 2, seconds / 4);
     const peak = frame.musicLufs != null ? -1.5 : -3; // a loud master has little room under the true-peak limit
     parts.push(`[${mIdx}:a]${fit},atrim=0:${seconds},asetpts=PTS-STARTPTS,loudnorm=I=${o.musicLoudness ?? frame.musicLufs ?? (o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS)}:TP=${peak}:LRA=11,${fit},afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)},${pad}[music]`);
@@ -279,8 +279,8 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
  * Writes one finished file from the joined parts: draws the logo and captions, adds the sound track the output `o` asks for,
  * and checks the result against the frame (length and size). `job`: { plan, name, sourceRoot, tmp, seconds, joined, frame }.
  */
-async function finishVideo({ plan, name, sourceRoot, tmp, seconds, joined, frame, fonts }, outFile, o) {
-  const audio = await buildAudio({ ...plan, outputs: { ...plan.outputs, [name]: o } }, name, sourceRoot, tmp, seconds);
+async function finishVideo({ plan, name, sourceRoot, tmp, seconds, joined, frame, fonts, workDir }, outFile, o) {
+  const audio = await buildAudio({ ...plan, outputs: { ...plan.outputs, [name]: o } }, name, sourceRoot, tmp, seconds, workDir);
   const captions = o.captions ?? [];
   const args = ['-y', '-i', joined];
   const graph = [];
@@ -365,7 +365,7 @@ async function copyPicture(from, to, name) {
  * there (part-001.mp4, ...), for the version's assets. `fonts`: the caption fonts from captionFonts() (default: the
  * bundled font).
  */
-export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir = null, fonts, withoutSoundsFile = null } = {}) {
+export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir = null, fonts, withoutSoundsFile = null, workDir = null } = {}) {
   const frame = OUTPUTS[name];
   const o0 = plan.outputs[name];
   const segs = o0.segments.map((s) => ({ ...s }));
@@ -399,7 +399,7 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
 
     // One picture, up to two sound tracks: the complete video, and the video without sounds (no music, no voice-over, no
     // sound effects; clip sound stays as the plan has it).
-    const job = { plan, name, sourceRoot, tmp, seconds, joined, frame, fonts };
+    const job = { plan, name, sourceRoot, tmp, seconds, joined, frame, fonts, workDir };
     fs.mkdirSync(path.dirname(outFile ?? withoutSoundsFile), { recursive: true });
     if (outFile) await finishVideo(job, outFile, o);
     if (withoutSoundsFile) {

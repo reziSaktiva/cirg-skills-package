@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildPlan, clock, completeBlocker, findFootageFolders, needsMusic, planDuration, recipeSlug, strayClipFolders, validatePlan, voiceoverName, musicDir, bundledMusic, musicChoices, MUSIC_LICENCE_WARNING, SFX_DIR, OUTPUTS } from '../video/plan.mjs';
+import { buildPlan, clock, completeBlocker, findFootageFolders, needsMusic, planDuration, recipeSlug, strayClipFolders, validatePlan, voiceoverName, musicPath, OWN_MUSIC_DIR, bundledMusic, musicChoices, MUSIC_LICENCE_WARNING, SFX_DIR, OUTPUTS } from '../video/plan.mjs';
 import { probe } from '../video/ffmpeg.mjs';
 import { clipSheet, partsSheet, renderOutput } from '../video/render.mjs';
 import { shakeWarnings } from '../video/shake.mjs';
@@ -43,7 +43,7 @@ const srtTime = (t) => {
 export const toSrt = (captions) => captions.filter((c) => c.text).map((c, i) => `${i + 1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n`).join('\n');
 
 // What made one version, kept next to it so it can be checked or made again.
-function writeAssets(dir, p, name, sourceRoot) {
+function writeAssets(dir, p, name, sourceRoot, cwd) {
   const o = p.outputs[name];
   const assets = path.join(dir, 'assets');
   fs.writeFileSync(path.join(assets, PLAN_FILE), JSON.stringify(p, null, 2));
@@ -51,7 +51,7 @@ function writeAssets(dir, p, name, sourceRoot) {
     fs.writeFileSync(path.join(assets, 'captions.json'), JSON.stringify(o.captions, null, 2));
     fs.writeFileSync(path.join(assets, 'subtitles.srt'), toSrt(o.captions));
   }
-  if (o.music) fs.copyFileSync(path.join(musicDir(), o.music), path.join(assets, `music-${o.music}`));
+  if (o.music) fs.copyFileSync(musicPath(cwd, o.music), path.join(assets, `music-${o.music}`));
   if (o.voiceover) fs.copyFileSync(path.join(sourceRoot, o.voiceover), path.join(assets, o.voiceover));
   const fx = [...new Set((o.sfx ?? []).map((x) => x.file))];
   if (fx.length) {
@@ -149,9 +149,8 @@ async function checkShake(p, name, source) {
 
 /** The music question for a full video with no music set: the tracks that fit, the ways out when none does, and the licence warning to pass on word for word. */
 function fullMusicAsk({ videoSeconds, tracks, licence }) {
-  const folder = 'skills/cirg-create-short-videos/assets/music/';
   const length = clock(videoSeconds);
-  const ownTrack = `the editor's own track (copy it into ${folder} first; it must be at least as long as the video, and gets no licence warning)`;
+  const ownTrack = `the editor's own track (copy it into ${OWN_MUSIC_DIR}/ in the work folder first; it must be at least as long as the video, and gets no licence warning)`;
   const options = tracks.length
     ? `Tracks at least as long as the video (${length}): ${tracks.map((t) => `${t.file} (${t.length}${t.note ? `, ${t.note}` : ''})`).join('; ')}. Offer the editor up to three of them, leaving out any whose note says it is out of season now, or ${ownTrack}. Clip sound only ("music": false) only when the editor asks for it. Tell the editor, word for word: ${licence}`
     : `No bundled track is long enough for this ${length} video. Offer ${ownTrack} or the clip sound only ("music": false).`;
@@ -160,7 +159,7 @@ function fullMusicAsk({ videoSeconds, tracks, licence }) {
 
 async function applyOne(planFile, cwd, only, inPlace = false) {
   const p = JSON.parse(fs.readFileSync(planFile, 'utf8'));
-  const problems = validatePlan(p, only);
+  const problems = validatePlan(p, only, cwd);
   if (problems.length) return { recipe: p.recipe, ok: false, problems };
   const source = path.resolve(cwd, p.sourceDir);
   if (!fs.existsSync(source)) return { recipe: p.recipe, ok: false, problems: [`The footage folder "${p.sourceDir}" was not found from here. Run this from the folder where you ran plan (the work folder), or plan again.`] };
@@ -188,7 +187,7 @@ async function applyOne(planFile, cwd, only, inPlace = false) {
     // Rendered under a partial name and moved into place, so a failed render never damages the files already there.
     const partial = (f) => f && f.replace(/\.mp4$/, '.partial.mp4');
     try {
-      const made = await renderOutput(p, name, source, partial(complete), { clipsDir: path.join(dir, 'assets', 'clips'), fonts, withoutSoundsFile: partial(withoutSounds) });
+      const made = await renderOutput(p, name, source, partial(complete), { clipsDir: path.join(dir, 'assets', 'clips'), fonts, withoutSoundsFile: partial(withoutSounds), workDir: cwd });
       for (const f of [complete, withoutSounds]) if (f) fs.renameSync(partial(f), f);
       // Recipe captions (the full video) have their own bundled font, whatever the team fonts.
       for (const c of OUTPUTS[name].recipeCaptions ? [] : o.captions ?? []) {
@@ -199,14 +198,14 @@ async function applyOne(planFile, cwd, only, inPlace = false) {
       }
       // The version keeps the plan as it was cut: a shaky segment may have moved to a steadier stretch of its clip.
       const cutPlan = { ...p, outputs: { ...p.outputs, [name]: { ...o, segments: made.segments } } };
-      writeAssets(dir, cutPlan, name, source);
+      writeAssets(dir, cutPlan, name, source, cwd);
       const shake = [
         ...made.steadied.filter((s) => !s.steady).map((s) => `${name} segment ${s.segment} (${s.file}${s.subject ? `, ${s.subject}` : ''}): still shakes after steadying twice (shake ${s.after}, steady is ${STEADY.maxShake} or less). Use a stiller part of the clip or another shot.`),
         ...(await checkShake(cutPlan, name, source)),
       ];
       const steadied = made.steadied.map((s) => ({ segment: s.segment, file: s.file, subject: s.subject, shakeBefore: s.before, shakeAfter: s.after, zoom: `${s.zoom}%`, steady: s.steady, ...(s.moved ? { movedTo: `${s.moved.to[0]}-${s.moved.to[1]}s (planned ${s.moved.from[0]}-${s.moved.from[1]}s)` } : {}), ...(s.rimLabels ? { rimLabels: true } : {}) }));
       if (blocker) waiting.push({ output: name, blocker });
-      written.push({ output: name, version: path.basename(dir), ...(complete ? { file: unix(path.relative(cwd, complete)) } : {}), ...(withoutSounds ? { withoutSounds: unix(path.relative(cwd, withoutSounds)) } : {}), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, ...(OUTPUTS[name].warnMusicLicence && o.music && bundledMusic().some((t) => t.file === o.music) ? { licence: MUSIC_LICENCE_WARNING } : {}), voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0, ...(steadied.length ? { steadied } : {}), ...(shake.length ? { shake } : {}) });
+      written.push({ output: name, version: path.basename(dir), ...(complete ? { file: unix(path.relative(cwd, complete)) } : {}), ...(withoutSounds ? { withoutSounds: unix(path.relative(cwd, withoutSounds)) } : {}), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, ...(OUTPUTS[name].warnMusicLicence && o.music && bundledMusic(cwd).some((t) => t.file === o.music) ? { licence: MUSIC_LICENCE_WARNING } : {}), voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0, ...(steadied.length ? { steadied } : {}), ...(shake.length ? { shake } : {}) });
     } catch (e) {
       for (const f of [complete, withoutSounds]) if (f) fs.rmSync(partial(f), { force: true });
       if (!reuse) dropVersion(dir); // a failed render leaves no empty version behind; a version being fixed in place keeps its files
@@ -217,7 +216,7 @@ async function applyOne(planFile, cwd, only, inPlace = false) {
   const shortWaiting = waiting.filter((w) => w.output !== 'full');
   const noMusic = shortWaiting.filter((w) => needsMusic(w.output, p.outputs[w.output])).map((w) => w.output);
   const noVoice = shortWaiting.filter((w) => w.blocker.missing === 'voiceover').map((w) => w.output);
-  const choices = fullWaits ? musicChoices(planDuration(p.outputs.full.segments)) : null;
+  const choices = fullWaits ? musicChoices(planDuration(p.outputs.full.segments), cwd) : null;
   const missingUsed = fonts.missing.filter((m) => usedRoles.has(m.role));
   const fontNote = missingUsed.length
     ? { fontsMissing: `Drawn in the stand-in font, not the team's: ${missingUsed.map((m) => `${m.font} (${m.use})`).join(', ')}. Tell the editor in one sentence; the licensed font files go in skills/cirg-create-short-videos/assets/fonts/ or ${FONTS_DIR}/ in the work folder (see skills/cirg-create-short-videos/references/fonts.md), then apply again.` }
