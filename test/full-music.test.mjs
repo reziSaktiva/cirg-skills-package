@@ -261,3 +261,17 @@ test('choosing the music later completes the same version; a version with an old
   const next = await withMusicFolder(music, () => apply(cwd, plan));
   assert.equal(next.res.written[0].version, 'v-2', 'an old finished version is never overwritten');
 });
+
+test('a peaky track still comes out at about -10 LUFS on the full video, under full scale', async () => {
+  const music = await musicFolder();
+  // A quiet tone with short loud clicks: there is little room between its loudness and its peaks.
+  await ffmpeg(['-y', '-f', 'lavfi', '-i', "aevalsrc='0.06*sin(2*PI*1000*t)+0.9*sin(2*PI*3000*t)*lt(mod(t,0.5),0.0005)':d=12:s=44100", '-c:a', 'aac', path.join(music, 'peaky.m4a')]);
+  const { cwd, plan } = await fixture();
+  plan.outputs.full.music = 'peaky.m4a';
+  const { code, res } = await withMusicFolder(music, () => apply(cwd, plan));
+  assert.equal(code, 0, JSON.stringify(res));
+  const level = await lufs(fullFile(cwd), { from: 1, seconds: 5 });
+  assert.ok(Math.abs(level + 10) < 0.7, `${level} LUFS`);
+  const { stderr } = await ffmpeg(['-i', fullFile(cwd), '-vn', '-af', 'volumedetect', '-f', 'null', '-']);
+  assert.ok(Number(stderr.match(/max_volume: (-?[\d.]+) dB/)[1]) < 0, 'no clipping');
+});

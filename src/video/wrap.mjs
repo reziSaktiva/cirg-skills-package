@@ -33,5 +33,49 @@ export function recipeSize() {
   return (RECIPE_STYLE.capHeight * font.unitsPerEm) / (font.tables.os2?.sCapHeight || font.charToGlyph('H').getBoundingBox().y2);
 }
 
+// A number stays on the line of its unit ("15 G", "(ABOUT 2 TABLESPOONS)", "10-12 MINUTES").
+const UNIT = /^\(?(G|KG|MG|ML|L|OZ|LBS?|CM|MM|INCH(ES)?|TBSP|TSP|TABLESPOONS?|TEASPOONS?|CUPS?|SECONDS?|MINS?|MINUTES?|HRS?|HOURS?|DEGREES?|°[CF])\b/;
+const NUMBER = /[\d½¼¾⅓⅔⅛]$/;
+// A line should not end on a word that belongs to what follows.
+const LEANS_ON_NEXT = /^\(?(A|AN|THE|ON|OF|TO|IN|AT|AND|OR|FOR|WITH|ABOUT)$/;
+
+/**
+ * One paragraph in as few lines as a greedy wrap needs, with the breaks chosen so the lines are even, a number keeps its
+ * unit and no line ends on a leaning word when another break avoids it.
+ */
+function balance(font, text, size, maxWidth) {
+  const groups = [];
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    if (groups.length && NUMBER.test(groups.at(-1)) && UNIT.test(word)) groups.push(`${groups.pop()} ${word}`);
+    else groups.push(word);
+  }
+  const width = (line) => measureText({ ...font, text: line, size });
+  let count = 0;
+  for (let i = 0; i < groups.length; count++) {
+    let j = i + 1;
+    while (j < groups.length && width(groups.slice(i, j + 1).join(' ')) <= maxWidth) j++;
+    i = j;
+  }
+  const memo = new Map();
+  const best = (i, left) => {
+    const key = `${i}:${left}`;
+    if (memo.has(key)) return memo.get(key);
+    let found = i === groups.length && left === 0 ? { cost: 0, lines: [] } : null;
+    for (let j = i + 1; left > 0 && j <= groups.length; j++) {
+      const line = groups.slice(i, j).join(' ');
+      const w = width(line);
+      if (w > maxWidth && j > i + 1) break;
+      const rest = best(j, left - 1);
+      if (!rest) continue;
+      const leans = j < groups.length && LEANS_ON_NEXT.test(groups[j - 1].split(' ').at(-1));
+      const cost = rest.cost + Math.max(0, maxWidth - w) ** 2 + (leans ? maxWidth ** 2 : 0);
+      if (!found || cost < found.cost) found = { cost, lines: [line, ...rest.lines] };
+    }
+    memo.set(key, found);
+    return found;
+  };
+  return count ? best(0, count).lines : [''];
+}
+
 /** A full video caption as drawn: in capitals, wrapped into its lines. */
-export const recipeLines = (text) => wrap(RECIPE_STYLE.font, text.toUpperCase(), recipeSize(), RECIPE_STYLE.maxWidth);
+export const recipeLines = (text) => text.toUpperCase().split('\n').flatMap((para) => balance(RECIPE_STYLE.font, para, recipeSize(), RECIPE_STYLE.maxWidth));

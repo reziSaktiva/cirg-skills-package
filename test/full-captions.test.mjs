@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
 import video from '../src/commands/video.mjs';
+import { recipeLines } from '../src/video/wrap.mjs';
 
 // Captions on the full video (ADR 0031, ticket 133), tested through `cirg video` on small generated clips. The clips are a
 // flat dark grey, so every white pixel in the finished video is caption text.
@@ -180,5 +181,24 @@ test('full captions have the bundled font, so a computer without the team fonts 
     assert.equal(res.fontsMissing, undefined);
   } finally {
     if (before === undefined) delete process.env.CIRG_FONTS_DIR; else process.env.CIRG_FONTS_DIR = before;
+  }
+});
+
+test('a caption wraps into even lines, keeping a number with its unit and no line ending on "a" or "on"', () => {
+  const cases = [
+    'Add the remaining 30 g melted butter (about 2 tablespoons).',
+    'Toss until evenly coated, then arrange the carrots in a single layer on a baking sheet.',
+    'Continue roasting for another 10-12 minutes, or until the carrots are tender and the edges are caramelized.',
+  ];
+  for (const text of cases) {
+    const lines = recipeLines(text);
+    assert.ok(lines.length <= 3, lines.join(' / '));
+    assert.equal(lines.join(' '), text.toUpperCase(), 'no word changes');
+    for (const line of lines.slice(0, -1)) {
+      assert.doesNotMatch(line, /(^| )(\(?ABOUT|A|AN|THE|ON|OF|TO|IN|AND|OR)$/, lines.join(' / '));
+      assert.doesNotMatch(line, /\d$/, lines.join(' / '));
+    }
+    const longest = Math.max(...lines.map((l) => l.length));
+    assert.ok(Math.min(...lines.map((l) => l.length)) > longest / 2, `uneven: ${lines.join(' / ')}`);
   }
 });
