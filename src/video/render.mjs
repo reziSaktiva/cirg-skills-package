@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { probe, runFfmpeg } from './ffmpeg.mjs';
-import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, MUSIC_DIR, SFX_DIR, OUTPUTS, SWIPE_SECONDS, keepsSound, rateOf, needsSideBars, screenScale } from './plan.mjs';
+import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, musicDir, SFX_DIR, OUTPUTS, SWIPE_SECONDS, keepsSound, rateOf, needsSideBars, screenScale } from './plan.mjs';
 import { renderCaption, renderClock } from './captions.mjs';
 import { renderLogo } from './logo.mjs';
 import { STEADY, detectMotion, needsSteadying, shakeOf, steadiestStart, steadySettings, transformFilter } from './steady.mjs';
@@ -197,10 +197,11 @@ export const DUCK = { threshold: 0.02, ratio: 8, attack: 20, release: 400, knee:
  */
 export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
   const frame = OUTPUTS[name];
-  // An output with clip sound only (full) is always levelled like a reel without music, whatever the plan says.
-  const o = frame.onlyClipSound ? { ...plan.outputs[name], music: false, voiceover: null, sfx: [] } : plan.outputs[name];
+  // The full video has no voice-over or sound effects, whatever the plan says. With music the clips' own sound is muted (the
+  // music replaces it, ADR 0031); with `music: false` it is the whole track, as in version one.
+  const o = frame.noVoiceover ? { ...plan.outputs[name], voiceover: null, sfx: [] } : plan.outputs[name];
   const segs = o.segments;
-  const wantClips = frame.clipSound;
+  const wantClips = frame.clipSound && !(frame.musicReplacesClips && o.music);
   const SR = frame.sampleRate;
   const inputs = [];
   const chains = [];
@@ -234,9 +235,11 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
   }
   if (o.music) {
     const mIdx = nextInput();
-    inputs.push('-stream_loop', '-1', '-i', path.join(MUSIC_DIR, o.music));
-    const fade = Math.min(2, seconds / 4);
-    parts.push(`[${mIdx}:a]${fit},atrim=0:${seconds},asetpts=PTS-STARTPTS,loudnorm=I=${o.musicLoudness ?? (o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS)}:TP=-3:LRA=11,afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)},${pad}[music]`);
+    // A short track loops under a reel or story; under the full video a track is never looped (the plan check refuses a short one).
+    inputs.push(...(frame.neverLoopMusic ? [] : ['-stream_loop', '-1']), '-i', path.join(musicDir(), o.music));
+    const fade = Math.min(frame.fadeOutSeconds ?? 2, seconds / 4);
+    const peak = frame.musicLufs != null ? -1.5 : -3; // a loud master has little room under the true-peak limit
+    parts.push(`[${mIdx}:a]${fit},atrim=0:${seconds},asetpts=PTS-STARTPTS,loudnorm=I=${o.musicLoudness ?? frame.musicLufs ?? (o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS)}:TP=${peak}:LRA=11,${fit},afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)},${pad}[music]`);
     bed.push('[music]');
   }
   if (o.voiceover) {

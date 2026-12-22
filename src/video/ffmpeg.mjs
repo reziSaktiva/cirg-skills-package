@@ -46,6 +46,22 @@ export function runFfmpeg(args) {
   });
 }
 
+const audioLengths = new Map();
+/**
+ * The length in seconds of an audio file (a music track), read synchronously because the plan check is. Remembered per file and
+ * modification time, so listing every bundled track measures each one once. null when the file cannot be read.
+ */
+export function audioSeconds(file) {
+  if (!FFMPEG || !fs.existsSync(file)) return null;
+  const key = `${file}|${fs.statSync(file).mtimeMs}`;
+  if (!audioLengths.has(key)) {
+    const r = spawnSync(FFMPEG, ['-hide_banner', '-nostdin', '-i', file], { encoding: 'utf8' });
+    const d = String(r.stderr ?? '').match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+    audioLengths.set(key, d ? Math.round((Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3])) * 100) / 100 : null);
+  }
+  return audioLengths.get(key);
+}
+
 /** Reads duration, upright size and audio from `ffmpeg -i` (no ffprobe is bundled). */
 export async function probe(file) {
   const { stderr } = await runFfmpeg(['-i', file]);

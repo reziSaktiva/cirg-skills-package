@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildPlan, completeBlocker, findFootageFolders, needsMusic, planDuration, recipeSlug, strayClipFolders, validatePlan, voiceoverName, MUSIC_DIR, SFX_DIR, OUTPUTS } from '../video/plan.mjs';
+import { buildPlan, clock, completeBlocker, findFootageFolders, needsMusic, planDuration, recipeSlug, strayClipFolders, validatePlan, voiceoverName, musicDir, bundledMusic, musicChoices, MUSIC_LICENCE_WARNING, SFX_DIR, OUTPUTS } from '../video/plan.mjs';
 import { probe } from '../video/ffmpeg.mjs';
 import { clipSheet, partsSheet, renderOutput } from '../video/render.mjs';
 import { shakeWarnings } from '../video/shake.mjs';
@@ -51,7 +51,7 @@ function writeAssets(dir, p, name, sourceRoot) {
     fs.writeFileSync(path.join(assets, 'captions.json'), JSON.stringify(o.captions, null, 2));
     fs.writeFileSync(path.join(assets, 'subtitles.srt'), toSrt(o.captions));
   }
-  if (o.music) fs.copyFileSync(path.join(MUSIC_DIR, o.music), path.join(assets, `music-${o.music}`));
+  if (o.music) fs.copyFileSync(path.join(musicDir(), o.music), path.join(assets, `music-${o.music}`));
   if (o.voiceover) fs.copyFileSync(path.join(sourceRoot, o.voiceover), path.join(assets, o.voiceover));
   const fx = [...new Set((o.sfx ?? []).map((x) => x.file))];
   if (fx.length) {
@@ -145,6 +145,17 @@ async function checkShake(p, name, source) {
   }
 }
 
+/** The music question for a full video with no music set: the tracks that fit, the ways out when none does, and the licence warning to pass on word for word. */
+function fullMusicAsk({ videoSeconds, tracks, licence }) {
+  const folder = 'skills/cirg-create-short-videos/assets/music/';
+  const length = clock(videoSeconds);
+  const ownTrack = `the editor's own track (copy it into ${folder} first; it must be at least as long as the video, and gets no licence warning)`;
+  const options = tracks.length
+    ? `Tracks at least as long as the video (${length}): ${tracks.map((t) => `${t.file} (${t.length}${t.note ? `, ${t.note}` : ''})`).join('; ')}. Offer the editor up to three of them, leaving out any whose note says it is out of season now, or ${ownTrack}. Clip sound only ("music": false) only when the editor asks for it. Tell the editor, word for word: ${licence}`
+    : `No bundled track is long enough for this ${length} video. Offer ${ownTrack} or the clip sound only ("music": false).`;
+  return `The full video has no music yet, so it is not rendered (the music replaces the clips' own sound; a track is never looped). ${options} Then set "music" on outputs.full in the plan and apply again.`;
+}
+
 async function applyOne(planFile, cwd, only, inPlace = false) {
   const p = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   const problems = validatePlan(p, only);
@@ -162,8 +173,11 @@ async function applyOne(planFile, cwd, only, inPlace = false) {
     const o = p.outputs?.[name];
     if (!o?.segments?.length) { skipped.push(name); continue; }
     if (o.voiceover && !fs.existsSync(path.join(source, o.voiceover))) { failed.push({ output: name, error: `The voice-over "${o.voiceover}" is not in ${p.sourceDir}. Put it there or set "voiceover" to null.` }); continue; }
-    const typeDir = videoTypeDir(cwd, p.recipe, name);
     const blocker = completeBlocker(name, o);
+    // The full video has no video without sounds to make meanwhile, so while its music is not set nothing is rendered and no
+    // version is made: the answer carries the music question instead (musicChoices below).
+    if (blocker && !videoWithoutSoundsFile(p.recipe, name)) { waiting.push({ output: name, blocker }); continue; }
+    const typeDir = videoTypeDir(cwd, p.recipe, name);
     // A new version only for a revision. The newest version is reused when asked (`--in-place`: the agent's own fix) or when
     // it still waits for its complete video, so the editor never gets a version that was only a step on the way.
     const latest = latestVersion(typeDir);
@@ -193,15 +207,18 @@ async function applyOne(planFile, cwd, only, inPlace = false) {
       ];
       const steadied = made.steadied.map((s) => ({ segment: s.segment, file: s.file, subject: s.subject, shakeBefore: s.before, shakeAfter: s.after, zoom: `${s.zoom}%`, steady: s.steady, ...(s.moved ? { movedTo: `${s.moved.to[0]}-${s.moved.to[1]}s (planned ${s.moved.from[0]}-${s.moved.from[1]}s)` } : {}), ...(s.rimLabels ? { rimLabels: true } : {}) }));
       if (blocker) waiting.push({ output: name, blocker });
-      written.push({ output: name, version: path.basename(dir), ...(complete ? { file: unix(path.relative(cwd, complete)) } : {}), ...(withoutSounds ? { withoutSounds: unix(path.relative(cwd, withoutSounds)) } : {}), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0, ...(steadied.length ? { steadied } : {}), ...(shake.length ? { shake } : {}) });
+      written.push({ output: name, version: path.basename(dir), ...(complete ? { file: unix(path.relative(cwd, complete)) } : {}), ...(withoutSounds ? { withoutSounds: unix(path.relative(cwd, withoutSounds)) } : {}), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, ...(OUTPUTS[name].warnMusicLicence && o.music && bundledMusic().some((t) => t.file === o.music) ? { licence: MUSIC_LICENCE_WARNING } : {}), voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0, ...(steadied.length ? { steadied } : {}), ...(shake.length ? { shake } : {}) });
     } catch (e) {
       for (const f of [complete, withoutSounds]) if (f) fs.rmSync(partial(f), { force: true });
       if (!reuse) dropVersion(dir); // a failed render leaves no empty version behind; a version being fixed in place keeps its files
       failed.push({ output: name, error: e.message });
     }
   }
-  const noMusic = waiting.filter((w) => needsMusic(w.output, p.outputs[w.output])).map((w) => w.output);
-  const noVoice = waiting.filter((w) => w.blocker.missing === 'voiceover').map((w) => w.output);
+  const fullWaits = waiting.some((w) => w.output === 'full');
+  const shortWaiting = waiting.filter((w) => w.output !== 'full');
+  const noMusic = shortWaiting.filter((w) => needsMusic(w.output, p.outputs[w.output])).map((w) => w.output);
+  const noVoice = shortWaiting.filter((w) => w.blocker.missing === 'voiceover').map((w) => w.output);
+  const choices = fullWaits ? musicChoices(planDuration(p.outputs.full.segments)) : null;
   const missingUsed = fonts.missing.filter((m) => usedRoles.has(m.role));
   const fontNote = missingUsed.length
     ? { fontsMissing: `Drawn in the stand-in font, not the team's: ${missingUsed.map((m) => `${m.font} (${m.use})`).join(', ')}. Tell the editor in one sentence; the licensed font files go in skills/cirg-create-short-videos/assets/fonts/ or ${FONTS_DIR}/ in the work folder (see skills/cirg-create-short-videos/references/fonts.md), then apply again.` }
@@ -211,7 +228,7 @@ async function applyOne(planFile, cwd, only, inPlace = false) {
   const checkNote = toCheck.length ? { checkSteadied: `Check on the rendered parts sheet (frames --rendered) that these still show their subject clearly${written.some((w) => (w.steadied ?? []).some((s) => s.rimLabels)) ? ' and that the rim labels sit on the bowl (steadying zooms in about the centre: move the circle out by that share if not)' : ''}: ${toCheck.join('; ')}.` } : {};
   const shaky = written.filter((w) => w.shake).map((w) => w.output);
   const shakeNote = shaky.length ? { fixShake: `A shot still shakes or a cut jolts in: ${shaky.join(', ')} (see "shake"). Fix each in the plan (another part of the clip, or one shot instead of two) and apply again, unless the move is meant ("steady": false keeps a shot as filmed).` } : {};
-  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...fontNote, ...shakeNote, ...checkNote, ...(waiting.length ? { waiting: waiting.map((w) => ({ output: w.output, reason: w.blocker.reason })) } : {}), ...(waiting.length ? { askUser: `The complete video is not made yet for: ${waiting.map((w) => w.output).join(', ')} (only the video without sounds is). ${noMusic.length ? `No music yet on: ${noMusic.join(', ')}, which needs it (a reel always has music; a story only when it has no voice-over). Ask the editor which of three tracks each video should use, with no "No music" option unless they ask to go without (reel and story can differ; see skills/cirg-create-short-videos/assets/music/README.md), set "music" on that output in the plan ("music": false only when the editor chose no music on the reel). ` : ''}${noVoice.length ? 'The story needs its voice-over (Step 4), or "voiceover": false when the editor wants a story without one (then it needs music). ' : ''}Then apply again: the same version gets its complete video.` } : {}) };
+  return { recipe: p.recipe, ok: !failed.length, written, skipped, failed, ...fontNote, ...shakeNote, ...checkNote, ...(waiting.length ? { waiting: waiting.map((w) => ({ output: w.output, reason: w.blocker.reason })) } : {}), ...(choices ? { musicChoices: choices } : {}), ...(waiting.length ? { askUser: `${fullWaits ? fullMusicAsk(choices) : ''}${fullWaits && shortWaiting.length ? ' ' : ''}${shortWaiting.length ? `The complete video is not made yet for: ${shortWaiting.map((w) => w.output).join(', ')} (only the video without sounds is). ${noMusic.length ? `No music yet on: ${noMusic.join(', ')}, which needs it (a reel always has music; a story only when it has no voice-over). Ask the editor which of three tracks each video should use, with no "No music" option unless they ask to go without (reel and story can differ; see skills/cirg-create-short-videos/assets/music/README.md), set "music" on that output in the plan ("music": false only when the editor chose no music on the reel). ` : ''}${noVoice.length ? 'The story needs its voice-over (Step 4), or "voiceover": false when the editor wants a story without one (then it needs music). ' : ''}Then apply again: the same version gets its complete video.` : ''}` } : {}) };
 }
 
 async function apply({ args, flags, cwd }) {
