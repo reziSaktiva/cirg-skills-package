@@ -78,7 +78,7 @@ Ask your agent in the **cirg-work** folder:
 - "make a recipe roundup about salmon" (the agent proposes published recipes, you approve the list, then the article part by part)
 - "make the images for this folder of photos"
 - "make the reel and story from this folder of raw videos" (a `side` and a `top` folder inside; a reel with captions and music, and a story with a voice-over and subtitles)
-- "make the full video for this recipe" (the same `side` and `top` folders; a 16:9 YouTube cut, 2 to 3 minutes, with the clips' own sound)
+- "make the full video for this recipe" (the same `side` and `top` folders; a 16:9 YouTube cut, 2 to 3 minutes, with the recipe's words as captions and music)
 - "where is air-fryer-garlic-bread?" or "what's next for this recipe?" (the assistant lists the eight steps and says what comes next), "how did we do this month?" (how posts did on Buffer; Claude Code, Codex or Cursor with Buffer signed in), "how is the SEO of this article?"
 
 ### Updating

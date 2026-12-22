@@ -1,6 +1,6 @@
 ---
 name: cirg-create-full-videos
-description: Turn an editor's raw side and top cooking videos and the final recipe into the full YouTube video (16:9, 1920x1080, 2 to 3 minutes, hard cuts, the clips' own sound), after the editor approves a script. Also changes a full video already made. Use when an editor asks for the full video, the YouTube video, or the horizontal video of a recipe.
+description: Turn an editor's raw side and top cooking videos and the final recipe into the full YouTube video (16:9, 1920x1080, 2 to 3 minutes, hard cuts, the recipe's words as captions, music), after the editor approves a script. Also changes a full video already made, and gives an older one captions and music. Use when an editor asks for the full video, the YouTube video, or the horizontal video of a recipe.
 ---
 
 # CIRG Create Full Videos
@@ -11,9 +11,9 @@ Vertical reels and stories belong to `cirg-create-short-videos`; use it when the
 
 ## What the full video is
 
-A picture-only cut of the recipe for YouTube: 1920x1080 at the footage's own 59.94 frames a second, 2 to 3 minutes. Each clip is lightly colour graded, and steadied when its camera moves, exactly as in the reel. The clips' own sound plays low and even. Vertical clips show whole over blurred side bars.
+A cut of the recipe for YouTube: 1920x1080 at the footage's own 59.94 frames a second, 2 to 3 minutes. Each clip is lightly colour graded, and steadied when its camera moves, exactly as in the reel. The recipe's own words are written top-left as captions, and music plays in place of the clips' own sound. Vertical clips show whole over blurred side bars.
 
-Version one is the cut alone. Music, voice-over, on-screen text, logo, end card, thumbnail and YouTube chapters come in later versions; when the editor asks for one, say so in one sentence.
+It has no voice-over, title card, logo, end card, thumbnail or YouTube chapters. Offer none of them; when the editor asks for one, say in one sentence that the full video does not have it yet.
 
 ## Files
 
@@ -22,6 +22,7 @@ Version one is the cut alone. Music, voice-over, on-screen text, logo, end card,
 | `references/full-video-examples.md` | The team's published full videos: section order, shot lengths, a sample script. Open it before writing the script; it is the style reference. |
 | `../cirg-create-short-videos/references/cut-plan.md` | The `cut-plan.json` format and every field. `outputs.full` has the same segment fields as the reel. |
 | `../cirg-create-short-videos/SKILL.md` | The footage conventions (`side/` and `top/` folders, `footage/<recipe>/`) and how the contact sheets are read. |
+| `../cirg-create-short-videos/assets/music/README.md` | The bundled tracks: file names, lengths, season notes. |
 
 ## Asking questions
 
@@ -32,7 +33,8 @@ Ask as `../cirg-create-short-videos/SKILL.md` describes under "Asking questions"
 | Mode | When | Do |
 | --- | --- | --- |
 | New video | No `output/<recipe>/videos/full/` yet. | Steps 1 to 8. |
-| Edit | A full video exists and the editor wants a change. | "Editing an existing video". |
+| Upgrade | A full video was made and `outputs.full` in the plan has no `captions` (version one). Takes priority over Edit. | "Upgrading a version one full video". |
+| Edit | A full video with captions exists and the editor wants a change. | "Editing an existing video". |
 
 If the editor gives a folder holding several recipes, ask which one first.
 
@@ -42,9 +44,19 @@ Get the two items as the short-video skill's Step 1 does: the raw footage folder
 
 ## Step 2. Write the script and get it approved
 
-Open `references/full-video-examples.md`, then write the script from the recipe: one row per section or recipe step, in the order of its sections. Show it as a table with these columns: **#, Section, Recipe step, What we see, Seconds, On-screen text, Narration, Sound**. "What we see" names the subject and the camera (side or top) of the shots wanted; one top take may cover several rows (ingredients going in). Leave the last three columns empty: later versions fill them. Add the target total under the table.
+Open `references/full-video-examples.md`, then write the script from the recipe: one row per section or recipe step, in the order of its sections. Show it as a table with these columns: **#, Section, Recipe step, What we see, Seconds, On-screen text, Narration, Sound**. "What we see" names the subject and the camera (side or top) of the shots wanted; one top take may cover several rows (ingredients going in). Fill "On-screen text" with the row's captions, as under "Captions". Leave Narration and Sound empty. Add the target total under the table.
 
-Save it as `projects/<recipe>/videos/full-script.md` (the file holds the table and the target total). Send the table as a chat message too, then ask "Happy with this script?" with options "Yes, make the video" (Recommended) and "Change something (tell me which rows)". On a change, fix those rows, save, and show the whole script again. Repeat until approved. The footage stays untouched until then. The approval covers the cuts: the editor is not asked again before rendering.
+Save it as `projects/<recipe>/videos/full-script.md` (the file holds the table and the target total). Send the table as a chat message too, then ask "Happy with this script?" with options "Yes, make the video" (Recommended) and "Change something (tell me which rows)". On a change, fix those rows, save, and show the whole script again. Repeat until approved. The footage stays untouched until then. The approval covers the cuts and the captions: the editor is not asked about either again before rendering.
+
+## Captions
+
+The captions are the recipe's own words, so that the video and the article never disagree. Write each word for word, in ALL CAPS, ending in a full stop, amounts and temperatures as the recipe gives them: `15 G UNSALTED BUTTER, MELTED.`
+
+- **Every** ingredient with its amount, **every** step, the preheat temperature and the cook time (over the wait) has a caption. Check them off against the recipe before showing the script.
+- **No caption** on the opening hero. Mixing shots and the end of a countdown may have none.
+- **The garnish** caption sits on the final plate shot.
+- **Several in one row** (the ingredients in one top take): write them in the order they go in, separated by ` / `.
+- **Length:** a caption has at most 3 lines of about 36 capitals each, so one over about 95 characters may not fit. Shorten only such a step. First split it at a sentence or phrase break into two captions shown one after the other, which keeps every word, when its shots last about 4s for each. Otherwise cut asides and doneness colour ("if you like", "in the meantime") and keep the recipe's verbs, amounts, temperatures and times. The script shows the words exactly as they will appear; say which rows you shortened.
 
 ## Step 3. Plan and watch the footage
 
@@ -56,16 +68,31 @@ Save it as `projects/<recipe>/videos/full-script.md` (the file holds the table a
 
 Fill `outputs.full.segments` (the format in `cut-plan.md`) so each script row gets its footage. For each segment name its `subject` first (what the row is about there), then pick the moment that shows it. Vertical clips need no `crop`: they show whole over blurred side bars. Landscape clips fill the frame; give a `crop` only to bring a subject closer, in 16:9. Leave out dead moments and start a hand-held shot after the camera settles; `apply` steadies shaky shots by itself. Hard cuts only: a `transition` on a `full` segment is refused. Keep the total under 3:30.
 
+Then time the captions on the footage, in `outputs.full.captions`: every caption of the script, each with `text`, `start` and `end` only. Times are seconds of the **finished** video: the length of the segments before, plus the moment in the clip minus the segment's `start`. A caption starts at the cut that shows its subject and ends at the next one (it fades by itself): a step stays about 4 to 9s. In the one top take, each ingredient caption starts as that ingredient goes in and ends where the next starts, about 1.5 to 3s each. Leave `outputs.full.music` as it is: Step 5 asks.
+
 When the footage lacks a shot the script asks for (a step not filmed, a camera that did not see it): change the script, not the video behind the editor's back. Show only the changed rows (cut, merge, or the other camera) and get "Yes" before you carry on.
 
-## Step 5. Render and check
+## Step 5. Render, choose the music and check
 
-1. Run `npm run cirg:video -- apply <planFile> --only=full`. It writes two videos into `output/<recipe>/videos/full/v-N/`, with what made them in `v-N/assets/`: the **complete video** `<recipe slug>-full.mp4`, which the editor reviews and posts (posting uses the complete video, never the video without sounds), and the **video without sounds** `<recipe slug>-full-wo-sounds.mp4`, the same picture with no sound at all. While the music is not chosen it makes only the video without sounds and answers with the music question (`askUser`); apply again and the same `v-N` gets its complete video. A new `v-N` is for a change the editor asked for; add `--in-place` to fix a problem you found yourself. If it lists `problems`, fix the plan and run again; `failed` says why it failed. If it lists `checkSteadied` or `fixShake`, handle them as in the short-video skill's Step 7. A render takes several minutes; tell the editor so before you start.
-2. Run `npm run cirg:video -- frames <planFile> --rendered` and open the `full` parts sheet: one picture from the middle of each shot, in the order of `parts`. Check each shows its `subject` clearly, no empty pan or board, the first and last pictures are the finished dish, no cut starts or ends mid-action, nothing important is cut off, the waits show the timer set and then its last seconds. Fix the plan and render again if not.
+A render takes several minutes; tell the editor so before you start. The music comes first and the check after it, because the parts sheet is made from the complete video, which needs its music.
+
+1. Run `npm run cirg:video -- apply <planFile> --only=full`. With no music set it writes only the **video without sounds** `<recipe slug>-full-wo-sounds.mp4` (no sound at all) into `output/<recipe>/videos/full/v-N/` and answers with the music question (`askUser`, `musicChoices`). If the editor already named a track or asked for no music, set `outputs.full.music` before this first run instead.
+2. Ask the music question, under "Music", and set `outputs.full.music`.
+3. Run the same `apply` command again. The same `v-N` gets its **complete video** `<recipe slug>-full.mp4`, which the editor reviews and posts (posting uses the complete video, never the video without sounds).
+4. Run `npm run cirg:video -- frames <planFile> --rendered` and open the `full` parts sheet: a picture from the middle of each shot, plus one for each caption the shot pictures miss; `parts` lists the captions on each. Check each shows its `subject` clearly, no empty pan or board, the first and last pictures are the finished dish, no cut starts or ends mid-action, nothing important is cut off, the waits show the timer set and then its last seconds. Check every caption is readable, does not cover the subject, and names what is on screen (each ingredient caption, the ingredient going in). A caption over its subject: change that shot's `crop` or moment. Fix the plan and render again with `--in-place` until all of it holds.
+
+A new `v-N` is for a change the editor asked for; `--in-place` fixes a problem you found yourself. If `apply` lists `problems`, fix the plan and run again; `failed` says why it failed. A caption it says needs too many lines changes the approved words: show the editor the changed rows and get "Yes". If it lists `checkSteadied` or `fixShake`, handle them as in the short-video skill's Step 7; when a shot was moved (`movedTo`), shift its captions by as much.
+
+### Music
+
+Offer up to three tracks from `musicChoices.tracks`, all of them long enough for this video: ones that suit the recipe, leaving out any whose `note` says it is out of season today. Fewer fit, offer fewer. Add "My own track". With bundled tracks in the question, tell the editor `musicChoices.licence` word for word. Offer "no music" only when the editor asked to go without: then set `"music": false`, which keeps the clips' own sound.
+
+- **None long enough** (`tracks` is empty): offer their own track, or the clips' own sound only.
+- **Their own track:** copy it into `node_modules/cirg/skills/cirg-create-short-videos/assets/music/` (the folder the command reads; m4a, mp3, aac, wav or mp4) and set its file name. It gets no licence warning. A track is never looped: when `apply` says it is shorter than the video, give both lengths and ask for another.
 
 ## Step 6. Summary
 
-Tell the editor: the **clips used** in order (file, view), the **clips not used** with one short reason each, one or two sentences on what the video shows and its length, and where both files are (and the version).
+Tell the editor: the **clips used** in order (file, view), the **clips not used** with one short reason each, one or two sentences on what the video shows and its length, the captions you shortened or split, the music, and where both files are (and the version). When `apply` put `licence` next to the video, repeat that sentence word for word beside the file.
 
 ## Step 7. Get the video approved
 
@@ -93,6 +120,14 @@ Length and shots:
 - **Open and close on the finished dish.**
 - **Shaky shots**: leave `steady` out; `apply` steadies a shot when its camera moves. Set `"steady": false` only for a move the editor wants.
 
+## Upgrading a version one full video
+
+Every full video now has captions and music, and `apply` refuses one without captions.
+
+1. Get the final recipe and the footage (Step 1). Fill the "On-screen text" column of `projects/<recipe>/videos/full-script.md` as under "Captions" (write the script as in Step 2 when the file is missing), show the whole script and get "Yes".
+2. Time the captions onto the existing `outputs.full.segments` as in Step 4, using the contact sheets (run `frames` if they are gone). Make the change the editor asked for, if any, in the same pass.
+3. Set `outputs.full.music` to `null` and carry on from Step 5, without `--in-place`: the old version is kept and the upgrade is a new one.
+
 ## Editing an existing video
 
 The plan holds every choice, so change only `outputs.full`, then render only the full video. A change to the script's rows is shown, approved, and saved in `full-script.md` first.
@@ -106,5 +141,13 @@ The plan holds every choice, so change only `outputs.full`, then render only the
 | a part is too slow | cut a shorter piece of that segment, never a faster speed | `apply <plan> --only=full` |
 | something is cut off | that segment's `crop` | `apply <plan> --only=full` |
 | a shot is steadied but should move as filmed | `"steady": false` on that segment | `apply <plan> --only=full` |
+| change a caption's words | that caption's `text`, and its script row | `apply <plan> --only=full` |
+| a caption comes too early, too late or goes too fast | that caption's `start` and `end` | `apply <plan> --only=full` |
+| use this other track | `outputs.full.music` (their own: see "Music") | `apply <plan> --only=full` |
+| suggest other music | `"music": null` | `apply <plan> --only=full`, ask as under "Music", set it, apply again |
+| louder or quieter music | `outputs.full.musicLoudness` (default -10, up to -6; higher is louder) | `apply <plan> --only=full` |
+| no music | `"music": false` (the clips' own sound plays) | `apply <plan> --only=full` |
 
-Never touch the reel or story in the plan, and never run `plan --force`. If the request is vague ("make it better"), ask what is wrong: 1. Too long or too slow 2. A step is missing or in the wrong place 3. The picture is cut off. After rendering, check the parts sheet and tell the editor that the full video has a new version (the old one is kept).
+Captions are timed on the finished video, so after trimming, adding or removing a segment, move every later caption by the same amount. A video made longer than its track is refused: ask for another track.
+
+Never touch the reel or story in the plan, and never run `plan --force`. If the request is vague ("make it better"), ask what is wrong: 1. Too long or too slow 2. A step is missing or in the wrong place 3. The picture is cut off. After rendering, check the parts sheet as in Step 5, report the licence sentence as in Step 6, and tell the editor that the full video has a new version (the old one is kept).
