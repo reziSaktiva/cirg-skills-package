@@ -78,6 +78,7 @@ export const SERVICES = {
 export const SKILL_SERVICES = {
   'cirg-keyword-research': ['notion', 'ahrefs'],
   'cirg-create-recipe-draft': [],
+  'cirg-create-roundup-draft': [],
   'cirg-image-edit': [],
   'cirg-create-short-videos': ['elevenlabs'],
   'cirg-create-full-videos': [], // the cut alone, no voice-over in version one (ADR 0029)
@@ -88,6 +89,7 @@ export const SKILL_SERVICES = {
 // Recipe draft: WordPress is only needed to send the draft to the site, Notion only to look up keywords.
 export const SKILL_OPTIONAL_SERVICES = {
   'cirg-create-recipe-draft': ['notion', 'wp'],
+  'cirg-create-roundup-draft': ['notion'], // recipes are read from the public API, no login
 };
 
 // What to tell an editor when a credential is missing or rejected. The agent opens a local form (cirg-setup skill).

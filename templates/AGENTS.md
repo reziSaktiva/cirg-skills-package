@@ -1,6 +1,6 @@
 # Cook It Real Good work folder
 
-This folder holds the CIRG editorial skills (keyword research, recipe draft, image edit, video edit, setup). The person using it is a content editor, not a developer: plain English, one step at a time, no raw JSON.
+This folder holds the CIRG editorial skills (keyword research, recipe draft, roundup draft, image edit, video edit, setup). The person using it is a content editor, not a developer: plain English, one step at a time, no raw JSON.
 
 ## First thing, every new session
 
@@ -23,6 +23,7 @@ Skills are in the folder your tool reads: `.claude/skills` for Claude Code, `.ag
 
 - "do keyword research" -> `cirg-keyword-research`
 - "draft a post for this recipe" -> `cirg-create-recipe-draft`
+- "make a recipe roundup about <theme>" -> `cirg-create-roundup-draft`
 - "make the images for this folder" -> `cirg-image-edit`
 - "make the reel and story" -> `cirg-create-short-videos`
 - "make the full video" or "the YouTube video" -> `cirg-create-full-videos`

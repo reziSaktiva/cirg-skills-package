@@ -6,11 +6,12 @@ import { unix, logFile } from '../paths.mjs';
 
 // One log file per skill: logs/<skill>/log.md, one table row per run (per image or video for those two).
 // The code writes the rows so every run looks the same; the skill only passes the facts.
-export const LOG_SKILLS = ['keywords', 'images', 'videos', 'draft-recipe'];
+export const LOG_SKILLS = ['keywords', 'images', 'videos', 'draft-recipe', 'draft-roundup'];
 
-const TITLES = { keywords: 'Keyword research log', images: 'Image edit log', videos: 'Video edit log', 'draft-recipe': 'Recipe draft log' };
-const EXTRA = { keywords: 'cost', images: null, videos: null, 'draft-recipe': 'draft-recipe' };
+const TITLES = { keywords: 'Keyword research log', images: 'Image edit log', videos: 'Video edit log', 'draft-recipe': 'Recipe draft log', 'draft-roundup': 'Roundup draft log' };
+const EXTRA = { keywords: 'cost', images: null, videos: null, 'draft-recipe': 'draft-recipe', 'draft-roundup': 'draft-roundup' };
 const TYPED = ['images', 'videos'];
+const DRAFT_LOGS = ['draft-recipe', 'draft-roundup']; // their rows also carry the WordPress draft link
 export const STATUSES = ['done', 'partly done', 'failed', 'not made'];
 
 export function columns(skill) {
@@ -73,8 +74,8 @@ function rowFromFlags(skill, flags, cwd) {
     if (units && !/^\d+$/.test(units)) throw new Error('--units must be a whole number, like --units=1400.');
     row.cost = units ? `about ${Number(units).toLocaleString('en-US')} Ahrefs units (estimate)` : '';
   } else if (flags.units !== undefined) throw new Error('--units is only for the keywords log.');
-  if (skill === 'draft-recipe') row['draft-recipe'] = text(flags, 'draft') || 'not posted';
-  else if (flags.draft !== undefined) throw new Error('--draft is only for the draft-recipe log.');
+  if (DRAFT_LOGS.includes(skill)) row[skill] = text(flags, 'draft') || 'not posted';
+  else if (flags.draft !== undefined) throw new Error(`--draft is only for the ${DRAFT_LOGS.join(' and ')} logs.`);
   return row;
 }
 

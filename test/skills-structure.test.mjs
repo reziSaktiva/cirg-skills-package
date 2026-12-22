@@ -140,3 +140,24 @@ test('the setup guide and the setup skill add a sign-in and key step after the j
   }
   assert.match(guide, /^## Step 5\. Sign in and add keys/m);
 });
+
+test('the roundup draft skill asks before any change of theme, never pads the list, and logs the saved list', () => {
+  const t = readText('skills', 'cirg-create-roundup-draft', 'SKILL.md');
+  assert.match(t, /^---\nname: cirg-create-roundup-draft\ndescription: .+\n---\n/);
+  assert.match(t, /npm run cirg:check cirg-create-roundup-draft/);
+  assert.match(t, /npm run cirg:keywords lookup/);
+  assert.match(t, /npm run cirg:roundup -- find/);
+  assert.match(t, /new angle[^\n]*stop/i);
+  assert.match(t, /fewer than 5/i);
+  assert.match(t, /never change the theme without asking/i);
+  assert.match(t, /never pad/i);
+  assert.match(t, /output\/<roundup>\/recipe-list\.md/);
+  assert.match(t, /cirg:log -- add draft-roundup/);
+  assert.ok(t.indexOf('Is this list okay?') < t.indexOf('output/<roundup>/recipe-list.md`', t.indexOf('Is this list okay?')), 'the list is approved before it is saved');
+});
+
+test('setup, the shared instructions and the README offer the roundup draft job', () => {
+  for (const file of [['skills', 'cirg-setup', 'SKILL.md'], ['guides', 'AGENT-SETUP.md']]) assert.match(readText(...file), /`roundup`/, file.join('/'));
+  assert.match(readText('templates', 'AGENTS.md'), /`cirg-create-roundup-draft`/);
+  assert.match(readText('README.md'), /cirg-create-roundup-draft/);
+});

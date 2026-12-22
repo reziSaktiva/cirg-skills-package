@@ -12,6 +12,7 @@ export const JOB_SKILLS = Object.keys(SKILL_SERVICES);
 export const JOB_ALIASES = {
   keywords: 'cirg-keyword-research', 'keyword-research': 'cirg-keyword-research',
   recipe: 'cirg-create-recipe-draft', 'recipe-draft': 'cirg-create-recipe-draft', draft: 'cirg-create-recipe-draft',
+  roundup: 'cirg-create-roundup-draft', roundups: 'cirg-create-roundup-draft', 'roundup-draft': 'cirg-create-roundup-draft',
   images: 'cirg-image-edit', 'image-edit': 'cirg-image-edit',
   videos: 'cirg-create-short-videos', video: 'cirg-create-short-videos', 'short-videos': 'cirg-create-short-videos',
   'full-videos': 'cirg-create-full-videos', 'full-video': 'cirg-create-full-videos', youtube: 'cirg-create-full-videos',
@@ -23,7 +24,7 @@ export function resolveJobs(list) {
   if (names.includes('all')) return [...JOB_SKILLS];
   const out = names.map((n) => JOB_ALIASES[n] ?? n);
   const bad = out.filter((n) => !JOB_SKILLS.includes(n));
-  if (bad.length || !out.length) throw new Error(`Unknown job "${bad.join(',') || list.join(' ')}". Use all or any of: keywords, recipe, images, videos, full-videos, posts.`);
+  if (bad.length || !out.length) throw new Error(`Unknown job "${bad.join(',') || list.join(' ')}". Use all or any of: keywords, recipe, roundup, images, videos, full-videos, posts.`);
   return JOB_SKILLS.filter((s) => out.includes(s)); // registry order, no duplicates
 }
 

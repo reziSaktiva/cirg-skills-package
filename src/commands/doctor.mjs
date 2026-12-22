@@ -16,6 +16,7 @@ const VIDEO_SKILLS = ['cirg-create-short-videos', 'cirg-create-full-videos'];
 const SKILL_LABELS = {
   'cirg-keyword-research': 'Keyword research',
   'cirg-create-recipe-draft': 'Recipe draft',
+  'cirg-create-roundup-draft': 'Roundup draft',
   'cirg-image-edit': 'Image edit',
   'cirg-create-short-videos': 'Short videos',
   'cirg-create-full-videos': 'Full videos',
