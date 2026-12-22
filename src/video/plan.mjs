@@ -19,7 +19,7 @@ const LANDSCAPE = { width: 1920, height: 1080, fps: 60000 / 1001, rate: '60000/1
 export const OUTPUTS = {
   reel: { ...PORTRAIT, maxSeconds: 100, clipSound: true },
   story: { ...PORTRAIT, maxSeconds: 30, clipSound: false },
-  full: { ...LANDSCAPE, maxSeconds: 210, clipSound: true, logo: false, hardCutsOnly: true, noVoiceover: true, noSfx: true, noCaptions: true, warnMusicLicence: true, musicReplacesClips: true, neverLoopMusic: true, musicLufs: -10, musicMaxLufs: -6, fadeOutSeconds: 2.5 },
+  full: { ...LANDSCAPE, maxSeconds: 210, clipSound: true, logo: false, hardCutsOnly: true, noVoiceover: true, noSfx: true, noCaptions: true, warnMusicLicence: true, musicReplacesClips: true, silentWithoutSounds: true, neverLoopMusic: true, musicLufs: -10, musicMaxLufs: -6, fadeOutSeconds: 2.5 },
 };
 /** Whether a picture `area` (the part of `clip` shown) is drawn whole between side bars: a vertical clip in a landscape video, narrower than the frame. */
 export const needsSideBars = (area, clip, frame) => frame.width > frame.height && clip.height > clip.width && area.width / area.height < frame.width / frame.height - 0.01;
@@ -54,7 +54,7 @@ export const needsMusic = (name, o) => o.music == null && (name === 'reel' || na
  * (`reason` is the plain sentence to show; callers branch on `missing`). The complete reel needs music and the
  * complete story a voice-over (or `"voiceover": false` and music: the editor chose a story without one), unless the
  * editor chose to go without (`"music": false` on the reel). The full video needs music too, or `"music": false` for the
- * clips' own sound; it has no video without sounds, so nothing is rendered until it is set. The video without sounds never waits.
+ * clips' own sound. The video without sounds never waits.
  */
 export function completeBlocker(name, o) {
   if (name === 'story' && typeof o.voiceover !== 'string' && o.voiceover !== false) return { missing: 'voiceover', reason: 'the story has no voice-over yet (make one, or set "voiceover" to false if the editor wants none)' };

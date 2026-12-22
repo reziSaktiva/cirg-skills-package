@@ -14,7 +14,7 @@ import { FOOTAGE, PROJECTS, CUT_PLAN_FILE, dropVersion, latestVersion, newVersio
 
 // The cut plan and the clip contact sheets are working files: projects/<recipe>/videos/. Finished videos are
 // versioned: output/<recipe>/videos/<type>/v-N/ holds <recipe>-<type>.mp4 (the complete video) and <recipe>-<type>-wo-sounds.mp4
-// (no music, no voice-over) for a reel or story, or full.mp4, with what went into them in v-N/assets/.
+// (no music, no voice-over) for each of reel, story and full, with what went into them in v-N/assets/.
 const PLAN_FILE = CUT_PLAN_FILE;
 const usage = (what) => `Usage: cirg video ${what}`;
 const planDir = (cwd, recipe) => path.join(cwd, projectPath(recipe, 'videos'));
@@ -153,7 +153,7 @@ function fullMusicAsk({ videoSeconds, tracks, licence }) {
   const options = tracks.length
     ? `Tracks at least as long as the video (${length}): ${tracks.map((t) => `${t.file} (${t.length}${t.note ? `, ${t.note}` : ''})`).join('; ')}. Offer the editor up to three of them, leaving out any whose note says it is out of season now, or ${ownTrack}. Clip sound only ("music": false) only when the editor asks for it. Tell the editor, word for word: ${licence}`
     : `No bundled track is long enough for this ${length} video. Offer ${ownTrack} or the clip sound only ("music": false).`;
-  return `The full video has no music yet, so it is not rendered (the music replaces the clips' own sound; a track is never looped). ${options} Then set "music" on outputs.full in the plan and apply again.`;
+  return `The full video has no music yet, so only the video without sounds is made, not the complete video (the music replaces the clips' own sound; a track is never looped). ${options} Then set "music" on outputs.full in the plan and apply again: the same version gets its complete video.`;
 }
 
 async function applyOne(planFile, cwd, only, inPlace = false) {
@@ -174,19 +174,15 @@ async function applyOne(planFile, cwd, only, inPlace = false) {
     if (!o?.segments?.length) { skipped.push(name); continue; }
     if (o.voiceover && !fs.existsSync(path.join(source, o.voiceover))) { failed.push({ output: name, error: `The voice-over "${o.voiceover}" is not in ${p.sourceDir}. Put it there or set "voiceover" to null.` }); continue; }
     const blocker = completeBlocker(name, o);
-    // The full video has no video without sounds to make meanwhile, so while its music is not set nothing is rendered and no
-    // version is made: the answer carries the music question instead (musicChoices below).
-    if (blocker && !videoWithoutSoundsFile(p.recipe, name)) { waiting.push({ output: name, blocker }); continue; }
     const typeDir = videoTypeDir(cwd, p.recipe, name);
     // A new version only for a revision. The newest version is reused when asked (`--in-place`: the agent's own fix) or when
     // it still waits for its complete video, so the editor never gets a version that was only a step on the way.
     const latest = latestVersion(typeDir);
-    const reuse = latest && (inPlace || (videoWithoutSoundsFile(p.recipe, name) && !fs.existsSync(path.join(latest, videoFile(p.recipe, name)))));
+    const reuse = latest && (inPlace || !findCompleteVideo(latest, p.recipe, name));
     const dir = reuse ? latest : newVersion(typeDir);
     fs.mkdirSync(path.join(dir, 'assets'), { recursive: true });
     const complete = blocker ? null : path.join(dir, videoFile(p.recipe, name));
-    const withoutSoundsName = videoWithoutSoundsFile(p.recipe, name);
-    const withoutSounds = withoutSoundsName ? path.join(dir, withoutSoundsName) : null;
+    const withoutSounds = path.join(dir, videoWithoutSoundsFile(p.recipe, name));
     // Rendered under a partial name and moved into place, so a failed render never damages the files already there.
     const partial = (f) => f && f.replace(/\.mp4$/, '.partial.mp4');
     try {

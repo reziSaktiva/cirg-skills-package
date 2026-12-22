@@ -60,20 +60,20 @@ When the footage lacks a shot the script asks for (a step not filmed, a camera t
 
 ## Step 5. Render and check
 
-1. Run `npm run cirg:video -- apply <planFile> --only=full`. It writes `output/<recipe>/videos/full/v-N/full.mp4`, a new version each time, with what made it in `v-N/assets/`. If it lists `problems`, fix the plan and run again; `failed` says why it failed. If it lists `checkSteadied` or `fixShake`, handle them as in the short-video skill's Step 7. A render takes several minutes; tell the editor so before you start.
+1. Run `npm run cirg:video -- apply <planFile> --only=full`. It writes two videos into `output/<recipe>/videos/full/v-N/`, with what made them in `v-N/assets/`: the **complete video** `<recipe slug>-full.mp4`, which the editor reviews and posts (posting uses the complete video, never the video without sounds), and the **video without sounds** `<recipe slug>-full-wo-sounds.mp4`, the same picture with no sound at all. While the music is not chosen it makes only the video without sounds and answers with the music question (`askUser`); apply again and the same `v-N` gets its complete video. A new `v-N` is for a change the editor asked for; add `--in-place` to fix a problem you found yourself. If it lists `problems`, fix the plan and run again; `failed` says why it failed. If it lists `checkSteadied` or `fixShake`, handle them as in the short-video skill's Step 7. A render takes several minutes; tell the editor so before you start.
 2. Run `npm run cirg:video -- frames <planFile> --rendered` and open the `full` parts sheet: one picture from the middle of each shot, in the order of `parts`. Check each shows its `subject` clearly, no empty pan or board, the first and last pictures are the finished dish, no cut starts or ends mid-action, nothing important is cut off, the waits show the timer set and then its last seconds. Fix the plan and render again if not.
 
 ## Step 6. Summary
 
-Tell the editor: the **clips used** in order (file, view), the **clips not used** with one short reason each, one or two sentences on what the video shows and its length, and where the file is (and its version).
+Tell the editor: the **clips used** in order (file, view), the **clips not used** with one short reason each, one or two sentences on what the video shows and its length, and where both files are (and the version).
 
 ## Step 7. Get the video approved
 
-Show the finished video: play it in the chat session. If you cannot show a video there, give a clickable path to the saved file. Do not ask before the editor has seen it.
+Show the finished video (the complete one): play it in the chat session. If you cannot show a video there, give a clickable path to the saved file. Do not ask before the editor has seen it.
 
 Ask "Happy with the full video?" with options "Yes" (Recommended) and "I want to change something". On the second, go to "Editing an existing video". Repeat until yes.
 
-On yes, log it: `npm run cirg:log -- add videos --title="<recipe name>" --type=full --status=done --path=<the video file> --notes="<anything the editor should know, or leave out>"`. Use `--status="partly done"` if the editor stopped before approving. Never show the editor the command; at most say "I added this to your log".
+On yes, log it: `npm run cirg:log -- add videos --title="<recipe name>" --type=full --status=done --path=<the complete video file> --notes="<anything the editor should know, or leave out>"`. Use `--status="partly done"` if the editor stopped before approving. Never show the editor the command; at most say "I added this to your log".
 
 ## Step 8. Offer posting
 

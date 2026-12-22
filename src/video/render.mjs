@@ -343,8 +343,14 @@ async function finishVideo({ plan, name, sourceRoot, tmp, seconds, joined, frame
   }
 }
 
+/** The same picture with no sound track, without encoding it again. */
+async function copyPicture(from, to, name) {
+  const r = await runFfmpeg(['-y', '-i', from, '-map', '0:v', '-c', 'copy', '-an', '-movflags', '+faststart', to]);
+  if (r.code !== 0) throw new Error(`ffmpeg failed making ${name} without sounds: ${tail(r)}`);
+}
+
 /**
- * Renders one output (reel or story) from its segments. Returns { file, segments, steadied }: the written file, the
+ * Renders one output (reel, story or full) from its segments. Returns { file, segments, steadied }: the written file, the
  * segments as cut (a shaky one may have moved to a steadier stretch of its clip, same length), and one report per
  * steadied part ({ segment, file, subject, why, before, after, zoom, tries, moved?, steady }; before and after are
  * the shake in pixels of the video). With `clipsDir`, the cut and scaled parts the video was joined from are kept
@@ -388,7 +394,12 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
     const job = { plan, name, sourceRoot, tmp, seconds, joined, frame, fonts };
     fs.mkdirSync(path.dirname(outFile ?? withoutSoundsFile), { recursive: true });
     if (outFile) await finishVideo(job, outFile, o);
-    if (withoutSoundsFile) await finishVideo(job, withoutSoundsFile, { ...o, music: o.music === false ? false : null, voiceover: null, sfx: [] });
+    if (withoutSoundsFile) {
+      // The full video's is completely silent (ADR 0036): the complete video's picture is reused when it was just made.
+      if (!frame.silentWithoutSounds) await finishVideo(job, withoutSoundsFile, { ...o, music: o.music === false ? false : null, voiceover: null, sfx: [] });
+      else if (outFile) await copyPicture(outFile, withoutSoundsFile, name);
+      else await finishVideo(job, withoutSoundsFile, { ...o, segments: segs.map((s) => ({ ...s, sound: false })), music: null });
+    }
     if (clipsDir) {
       fs.mkdirSync(clipsDir, { recursive: true });
       parts.forEach((p, i) => fs.copyFileSync(p, path.join(clipsDir, `part-${String(i + 1).padStart(3, '0')}.mp4`)));

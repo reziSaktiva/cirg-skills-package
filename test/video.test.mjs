@@ -17,9 +17,9 @@ import { check } from '../src/commands/check.mjs';
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-vid-'));
 // The work-folder layout (ADR 0023): the cut plan in projects/<recipe>/videos/, versioned videos in output/<recipe>/videos/.
 const planPath = (cwd, slug) => path.join(cwd, 'projects', slug, 'videos', 'cut-plan.json');
-// The complete reel or story is <recipe>-<type>.mp4 and the one without sounds <recipe>-<type>-wo-sounds.mp4; the full video is full.mp4.
+// The complete reel or story is <recipe>-<type>.mp4 and the one without sounds <recipe>-<type>-wo-sounds.mp4; the full video is the same pair.
 const videoDir = (cwd, slug, name, v = 1) => path.join(cwd, 'output', slug, 'videos', name, `v-${v}`);
-const videoPath = (cwd, slug, name, v = 1) => path.join(videoDir(cwd, slug, name, v), name === 'full' ? 'full.mp4' : `${slug}-${name}.mp4`);
+const videoPath = (cwd, slug, name, v = 1) => path.join(videoDir(cwd, slug, name, v), `${slug}-${name}.mp4`);
 const woPath = (cwd, slug, name, v = 1) => path.join(videoDir(cwd, slug, name, v), `${slug}-${name}-wo-sounds.mp4`);
 
 async function clip(file, { w = 320, h = 568, secs = 3, audio = false, madeAt = null, noise = false } = {}) {
@@ -1167,7 +1167,7 @@ test('--in-place without a version yet makes version one', async () => {
   assert.ok(fs.existsSync(videoPath(cwd, 'toast', 'reel', 1)));
 });
 
-test('a story whose voice-over is a file is complete; the full video keeps full.mp4 and has no without-sounds file', async () => {
+test('a story whose voice-over is a file is complete; the full video has the same pair of files', async () => {
   const cwd = tmp();
   const { plan, planFile, save } = await shortPlan(cwd);
   const vo = await runFfmpeg(['-y', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=2', '-c:a', 'aac', path.join(cwd, 'footage/toast/voiceover.m4a')]);
@@ -1180,5 +1180,5 @@ test('a story whose voice-over is a file is complete; the full video keeps full.
   assert.equal(ap.code, 0, ap.out);
   assert.equal((await probe(videoPath(cwd, 'toast', 'story'))).hasAudio, true);
   assert.equal((await probe(woPath(cwd, 'toast', 'story'))).hasAudio, false, 'the voice-over is not in the video without sounds');
-  assert.deepEqual(fs.readdirSync(videoDir(cwd, 'toast', 'full', 1)).sort(), ['assets', 'full.mp4']);
+  assert.deepEqual(fs.readdirSync(videoDir(cwd, 'toast', 'full', 1)).sort(), ['assets', 'toast-full-wo-sounds.mp4', 'toast-full.mp4']);
 });
