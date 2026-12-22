@@ -16,6 +16,7 @@ Read before Step 6; never work from memory of other food blogs.
 | File | Use |
 | --- | --- |
 | `references/roundup-article.md` | The article's shape, the `roundup.json` fields and the result file's layout. |
+| `../cirg-create-recipe-draft/references/occasion.md` | Finding and confirming the occasion and what it changes. Read it before Step 3. |
 | `../cirg-create-recipe-draft/references/recipe-post-template.md` | Voice (section 1), SEO fields and linking rules (section 4), guardrails (section 5). |
 | `../cirg-create-recipe-draft/references/keyword-usage.md` | Where the focus and related keywords go (skip the recipe card lines). |
 | `../cirg-create-recipe-draft/references/block-markup.md` | Exact WordPress block patterns. |
@@ -44,6 +45,10 @@ Run `npm run cirg:check cirg-create-roundup-draft`. If `references.status` is `m
 `<roundup>` is the **roundup folder**: the focus keyword in lowercase with hyphens (`easy salmon recipes` → `easy-salmon-recipes`).
 
 All of theme, focus keyword and at least one related keyword must be known before Step 3. Show what you found and where it came from ("Focus keyword: x, from Notion"). Confirm a keyword from Notion or a guess with one clickable question; one the editor typed needs none.
+
+## Occasion
+
+With the inputs known, find and confirm the occasion as in `occasion.md`. The theme still decides which recipes belong: the occasion only shapes which of them you propose first, the story, intro, meta description and internal links. Never pad the list for an occasion.
 
 ## Step 3. Search the site
 
@@ -78,6 +83,7 @@ Write `output/<roundup>/recipe-list.md`, overwriting it on a later revision:
 
 - Theme: <theme>
 - Focus keyword: <keyword>
+- Occasion: <occasion, or all year>
 - Related keywords: <keywords, comma separated>
 - Angle: <only when an existing roundup covers the theme>
 
@@ -121,7 +127,7 @@ One part per message, each with "Is this part okay?" ("Approved" / "Change somet
 4. **FAQ.**
 5. **More roundups and closing.**
 6. **Links:** internal and external, each with its sentence; ones you chose are suggestions to swap.
-7. **SEO fields:** title, slug, meta description, focus keyword, related keywords and where each is used, categories, tags.
+7. **SEO fields:** occasion, title, slug, meta description, focus keyword, related keywords and where each is used, categories, tags.
 
 ## Step 8. Corrections
 

@@ -1,16 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadEnv } from '../env.mjs';
-import { createNotion, foundNotion, foundFormat, normalizeId, COLUMNS, RELATED_COLUMN } from '../notion.mjs';
+import { createNotion, foundNotion, foundFormat, normalizeId, COLUMNS, RELATED_COLUMN, TREND_COLUMN } from '../notion.mjs';
 import { fromAhrefsData } from '../ahrefs-data.mjs';
 import { findChecked, readKeywordList, readResults, saveResults, saveRelatedInResults, keywordFile, RESULT_FILE } from '../keywords/results.mjs';
 import { buildRun, renderRun, splitBatch } from '../keywords/run.mjs';
 import { buildRelated, renderRelated } from '../keywords/related.mjs';
-import { buildRows, approvedRows, pushToNotion, saveRelated, renderSummary } from '../keywords/save.mjs';
+import { buildRows, approvedRows, pushToNotion, saveRelated, renderSummary, fillTrend, trendRows } from '../keywords/save.mjs';
 import { estimateUnits, relatedUnits, historyRange, COUNTRIES, normalizeKeyword, sendable, MAX_RELATED_SEEDS, RELATED_LIMIT } from '../keywords/rules.mjs';
 import { KEYWORD_RUNS, unix } from '../paths.mjs';
 
-const USAGE = 'Usage: cirg keywords check <list> | estimate <list> | run <list> <ahrefs.json> | related-estimate <list> | related <list> <ahrefs.json> | save <run.json> <decisions.json> | notion <run.json> <decisions.json> | related-save <picks.json> [add|replace] | related-notion <picks.json> [add|replace] | lookup <keyword>';
+const USAGE = 'Usage: cirg keywords check <list> | estimate <list> | run <list> <ahrefs.json> | related-estimate <list> | related <list> <ahrefs.json> | save <run.json> <decisions.json> | notion <run.json> <decisions.json> | trend-notion <run.json> | related-save <picks.json> [add|replace] | related-notion <picks.json> [add|replace] | lookup <keyword>';
 
 // Notion with a token (the CLI reads and writes), or through the agent's Notion MCP when there is no token: the agent
 // reads the rows into a found file, the CLI decides every change from it, and the agent makes the writes.
@@ -54,10 +54,10 @@ export default async function keywords({ args, flags = {}, cwd }) {
     if (!keyword) throw new Error(USAGE);
     const { token, table } = notionAccess(loadEnv(cwd));
     // No token: the agent looks the row up itself with its Notion tools (exit 5, nothing read here).
-    if (!token) { out({ via: 'notion-mcp', table: tableUrl(table), keyword, read: [COLUMNS.keyword, COLUMNS.sv, COLUMNS.kd, COLUMNS.country, COLUMNS.note, RELATED_COLUMN].map(([n]) => n) }); return 5; }
+    if (!token) { out({ via: 'notion-mcp', table: tableUrl(table), keyword, read: [COLUMNS.keyword, COLUMNS.sv, COLUMNS.kd, COLUMNS.country, COLUMNS.note, RELATED_COLUMN, TREND_COLUMN].map(([n]) => n) }); return 5; }
     const [row] = await createNotion({ token }).findByKeyword(table, keyword);
     if (!row) { out({ found: false, keyword }); return 3; }
-    out({ found: true, keyword: row.keyword, sv: row.sv, kd: row.kd, country: row.country, note: row.note, related: row.related });
+    out({ found: true, keyword: row.keyword, sv: row.sv, kd: row.kd, country: row.country, note: row.note, related: row.related, trend: row.trend ?? '' });
     return 0;
   }
 
@@ -157,7 +157,7 @@ export default async function keywords({ args, flags = {}, cwd }) {
     const rows = approvedRows(readJson(cwd, file), readJson(cwd, file2));
     if (!token) {
       const foundFile = path.join(path.dirname(path.resolve(cwd, file)), 'notion-found.json');
-      if (!flags.found) return askToRead({ cwd, table, keywords: rows.map((r) => r.keyword), columns: Object.values(COLUMNS), foundFile });
+      if (!flags.found) return askToRead({ cwd, table, keywords: rows.map((r) => r.keyword), columns: [...Object.values(COLUMNS), TREND_COLUMN], foundFile });
       const notion = foundNotion(readFound(cwd, flags.found));
       const results = await pushToNotion({ notion, databaseId: table, rows });
       // Nothing is written yet: the agent makes each write, then reports Created / Updated from `writes`.
@@ -166,6 +166,25 @@ export default async function keywords({ args, flags = {}, cwd }) {
     }
     const results = await pushToNotion({ notion: createNotion({ token }), databaseId: table, rows });
     out(results);
+    return results.some((r) => r.result.startsWith('Failed')) ? 1 : 0;
+  }
+
+  // Fill the empty "Google Trend" cell of keywords that failed the filter and already have a row (after a yes).
+  if (sub === 'trend-notion') {
+    if (!file) throw new Error(USAGE);
+    const { token, table } = notionAccess(loadEnv(cwd));
+    const { rows } = readJson(cwd, file);
+    const wanted = trendRows(rows).map((r) => r.keyword);
+    if (!wanted.length) { out({ results: [] }); return 0; }
+    let notion;
+    if (token) notion = createNotion({ token });
+    else {
+      const foundFile = path.join(path.dirname(path.resolve(cwd, file)), 'notion-found-trend.json');
+      if (!flags.found) return askToRead({ cwd, table, keywords: wanted, columns: [COLUMNS.keyword, TREND_COLUMN], foundFile });
+      notion = foundNotion(readFound(cwd, flags.found));
+    }
+    const results = await fillTrend({ notion, databaseId: table, rows });
+    out(token ? { results } : { via: 'notion-mcp', step: 'write', table: tableUrl(table), writes: notion.writes, results });
     return results.some((r) => r.result.startsWith('Failed')) ? 1 : 0;
   }
 

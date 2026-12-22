@@ -44,6 +44,10 @@ If the table sits inside another page, add the connection to the table itself. A
 
 Say "connect notion" to your agent. A form opens in your browser: type the secret and the database ID there and press Save. The form checks them with Notion and saves them on your computer. Tell your agent you are done. Then ask "is everything ready?" and look for **Keyword research: READY**.
 
+## Optional: a column for the trending month
+
+Add a **Text** column named `Google Trend` (exactly like this). Keyword research writes the month with the most US searches into it, only when the cell is empty, and the recipe and roundup drafts read it to suggest the occasion (Christmas, summer and so on). Without it everything else still works. The month comes from Ahrefs, so it can differ from the Google Trends website.
+
 ## 6. Optional: a column for related keywords
 
 To keep the related keywords you pick for each keyword in Notion, add one column to the table (once, by whoever manages the table):
