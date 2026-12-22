@@ -22,11 +22,14 @@ export function siteReader(fetchFn) {
   };
 }
 
+const bareHost = (url) => new URL(url).host.replace(/^www\./, '');
+export const OTHER_SITE = 'another site\'s link: not looked up';
+
 // The post slug of a CIRG link, or why it is not looked up.
 export function slugOf(link) {
   let url;
   try { url = new URL(link); } catch { return { why: 'not a link' }; }
-  if (![FRONT_URL, WP_URL].some((site) => new URL(site).host === url.host)) return { why: 'another site\'s link: not looked up' };
+  if (![FRONT_URL, WP_URL].some((site) => bareHost(site) === bareHost(url))) return { why: OTHER_SITE };
   return { slug: url.pathname.split('/').filter(Boolean).pop() ?? '' };
 }
 

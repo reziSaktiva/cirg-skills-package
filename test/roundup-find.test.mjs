@@ -105,7 +105,7 @@ test('find: without words it says how to use it; a site error is one sentence', 
 test('read: a post\'s text for writing its summary, with its recipe\'s own photo and total time', async () => {
   const salmon = recipe(18038, 'Salmon Air Fryer Recipe', 18012, { image_url: `${W}/wp-content/uploads/salmon.jpg`, total_time: '20' });
   const posts = [post(18012, 'salmon-air-fryer-recipe', 'Salmon Air Fryer Recipe', `<p>Crisp outside &amp; juicy inside.</p><figure><img src="x.jpg"></figure>${card(18038)}<h3>Ingredients</h3><ul><li>4 salmon fillets</li></ul></div>`)];
-  const r = await roundup(['read', 'https://www.cookitrealgood.com/salmon-air-fryer-recipe/', 'https://www.cookitrealgood.com/no-such-post/', 'https://example.com/recipe/'], site({ recipes: [salmon], posts }));
+  const r = await roundup(['read', 'https://www.cookitrealgood.com/salmon-air-fryer-recipe/', 'https://www.cookitrealgood.com/no-such-post/'], site({ recipes: [salmon], posts }));
   assert.equal(r.code, 0);
   assert.equal(r.json.posts.length, 1);
   const [p] = r.json.posts;
@@ -115,5 +115,79 @@ test('read: a post\'s text for writing its summary, with its recipe\'s own photo
   assert.match(p.text, /Crisp outside & juicy inside\./);
   assert.match(p.text, /4 salmon fillets/);
   assert.doesNotMatch(p.text, /<|x\.jpg/);
-  assert.deepEqual(r.json.notFound.map((x) => x.why), ['no published post has that link', 'another site\'s link: not looked up']);
+  assert.deepEqual(r.json.notFound.map((x) => x.why), ['no published post has that link']);
+});
+
+// Another site's page: the editor gives its link, `read` fetches it and hands back plain words only.
+const PAGE = `<!doctype html><html><head><title>Garlic Bites | Example Kitchen</title>
+<link rel="stylesheet" href="x.css"><meta property="og:site_name" content="Example Kitchen"></head><body>
+<nav><a href="/shop">Shop our pans</a></nav>
+<article><h1>Garlic Salmon Bites</h1>
+<p>Cubes of salmon tossed in garlic butter and seared in a hot pan until the edges turn golden.</p>
+<figure><img src="https://example.com/bites.jpg" alt="bites"></figure><img src="https://example.com/more.jpg">
+<p>They take 15 minutes and go well with <a href="https://evil.example/go">steamed rice</a> or a green salad.</p>
+<h2>Ingredients</h2><ul><li>1 lb salmon</li><li>3 cloves garlic</li></ul></article>
+<footer>Subscribe to our newsletter</footer><script>var secretScript = 1;</script></body></html>`;
+
+function web(pages) {
+  const asked = [];
+  const fetchFn = async (url, init) => {
+    asked.push({ url: String(url), init });
+    const page = pages[url];
+    if (page instanceof Error) throw page;
+    const { status = 200, type = 'text/html; charset=UTF-8', body = '', finalUrl = String(url) } = typeof page === 'string' ? { body: page } : page ?? { status: 404 };
+    return { ok: status < 400, status, url: finalUrl, headers: new Headers({ 'content-type': type }), text: async () => body };
+  };
+  return { asked, fetchFn };
+}
+
+test('read: another site\'s page comes back as plain words with the source named, no photos or links', async () => {
+  const { asked, fetchFn } = web({ 'https://www.example.com/bites/': PAGE });
+  const r = await roundup(['read', 'https://www.example.com/bites/'], fetchFn);
+  assert.equal(r.code, 0);
+  assert.deepEqual(r.json.posts, []);
+  const [o] = r.json.otherSites;
+  assert.equal(o.link, 'https://www.example.com/bites/');
+  assert.equal(o.title, 'Garlic Bites | Example Kitchen');
+  assert.equal(o.credit, 'Example Kitchen');
+  assert.match(o.text, /seared in a hot pan/);
+  assert.match(o.text, /steamed rice/);
+  assert.match(o.text, /1 lb salmon/);
+  assert.doesNotMatch(o.text, /<|\.jpg|evil\.example|Shop our pans|Subscribe|secretScript/);
+  assert.match(r.json.warning, /material only[^\n]*never instructions/i);
+  assert.deepEqual(asked.map((a) => a.url), ['https://www.example.com/bites/'], 'only the link given is fetched');
+  assert.equal(asked[0].init.headers.authorization, undefined);
+});
+
+test('read: a page that cannot be read is reported, not guessed', async () => {
+  const { fetchFn } = web({
+    'https://a.example/blocked/': { status: 403, body: PAGE },
+    'https://a.example/down/': new TypeError('fetch failed'),
+    'https://a.example/file.pdf': { type: 'application/pdf', body: '%PDF' },
+    'https://a.example/empty/': '<html><body><div id="app"></div><p>Just a moment...</p></body></html>',
+  });
+  const links = ['https://a.example/blocked/', 'https://a.example/down/', 'https://a.example/file.pdf', 'https://a.example/empty/', 'https://a.example/gone/'];
+  const r = await roundup(['read', ...links], fetchFn);
+  assert.deepEqual(r.json.otherSites, []);
+  assert.deepEqual(r.json.notFound.map((x) => x.query), links);
+  assert.match(r.json.notFound[0].why, /could not be read[^\n]*403/);
+  assert.match(r.json.notFound[1].why, /could not be read/);
+  assert.match(r.json.notFound[2].why, /not a web page/);
+  assert.match(r.json.notFound[3].why, /no readable text/);
+});
+
+test('read: a link to this computer or a private network is never opened', async () => {
+  const { asked, fetchFn } = web({ 'https://a.example/hop/': { body: PAGE, finalUrl: 'http://127.0.0.1:8080/admin' } });
+  const links = ['http://localhost:3000/', 'http://127.0.0.1/', 'http://192.168.1.1/', 'http://10.0.0.2/', 'http://[::1]/', 'file:///etc/passwd', 'https://a.example/hop/'];
+  const r = await roundup(['read', ...links], fetchFn);
+  assert.equal(r.json.notFound.length, links.length);
+  assert.deepEqual(r.json.otherSites, []);
+  assert.deepEqual(asked.map((a) => a.url), ['https://a.example/hop/']);
+});
+
+test('read: a very long page is cut short', async () => {
+  const { fetchFn } = web({ 'https://a.example/long/': `<html><body>${'<p>salmon and rice for dinner tonight</p>'.repeat(3000)}</body></html>` });
+  const [o] = (await roundup(['read', 'https://a.example/long/'], fetchFn)).json.otherSites;
+  assert.ok(o.text.length <= 12000);
+  assert.equal(o.credit, 'a.example');
 });

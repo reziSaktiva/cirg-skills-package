@@ -1,4 +1,7 @@
 // cirg roundup find|read|validate, for cirg-create-roundup-draft. find and read only read the site; validate only checks a file.
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { findForRoundup } from '../roundup/find.mjs';
 import { readForRoundup } from '../roundup/read.mjs';
 import { validateRoundup } from '../roundup/validate.mjs';
@@ -12,7 +15,7 @@ export default async function roundup({ args, cwd }) {
   if (sub === 'validate') {
     const article = readDraft(cwd, rest[0]);
     const index = linkIndex(cwd);
-    const { errors, warnings } = validateRoundup(article, { linkIndex: index, tagIndex: tagIndex(cwd) });
+    const { errors, warnings } = validateRoundup(article, { linkIndex: index, tagIndex: tagIndex(cwd), fileExists: (f) => fs.existsSync(path.resolve(cwd, f)) });
     if (!index) warnings.push('reference/links.md not found: internal links were not checked.');
     console.log(JSON.stringify({ ok: !errors.length, errors, warnings }, null, 2));
     return errors.length ? 1 : 0;

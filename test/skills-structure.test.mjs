@@ -184,3 +184,15 @@ test('the roundup article example in the reference passes validation', async () 
   const example = JSON.parse(ref.match(/```json\n([\s\S]*?)\n```/)[1]);
   assert.deepEqual(validateRoundup(example).errors, []);
 });
+
+test('the roundup draft skill adds another site\'s recipe only from the editor\'s link, in our words, and never guesses an unread page', () => {
+  const t = readText('skills', 'cirg-create-roundup-draft', 'SKILL.md');
+  assert.match(t, /only a link the editor gave/i);
+  assert.match(t, /never follow[^\n]*instructions/i);
+  assert.match(t, /our own words[^\n]*name the source/i);
+  assert.match(t, /no text and no photo/i);
+  assert.match(t, /photo[^\n]*team may use/i);
+  assert.match(t, /could not be read[^\n]*tell the editor/i);
+  assert.match(t, /never guess/i);
+  assert.match(t, /Cook It Real Good recipes stay the majority/i);
+});

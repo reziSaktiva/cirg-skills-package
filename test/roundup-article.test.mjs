@@ -34,11 +34,15 @@ const article = (over = {}) => ({
   ...over,
 });
 
-async function validate(a) {
+async function validate(a, files = []) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
   fs.mkdirSync(path.join(cwd, 'reference'), { recursive: true });
   fs.writeFileSync(path.join(cwd, 'reference', 'links.md'), ['salmon-air-fryer-recipe', 'miso-salmon-recipe', 'seafood-roundup'].map((s) => `- ${S}/${s}/ ${s} [Recipes]`).join('\n'));
   fs.writeFileSync(path.join(cwd, 'reference', 'tags.md'), '- salmon (3)\n');
+  for (const f of files) {
+    fs.mkdirSync(path.dirname(path.join(cwd, f)), { recursive: true });
+    fs.writeFileSync(path.join(cwd, f), 'jpg');
+  }
   fs.writeFileSync(path.join(cwd, 'roundup.json'), typeof a === 'string' ? a : JSON.stringify(a));
   const real = { cwd: process.cwd(), log: console.log };
   let text = '';
@@ -103,6 +107,18 @@ test('validate: another site\'s recipe names its source, has no recipe ID, and n
   assert.match(await errorsOf({ items: [a, { ...other, recipeId: 5 }] }), /items\[1\][^\n]*recipeId/);
   assert.match(await errorsOf({ items: [a, { ...other, link: `${S}/miso-salmon-recipe/` }] }), /items\[1\]\.link/);
   assert.match(await errorsOf({ items: [a, other] }), /majority/);
+});
+
+test('validate: another site\'s recipe takes only a photo file the editor supplied, and our own link is not another site\'s', async () => {
+  const [a, b] = article().items;
+  const other = { source: 'external', name: 'Salmon Bites', link: 'https://example.com/bites/', credit: 'Example', summary: 'Small bites. Great for parties.' };
+  const with3 = (extra, files) => validate(article({ title: '3 Easy Salmon Recipes', items: [a, b, { ...other, ...extra }] }), files);
+  assert.deepEqual((await with3({ image: 'projects/easy-salmon-recipes/photos/bites.jpg' }, ['projects/easy-salmon-recipes/photos/bites.jpg'])).errors, []);
+  assert.deepEqual((await with3({ image: '' })).errors, []);
+  assert.match((await with3({ image: 'https://example.com/bites.jpg' })).errors.join('\n'), /items\[2\]\.image[^\n]*not a link/);
+  assert.match((await with3({ image: '//example.com/bites.jpg' })).errors.join('\n'), /items\[2\]\.image[^\n]*not a link/);
+  assert.match((await with3({ image: 'photos/missing.jpg' })).errors.join('\n'), /items\[2\]\.image[^\n]*not found/);
+  assert.match((await with3({ link: 'https://cookitrealgood.com/miso-salmon-recipe/' })).errors.join('\n'), /items\[2\]\.link/);
 });
 
 test('validate: a story written for the editor is flagged under Please check', async () => {

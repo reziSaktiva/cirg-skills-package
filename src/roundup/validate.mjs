@@ -20,7 +20,7 @@ function checkShape(content, errors) {
   if (questions < 4 || questions > 5) errors.push(`content needs a Yoast FAQ block with 4 to 5 questions after [[RECIPE_LIST]] (found ${questions}).`);
 }
 
-function checkItems(items, linkIndex, errors, warnings) {
+function checkItems(items, { linkIndex, fileExists }, errors, warnings) {
   if (!Array.isArray(items) || !items.length) return errors.push('items needs at least one recipe.');
   const seen = new Set();
   items.forEach((it, i) => {
@@ -30,14 +30,20 @@ function checkItems(items, linkIndex, errors, warnings) {
     const n = summary.trim() ? sentences(summary) : 0;
     if (n < 2 || n > 3 || /<[a-z]/i.test(summary)) errors.push(`${at}.summary must be 2 to 3 sentences of plain text.`);
     const ours = String(it?.link ?? '').startsWith(`${FRONT_URL}/`);
+    const onOurSite = /^https?:\/\/([\w-]+\.)?cookitrealgood\.com([/?#:]|$)/i.test(String(it?.link ?? ''));
     if (it?.source === 'internal') {
       if (!Number.isInteger(it.recipeId) || it.recipeId < 1) errors.push(`${at}.recipeId is required: the number cirg roundup gives for the recipe.`);
       if (str(it.link) && (!ours || (linkIndex && !linkIndex.has(it.link)))) errors.push(`${at}.link is not in the link index: ${it.link}`);
       if (!str(it.image)) warnings.push(`${at} has no photo: tell the editor to add one.`);
     } else if (it?.source === 'external') {
       if (it.recipeId !== undefined) errors.push(`${at} is another site's recipe: it has no recipeId.`);
-      if (str(it.link) && (ours || !/^https?:\/\//i.test(it.link))) errors.push(`${at}.link must be the other site's full link.`);
+      if (str(it.link) && (onOurSite || !/^https?:\/\//i.test(it.link))) errors.push(`${at}.link must be the other site's full link.`);
       if (!str(it.credit)) errors.push(`${at}.credit is required: the other site's name.`);
+      // Never the other site's own photo: only a file the editor supplied.
+      if (str(it.image)) {
+        if (/^([a-z]{2,}:|\/\/)/i.test(it.image)) errors.push(`${at}.image must be a photo file the editor supplied, not a link.`);
+        else if (fileExists && !fileExists(it.image)) errors.push(`${at}.image was not found: ${it.image}`);
+      }
     } else errors.push(`${at}.source must be "internal" or "external".`);
     const key = it?.recipeId ?? it?.link;
     if (key && seen.has(key)) errors.push(`${at} is on the list twice.`);
@@ -49,7 +55,7 @@ function checkItems(items, linkIndex, errors, warnings) {
 }
 
 // Returns {errors, warnings}, like validateDraft for a recipe post.
-export function validateRoundup(d, { linkIndex = null, tagIndex = null } = {}) {
+export function validateRoundup(d, { linkIndex = null, tagIndex = null, fileExists = null } = {}) {
   const errors = [];
   const warnings = [];
   if (!d || typeof d !== 'object') return { errors: ['The article file is not a JSON object.'], warnings };
@@ -63,7 +69,7 @@ export function validateRoundup(d, { linkIndex = null, tagIndex = null } = {}) {
 
   checkContent(d.content, LIST_TOKEN, linkIndex, errors);
   if (str(d.content)) checkShape(d.content, errors);
-  checkItems(d.items, linkIndex, errors, warnings);
+  checkItems(d.items, { linkIndex, fileExists }, errors, warnings);
   const count = Number(String(d.title ?? '').match(/^\s*(\d+)\b/)?.[1]);
   if (count && Array.isArray(d.items) && d.items.length && count !== d.items.length) errors.push(`The title says ${count} but the list has ${d.items.length}.`);
 

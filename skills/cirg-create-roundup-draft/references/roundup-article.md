@@ -71,10 +71,10 @@ An extra topic section (for example "Pros and Cons of Nuts" before part 4, or st
 | `categories` | `Recipes`, `Recipe Roundups`, plus the meal or method categories that fit every entry. |
 | `items` | In list order. `summary` is plain text, 2 to 3 sentences. |
 | `items`, our recipe | `source: "internal"`, `recipeId`, `name`, `link` and `image` (the recipe's own photo) as `read` gives them. |
-| `items`, another site | `source: "external"`, `name`, `link`, `credit` (the site's name), `summary`; `image` only for a photo the editor supplied (its file path). No `recipeId`. |
+| `items`, another site | `source: "external"`, `name`, `link`, `credit` (the site's name, as `read` gives it), `summary`; `image` only for a photo the editor supplied (its file path in the work folder, never a link). No `recipeId`. |
 | `story_source` | `editor` or `written`; `written` needs a `please_check` line naming the story. |
 | `please_check` | Short plain sentences for the editor; `[]` when none. |
 
 ## The result file
 
-Built from the JSON, never retyped from the chat: title; intro and story; each part as headings, paragraphs and lists with working links; at `[[RECIPE_LIST]]` a numbered list where each entry has its name, link, summary, "Photo: <image link>" and a marked spot `[IMAGE: your own photo of <name>, optional]` (another site's recipe also names the source); then SEO title (`<title> - Cook it Real Good`), meta description, slug, focus and related keywords, categories, tags; then Please check.
+Built from the JSON, never retyped from the chat: title; intro and story; each part as headings, paragraphs and lists with working links; at `[[RECIPE_LIST]]` a numbered list where each entry has its name, link, summary, "Photo: <image link or file path>" (left out without one) and a marked spot `[IMAGE: your own photo of <name>, optional]` (another site's recipe also names the source); then SEO title (`<title> - Cook it Real Good`), meta description, slug, focus and related keywords, categories, tags; then Please check.
