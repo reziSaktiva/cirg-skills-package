@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { probe, runFfmpeg } from './ffmpeg.mjs';
+import { loudness, probe, runFfmpeg } from './ffmpeg.mjs';
 import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, musicDir, SFX_DIR, OUTPUTS, SWIPE_SECONDS, keepsSound, rateOf, needsSideBars, screenScale } from './plan.mjs';
 import { renderCaption, renderClock } from './captions.mjs';
 import { renderLogo } from './logo.mjs';
@@ -191,6 +191,24 @@ const tail = (r) => r.stderr.trim().split('\n').slice(-2).join(' ');
 export const DUCK = { threshold: 0.02, ratio: 8, attack: 20, release: 400, knee: 4 };
 
 /**
+ * The filter that brings a track to a loud target (the full video): a plain gain and a limiter, because one-pass loudnorm
+ * will not push peaks past its limit and so falls short. The limiter takes some loudness back, so the gain is measured
+ * through it and corrected.
+ */
+async function loudLevel(file, seconds, target, peak) {
+  const filter = (gain) => `volume=${gain.toFixed(2)}dB,alimiter=limit=${(10 ** (peak / 20)).toFixed(3)}:level=false`;
+  const start = await loudness(file, seconds);
+  if (start == null) return filter(0);
+  let gain = target - start;
+  for (let pass = 0; pass < 3; pass++) {
+    const short = target - (await loudness(file, seconds, filter(gain)) ?? target);
+    if (Math.abs(short) < 0.3) break;
+    gain += short;
+  }
+  return filter(gain);
+}
+
+/**
  * The sound track for one output as an AAC file: each segment's own sound (silence where it is muted), joined,
  * with the chosen music under it, the voice-over and any sound effects on top. A voice-over is levelled to
  * VOICE_LUFS, and the music and clip sound under it dip whenever it speaks (DUCK), so the voice stays clear.
@@ -240,7 +258,11 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
     inputs.push(...(frame.neverLoopMusic ? [] : ['-stream_loop', '-1']), '-i', path.join(musicDir(), o.music));
     const fade = Math.min(frame.fadeOutSeconds ?? 2, seconds / 4);
     const peak = frame.musicLufs != null ? -1.5 : -3; // a loud master has little room under the true-peak limit
-    parts.push(`[${mIdx}:a]${fit},atrim=0:${seconds},asetpts=PTS-STARTPTS,loudnorm=I=${o.musicLoudness ?? frame.musicLufs ?? (o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS)}:TP=${peak}:LRA=11,${fit},afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)},${pad}[music]`);
+    const target = o.musicLoudness ?? frame.musicLufs ?? (o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS);
+    const level = frame.musicLufs != null
+      ? await loudLevel(path.join(musicDir(), o.music), seconds, target, peak)
+      : `loudnorm=I=${target}:TP=${peak}:LRA=11`;
+    parts.push(`[${mIdx}:a]${fit},atrim=0:${seconds},asetpts=PTS-STARTPTS,${level},${fit},afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)},${pad}[music]`);
     bed.push('[music]');
   }
   if (o.voiceover) {
