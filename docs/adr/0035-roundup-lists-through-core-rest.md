@@ -6,6 +6,8 @@ A **Recipe roundup** draft uses a WP Recipe Maker List, like the current roundup
 
 This is an exception to ADR 0004, which still holds for recipe posts: its ability expects a recipe card, and a roundup has none to rebuild.
 
+`cirg roundup create-draft` (#165) also uploads an editor's photo of another site's recipe with `POST /wp-json/wp/v2/media`, and sets the Yoast fields through the same MCP ability as the recipe draft, because core REST does not carry them. A run on 2026-12-22 confirmed the slug lookup across draft statuses and the meta description; the photo upload has only fake-site tests.
+
 Tested on the live site on 2026-12-22 (#161, WPRM 10.9.3) with three own recipes and one other-site recipe. All four items read back as sent, and the draft post embedding the List rendered all four in `content.rendered` (authenticated, `context=edit`).
 
 ## Request shape that worked

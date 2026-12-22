@@ -1,13 +1,13 @@
 ---
 name: cirg-create-roundup-draft
-description: Draft a Cook It Real Good recipe roundup (a post collecting several published recipes around one theme), from theme and keywords through an approved recipe list to an approved article saved as a result file (md, docs or pdf). Use when an editor asks for a roundup, a recipe collection or an "N recipes for X" post. A single finished recipe belongs to cirg-create-recipe-draft.
+description: Draft a Cook It Real Good recipe roundup (a post collecting several published recipes around one theme), from theme and keywords through an approved recipe list to an approved article saved as a result file (md, docs or pdf), and on request an unpublished WordPress draft. Use when an editor asks for a roundup, a recipe collection or an "N recipes for X" post. A single finished recipe belongs to cirg-create-recipe-draft.
 ---
 
 # CIRG Create Roundup Draft
 
 The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. A **recipe roundup** collects several recipes around one theme. The recipes are ones already published on Cook It Real Good; another site's recipe goes in only when the editor gives its link. A guide or buying article ("Best Air Fryers") is not a roundup: say so and stop.
 
-The flow: **inputs, then existing roundups, then the recipe list, then the story, then the article approved part by part, then the result file, then the log.** The skill ends at the saved article: it sends nothing to the website.
+The flow: **inputs, then existing roundups, then the recipe list, then the story, then the article approved part by part, then the result file, then a WordPress draft only on a yes, then the log.** The website gets nothing before that yes.
 
 ## Files
 
@@ -30,7 +30,7 @@ One question per message, then wait. Ask with your question tool (for example `A
 
 ## Step 1. Preflight
 
-Run `npm run cirg:check cirg-create-roundup-draft`. If `references.status` is `missing` or `stale`, run `npm run cirg:references fetch` yourself, then say "Refreshed the latest articles." The skill needs no account. Notion is optional, only for the keyword lookup in Step 2: if it is not `ready`, skip that lookup and ask for any keyword still missing, without mentioning Notion first. Never ask for a secret in chat and never read `.env`.
+Run `npm run cirg:check cirg-create-roundup-draft`. If `references.status` is `missing` or `stale`, run `npm run cirg:references fetch` yourself, then say "Refreshed the latest articles." The skill needs no account to write; two are optional, so a `missing` or `invalid` one never stops it. Notion is only for the keyword lookup in Step 2: if it is not `ready`, skip that lookup and ask for any keyword still missing, without mentioning Notion first. WordPress (`wp`) is only for Step 10. Never ask for a secret in chat and never read `.env`.
 
 ## Step 2. Inputs
 
@@ -49,7 +49,7 @@ All of theme, focus keyword and at least one related keyword must be known befor
 
 Run `npm run cirg:roundup -- find "<word>" "<word>" ...`, one argument per search. A search needs all its words and reads recipe names and post text, so search widely with short terms: the theme, each ingredient or dish it covers (a "seafood" theme: `seafood`, `fish`, `salmon`, `shrimp`, `tuna`), and the focus and related keywords. The result has `recipes` (published, each with `recipeId`, `name`, `link`, `summary`), `roundups` (published roundups that mention a search word) and `notFound`.
 
-If an entry in `roundups` covers the same theme (judge by its title; a mere mention does not count), show its title, link and date and ask: "Write a new angle (Recommended)" or "Stop". On a new angle, ask what the angle is, or offer two or three that the found recipes support. On stop, log the run as in Step 10 with `--status=failed`. Updating the old post is out of scope.
+If an entry in `roundups` covers the same theme (judge by its title; a mere mention does not count), show its title, link and date and ask: "Write a new angle (Recommended)" or "Stop". On a new angle, ask what the angle is, or offer two or three that the found recipes support. On stop, log the run as in Step 11 with `--status=failed`. Updating the old post is out of scope.
 
 ## Step 4. Build the list
 
@@ -133,14 +133,31 @@ On "Change something", wait for the correction in the editor's own words, apply 
 2. Ask the file type ("Markdown (.md) (Recommended)", "Word/Google-style doc", "PDF"). Build `output/<roundup>/article-draft.<ext>` from the JSON, as laid out in `references/roundup-article.md`; a revision overwrites it. A doc uses your docs tool or the `docx` skill, a PDF the `pdf` skill; with neither, write `.md` and say so.
 3. Give the editor the file path or link.
 
-## Step 10. Log, then wrap up
+## Step 10. Optional WordPress draft
 
-First add one row: `npm run cirg:log -- add draft-roundup --title="<article title>" --status=done --path=<the result file> --notes="<the Please check items in one short line, or leave out>"`. Use `--status="partly done"` with the recipe list's path if the editor stopped before the article was approved (save what there is first), or `--status=failed` with the reason in `--notes` if there is no list. Never show the command or its output; at most say "I added this to your log".
+Show the assembled draft: the whole article in chat once, in order (title, intro, story, reasons, every entry with its photo, tips, FAQ, more roundups, closing, links, SEO fields). Then ask: "Do you want me to create this as a draft on WordPress?" ("Yes, create the draft" / "No, not now").
 
-Then say in plain words: the title, how many recipes, the file path, the photo spots to fill, and any Please check item.
+- **No:** nothing is sent. The result file is the deliverable.
+- **Yes:** if `wp` was not `ready` in Step 1, connect it first (cirg-setup skill, Step 3). Then run `npm run cirg:roundup -- create-draft projects/<roundup>/draft/roundup.json`, once. It makes a WP Recipe Maker List of the entries (the editor's photo files uploaded with it) and a post that shows the List, both as drafts, with title, slug, meta description, categories and tags. Give the edit link and say it is a draft, not published. Each of its `warnings` is something for the editor to do or check: say each in one plain sentence, with any text to type.
+  - **Slug already used:** show the link of the post that has it, offer a new title and slug, and after their yes update `roundup.json`, validate and run again. That post stays as it is.
+  - **A category or tag the site does not have:** say which, and ask what to use instead.
+  - **Any other error:** one sentence that the site needs the site admin's help, with the error text quoted, including any List it says was left behind. Do not run it again.
+
+## Step 11. Log, then wrap up
+
+First add one row: `npm run cirg:log -- add draft-roundup --title="<article title>" --status=done --path=<the result file> --draft="<WordPress edit link>" --notes="<the Please check items in one short line, or leave out>"`. Leave out `--draft` when nothing was sent to WordPress. Use `--status="partly done"` with the recipe list's path if the editor stopped before the article was approved (save what there is first), or `--status=failed` with the reason in `--notes` if there is no list. Never show the command or its output; at most say "I added this to your log".
+
+Then say in plain words: the title, how many recipes, the file path, whether it is on WordPress (with the edit link), and any Please check item. Without a draft, add the photo spots to fill and stop there. With one, end with:
+
+> "Your turn:
+> 1. Each line that starts with [IMAGE: is a photo spot. Add your photo there and delete the line.
+> 2. To use your own photo for a recipe in the list: open the post, click the recipe list, press Edit List, click the pencil on the recipe, choose the photo and save.
+> 3. Set the featured image.
+> 4. Read the whole draft and press Preview: check every recipe shows.
+> 5. When you are happy, press Publish. Nothing goes live until you do."
 
 ## Never
 
-- Create, change or publish anything on the website.
+- Publish or schedule anything, or change or delete what is already on the website. The only thing sent is Step 10's new draft, after a yes.
 - List a recipe you did not find with `find`, other than one from a link the editor gave.
 - Ask for or read a secret.

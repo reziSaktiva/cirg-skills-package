@@ -185,6 +185,21 @@ test('the roundup article example in the reference passes validation', async () 
   assert.deepEqual(validateRoundup(example).errors, []);
 });
 
+test('the roundup draft skill sends a draft only on a yes, after the whole article is shown, and says how to add own photos', () => {
+  const t = readText('skills', 'cirg-create-roundup-draft', 'SKILL.md');
+  const at = (s) => { const i = t.indexOf(s); assert.ok(i >= 0, `missing: ${s}`); return i; };
+  const ask = at('Do you want me to create this as a draft on WordPress?');
+  assert.ok(at('output/<roundup>/article-draft') < ask, 'the result file comes first');
+  assert.ok(at('Show the assembled draft') < ask, 'the whole draft is shown before the question');
+  assert.ok(ask < at('npm run cirg:roundup -- create-draft'));
+  assert.ok(at('npm run cirg:roundup -- create-draft') < at('cirg:log -- add draft-roundup'), 'the log row comes after, with the edit link');
+  assert.match(t, /--draft="<WordPress edit link>"/);
+  assert.match(t, /edit link[^\n]*not published/i);
+  assert.match(t, /Edit List/);
+  assert.match(t, /featured image/i);
+  assert.match(readText('skills', 'cirg-setup', 'SKILL.md'), /roundup drafts can use WordPress and Notion/);
+});
+
 test('the roundup draft skill adds another site\'s recipe only from the editor\'s link, in our words, and never guesses an unread page', () => {
   const t = readText('skills', 'cirg-create-roundup-draft', 'SKILL.md');
   assert.match(t, /only a link the editor gave/i);

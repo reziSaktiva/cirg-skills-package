@@ -17,24 +17,27 @@ export function yoastArgs(schema, postId, seo) {
   return { args, unset };
 }
 
+// Puts the Yoast fields on a new draft. What cannot be set goes to out.warnings, with the text to type by hand.
+export async function setSeo(wp, postId, seo, out) {
+  const manual = `Type into the Yoast SEO box under the editor: focus keyphrase "${seo.focus_keyphrase}", meta description "${seo.meta_description}".`;
+  try {
+    const plan = yoastArgs(await wp.inputSchema(YOAST), postId, seo);
+    if (!plan) throw new Error('could not read the Yoast ability fields');
+    await wp.callAbility(YOAST, plan.args);
+    out.seo = plan.unset.length ? 'partly set' : 'set';
+    if (plan.unset.length) out.warnings.push(`The site cannot set the ${plan.unset.join(' or ')} automatically. ${manual}`);
+  } catch (e) {
+    out.seo = 'failed';
+    out.warnings.push(`Yoast fields were not set (${e.message}). ${manual}`);
+  }
+}
+
 export async function createDraft({ wp, draft }) {
   const input = { title: draft.title, content: draft.content, recipe: draft.recipe };
   for (const k of ['slug', 'categories', 'tags']) if (draft[k] !== undefined && draft[k] !== '' ) input[k] = draft[k];
   const created = await wp.callAbility(CREATE, input);
   const out = { postId: created.post_id, recipeId: created.recipe_id, status: created.status, editUrl: created.edit_url, warnings: created.warnings ?? [], seo: 'not set' };
 
-  if (draft.seo && created.post_id) {
-    const manual = `Type into the Yoast SEO box under the editor: focus keyphrase "${draft.seo.focus_keyphrase}", meta description "${draft.seo.meta_description}".`;
-    try {
-      const plan = yoastArgs(await wp.inputSchema(YOAST), created.post_id, draft.seo);
-      if (!plan) throw new Error('could not read the Yoast ability fields');
-      await wp.callAbility(YOAST, plan.args);
-      out.seo = plan.unset.length ? 'partly set' : 'set';
-      if (plan.unset.length) out.warnings.push(`The site cannot set the ${plan.unset.join(' or ')} automatically. ${manual}`);
-    } catch (e) {
-      out.seo = 'failed';
-      out.warnings.push(`Yoast fields were not set (${e.message}). ${manual}`);
-    }
-  }
+  if (draft.seo && created.post_id) await setSeo(wp, created.post_id, draft.seo, out);
   return out;
 }

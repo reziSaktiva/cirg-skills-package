@@ -89,7 +89,7 @@ export const SKILL_SERVICES = {
 // Recipe draft: WordPress is only needed to send the draft to the site, Notion only to look up keywords.
 export const SKILL_OPTIONAL_SERVICES = {
   'cirg-create-recipe-draft': ['notion', 'wp'],
-  'cirg-create-roundup-draft': ['notion'], // recipes are read from the public API, no login
+  'cirg-create-roundup-draft': ['notion', 'wp'], // recipes are read from the public API; WordPress is only for the draft
 };
 
 // What to tell an editor when a credential is missing or rejected. The agent opens a local form (cirg-setup skill).

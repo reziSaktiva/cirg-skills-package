@@ -13,10 +13,10 @@ import log from '../src/commands/log.mjs';
 const SKILL = 'cirg-create-roundup-draft';
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
 
-test('roundup is its own job, apart from recipe drafts; Notion is only for the keyword lookup', () => {
+test('roundup is its own job, apart from recipe drafts; Notion and WordPress are optional', () => {
   for (const name of ['roundup', 'roundups', 'roundup-draft']) assert.deepEqual(resolveJobs([name]), [SKILL]);
   assert.deepEqual(resolveJobs(['draft']), ['cirg-create-recipe-draft']);
-  assert.deepEqual(servicesFor([SKILL]), ['notion']);
+  assert.deepEqual(servicesFor([SKILL]), ['notion', 'wp']);
   assert.deepEqual(servicesFor([SKILL], { optional: false }), []);
   assert.throws(() => resolveJobs(['cooking']), /roundup/);
 });

@@ -40,6 +40,8 @@ Usage:
                                           Read-only: published recipes (with their recipe ID) and existing roundups for a theme
   cirg roundup read <post links...>       Read-only: the text, recipe photo and total time of published posts, or the text of another site's page
   cirg roundup validate <roundup.json>    Check a roundup article file before its result file is written
+  cirg roundup create-draft <roundup.json>
+                                          Save an approved roundup to WordPress as a draft: a WP Recipe Maker List and the post that shows it
 `;
 
 const COMMANDS = {
