@@ -1,6 +1,6 @@
 ## Full videos
 
-- `output/<recipe>/videos/full/v-1/<recipe>-full.mp4`: the horizontal video for YouTube (1920x1080, 2 to 3 minutes), cut from your side and top clips, with your chosen music. No text or voice-over yet.
+- `output/<recipe>/videos/full/v-1/<recipe>-full.mp4`: the horizontal video for YouTube (1920x1080, 2 to 3 minutes), cut from your side and top clips, with the recipe's words as captions and your chosen music. No voice-over.
 - `output/<recipe>/videos/full/v-1/<recipe>-full-wo-sounds.mp4`: the same picture with no sound, so you can add your own.
 - Every edit you ask for makes a new version (`v-2`, `v-3`, ...) of the full video only. Old versions are kept; the highest number is the newest. A reel or story you already made is never touched.
 - `projects/<recipe>/videos/full-script.md`: the script you approved, one row per section or recipe step.

@@ -117,11 +117,13 @@ async function frames({ args, flags, cwd }) {
         const entry = { clip: `${unix(path.relative(cwd, file))} (finished)`, seconds: info.duration, size: `${info.width}x${info.height}`, sheet: path.relative(cwd, sheet), secondsPerTile: interval, tilesPerRow: 6 };
         // The plan this version was made from (its assets keep a copy), for one picture per part with its subject.
         const made = path.join(path.dirname(file), 'assets', PLAN_FILE);
-        const segs = fs.existsSync(made) ? JSON.parse(fs.readFileSync(made, 'utf8')).outputs?.[name]?.segments ?? [] : [];
+        const cut = fs.existsSync(made) ? JSON.parse(fs.readFileSync(made, 'utf8')).outputs?.[name] : null;
+        const segs = cut?.segments ?? [];
         if (segs.length) {
           const partsFile = path.join(path.dirname(f), 'frames', `finished-${name}-${version}-parts.jpg`);
           entry.partsSheet = path.relative(cwd, partsFile);
-          entry.parts = await partsSheet(file, segs, partsFile, OUTPUTS[name]);
+          const { parts, perRow } = await partsSheet(file, segs, partsFile, OUTPUTS[name], cut.captions ?? []);
+          Object.assign(entry, { parts, partsPerRow: perRow });
         }
         out.push(entry);
       }
