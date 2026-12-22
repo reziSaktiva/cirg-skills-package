@@ -117,11 +117,13 @@ async function frames({ args, flags, cwd }) {
         const entry = { clip: `${unix(path.relative(cwd, file))} (finished)`, seconds: info.duration, size: `${info.width}x${info.height}`, sheet: path.relative(cwd, sheet), secondsPerTile: interval, tilesPerRow: 6 };
         // The plan this version was made from (its assets keep a copy), for one picture per part with its subject.
         const made = path.join(path.dirname(file), 'assets', PLAN_FILE);
-        const segs = fs.existsSync(made) ? JSON.parse(fs.readFileSync(made, 'utf8')).outputs?.[name]?.segments ?? [] : [];
+        const cut = fs.existsSync(made) ? JSON.parse(fs.readFileSync(made, 'utf8')).outputs?.[name] : null;
+        const segs = cut?.segments ?? [];
         if (segs.length) {
           const partsFile = path.join(path.dirname(f), 'frames', `finished-${name}-${version}-parts.jpg`);
           entry.partsSheet = path.relative(cwd, partsFile);
-          entry.parts = await partsSheet(file, segs, partsFile, OUTPUTS[name]);
+          const { parts, perRow } = await partsSheet(file, segs, partsFile, OUTPUTS[name], cut.captions ?? []);
+          Object.assign(entry, { parts, partsPerRow: perRow });
         }
         out.push(entry);
       }
@@ -188,7 +190,8 @@ async function applyOne(planFile, cwd, only, inPlace = false) {
     try {
       const made = await renderOutput(p, name, source, partial(complete), { clipsDir: path.join(dir, 'assets', 'clips'), fonts, withoutSoundsFile: partial(withoutSounds) });
       for (const f of [complete, withoutSounds]) if (f) fs.renameSync(partial(f), f);
-      for (const c of o.captions ?? []) {
+      // Recipe captions (the full video) have their own bundled font, whatever the team fonts.
+      for (const c of OUTPUTS[name].recipeCaptions ? [] : o.captions ?? []) {
         const style = c.style ?? 'step';
         if (isWebsite(c)) usedRoles.add(fonts.label === FALLBACK ? 'title' : 'label'); // without SF Pro it is a plain step caption
         else if (style === 'step' || (style === 'label' && c.prefix)) usedRoles.add('title');

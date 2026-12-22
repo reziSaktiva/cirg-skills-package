@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { probe, runFfmpeg } from './ffmpeg.mjs';
+import { loudness, probe, runFfmpeg } from './ffmpeg.mjs';
 import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, musicDir, SFX_DIR, OUTPUTS, SWIPE_SECONDS, keepsSound, rateOf, needsSideBars, screenScale } from './plan.mjs';
 import { renderCaption, renderClock } from './captions.mjs';
 import { renderLogo } from './logo.mjs';
+import { RECIPE_STYLE } from './wrap.mjs';
 import { STEADY, detectMotion, needsSteadying, shakeOf, steadiestStart, steadySettings, transformFilter } from './steady.mjs';
 
 // The team's end card: the website starts this much larger and eases down to its size, as in their reel.
@@ -190,6 +191,24 @@ const tail = (r) => r.stderr.trim().split('\n').slice(-2).join(' ');
 export const DUCK = { threshold: 0.02, ratio: 8, attack: 20, release: 400, knee: 4 };
 
 /**
+ * The filter that brings a track to a loud target (the full video): a plain gain and a limiter, because one-pass loudnorm
+ * will not push peaks past its limit and so falls short. The limiter takes some loudness back, so the gain is measured
+ * through it and corrected.
+ */
+async function loudLevel(file, seconds, target, peak) {
+  const filter = (gain) => `volume=${gain.toFixed(2)}dB,alimiter=limit=${(10 ** (peak / 20)).toFixed(3)}:level=false`;
+  const start = await loudness(file, seconds);
+  if (start == null) return filter(0);
+  let gain = target - start;
+  for (let pass = 0; pass < 3; pass++) {
+    const short = target - (await loudness(file, seconds, filter(gain)) ?? target);
+    if (Math.abs(short) < 0.3) break;
+    gain += short;
+  }
+  return filter(gain);
+}
+
+/**
  * The sound track for one output as an AAC file: each segment's own sound (silence where it is muted), joined,
  * with the chosen music under it, the voice-over and any sound effects on top. A voice-over is levelled to
  * VOICE_LUFS, and the music and clip sound under it dip whenever it speaks (DUCK), so the voice stays clear.
@@ -198,7 +217,7 @@ export const DUCK = { threshold: 0.02, ratio: 8, attack: 20, release: 400, knee:
 export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
   const frame = OUTPUTS[name];
   // The full video has no voice-over or sound effects, whatever the plan says. With music the clips' own sound is muted (the
-  // music replaces it, ADR 0031); with `music: false` it is the whole track, as in version one.
+  // music replaces it, ADR 0031); with `music: false` it is the whole track.
   const o = frame.noVoiceover ? { ...plan.outputs[name], voiceover: null, sfx: [] } : plan.outputs[name];
   const segs = o.segments;
   const wantClips = frame.clipSound && !(frame.musicReplacesClips && o.music);
@@ -239,7 +258,11 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds) {
     inputs.push(...(frame.neverLoopMusic ? [] : ['-stream_loop', '-1']), '-i', path.join(musicDir(), o.music));
     const fade = Math.min(frame.fadeOutSeconds ?? 2, seconds / 4);
     const peak = frame.musicLufs != null ? -1.5 : -3; // a loud master has little room under the true-peak limit
-    parts.push(`[${mIdx}:a]${fit},atrim=0:${seconds},asetpts=PTS-STARTPTS,loudnorm=I=${o.musicLoudness ?? frame.musicLufs ?? (o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS)}:TP=${peak}:LRA=11,${fit},afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)},${pad}[music]`);
+    const target = o.musicLoudness ?? frame.musicLufs ?? (o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS);
+    const level = frame.musicLufs != null
+      ? await loudLevel(path.join(musicDir(), o.music), seconds, target, peak)
+      : `loudnorm=I=${target}:TP=${peak}:LRA=11`;
+    parts.push(`[${mIdx}:a]${fit},atrim=0:${seconds},asetpts=PTS-STARTPTS,${level},${fit},afade=t=in:st=0:d=1,afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)},${pad}[music]`);
     bed.push('[music]');
   }
   if (o.voiceover) {
@@ -317,6 +340,13 @@ async function finishVideo({ plan, name, sourceRoot, tmp, seconds, joined, frame
       args.push('-loop', '1', '-framerate', rateOf(frame), '-t', String(c.end - c.start), '-i', file);
       graph.push(`[${inputs}:v]format=rgba,scale=w='trunc(iw*${z}/2)*2':h='trunc(ih*${z}/2)*2':eval=frame,setpts=PTS+${c.start}/TB[z${i}]`);
       graph.push(`[${v}][z${i}]overlay=x='${img.left + img.width / 2}-w/2':y='${img.top + img.height / 2}-h/2':eval=frame:${on}[v${i}]`);
+    } else if (frame.recipeCaptions) {
+      // Fades in from its start and out to its end (shorter fades on a caption too short for both).
+      const d = c.end - c.start;
+      const [fadeIn, fadeOut] = [Math.min(RECIPE_STYLE.fadeIn, d / 2), Math.min(RECIPE_STYLE.fadeOut, d / 2)];
+      args.push('-loop', '1', '-framerate', rateOf(frame), '-t', String(d), '-i', file);
+      graph.push(`[${inputs}:v]format=rgba,fade=t=in:st=0:d=${fadeIn}:alpha=1,fade=t=out:st=${(d - fadeOut).toFixed(3)}:d=${fadeOut}:alpha=1,setpts=PTS+${c.start}/TB[c${i}]`);
+      graph.push(`[${v}][c${i}]overlay=${img.left}:${img.top}:eof_action=pass:${on}[v${i}]`);
     } else {
       args.push('-i', file);
       graph.push(`[${v}][${inputs}:v]overlay=${img.left}:${img.top}:${on}[v${i}]`);
@@ -325,7 +355,7 @@ async function finishVideo({ plan, name, sourceRoot, tmp, seconds, joined, frame
     inputs++;
   }
   if (audio) args.push('-i', audio);
-  // Nothing is drawn on the picture (full video: no logo, no captions): the joined parts are used as they are.
+  // Nothing is drawn on the picture (no logo, no captions): the joined parts are used as they are.
   if (graph.length) args.push('-filter_complex', graph.join(';'), '-map', `[${v}]`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', rateOf(frame));
   else args.push('-map', '0:v', '-c:v', 'copy');
   if (audio) args.push('-map', `${inputs}:a`, '-c:a', 'copy', '-shortest');
@@ -423,23 +453,45 @@ export async function clipSheet(srcFile, clip, outFile, { scenes: findScenes = t
   return { interval, scenes };
 }
 
+/** Whether caption `c` is fully shown at `t` seconds: after its fade in and before its fade out. */
+const fullyShown = (c, t) => t >= c.start + RECIPE_STYLE.fadeIn && t <= c.end - RECIPE_STYLE.fadeOut;
+
 /**
  * One picture from the middle of each segment of a finished video, 6 per row, so every part can be checked against its
- * subject (the normal sheet's picture every 2s skips the short ones). Returns the parts in tile order.
+ * subject (the normal sheet's picture every 2s skips the short ones). On the full video (`captions`: its captions) a
+ * caption that none of these pictures shows gets a picture of its own, from its middle, and each picture names the
+ * captions on it; its tiles are wider, 4 per row, so the words can be read. Returns { parts (in tile order), perRow }.
  */
-export async function partsSheet(videoFile, segments, outFile, frame = OUTPUTS.reel) {
+export async function partsSheet(videoFile, segments, outFile, frame = OUTPUTS.reel, captions = []) {
   let first = 0;
-  const parts = segments.map((s, i) => {
+  const shots = segments.map((s, i) => {
     const n = segmentFrames(s, frame);
-    const mid = first + Math.floor(n / 2);
+    const shot = { from: first, mid: first + Math.floor(n / 2), to: first + n, subject: s.subject ?? null, segment: i };
     first += n;
-    return { tile: i, at: Math.round((mid / frame.fps) * 100) / 100, frame: mid, subject: s.subject ?? null };
+    return shot;
   });
-  if (!parts.length) return [];
+  const captionsToRead = frame.recipeCaptions ? captions : []; // must be readable on the sheet
+  const [perRow, width] = frame.recipeCaptions ? [4, 480] : [6, 180];
+  const picks = shots.map((s) => ({ frame: s.mid, subject: s.subject }));
+  for (const c of captionsToRead) {
+    if (picks.some((p) => fullyShown(c, p.frame / frame.fps))) continue;
+    const at = Math.min(first - 1, Math.round(((c.start + c.end) / 2) * frame.fps));
+    picks.push({ frame: at, subject: shots.find((s) => at >= s.from && at < s.to)?.subject ?? null });
+  }
+  // One tile per frame (two captions may share one), in the order of the video.
+  const parts = [...new Map(picks.map((p) => [p.frame, p])).values()].sort((a, b) => a.frame - b.frame);
+  if (!parts.length) return { parts: [], perRow };
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   const pick = parts.map((p) => `eq(n\\,${p.frame})`).join('+');
-  const rows = Math.ceil(parts.length / 6);
-  const r = await runFfmpeg(['-y', '-i', videoFile, '-an', '-vf', `select='${pick}',scale=180:-2,tile=6x${rows}`, '-frames:v', '1', '-q:v', '4', outFile]);
+  const rows = Math.ceil(parts.length / perRow);
+  const r = await runFfmpeg(['-y', '-i', videoFile, '-an', '-vf', `select='${pick}',scale=${width}:-2,tile=${perRow}x${rows}`, '-frames:v', '1', '-q:v', '4', outFile]);
   if (r.code !== 0) throw new Error(`Could not make the parts sheet for ${videoFile}`);
-  return parts.map(({ tile, at, subject }) => ({ tile, at, subject }));
+  return {
+    perRow,
+    parts: parts.map((p, tile) => {
+      const t = p.frame / frame.fps;
+      const shown = captionsToRead.filter((c) => t >= c.start && t <= c.end).map((c) => c.text);
+      return { tile, at: Math.round(t * 100) / 100, subject: p.subject, ...(shown.length ? { captions: shown } : {}) };
+    }),
+  };
 }

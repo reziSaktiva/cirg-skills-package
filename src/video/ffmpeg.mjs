@@ -92,3 +92,10 @@ export async function probe(file) {
     hasAudio: /Stream #\d+:\d+.*Audio:/.test(stderr),
   };
 }
+
+/** The integrated loudness (LUFS) of the first `seconds` of a file's sound, or null when it cannot be measured (silence), optionally after a filter. */
+export async function loudness(file, seconds, filter = null) {
+  const r = await runFfmpeg(['-t', String(seconds), '-i', file, '-vn', '-af', filter ? `${filter},ebur128` : 'ebur128', '-f', 'null', '-']);
+  const found = [...r.stderr.matchAll(/\bI:\s+(-?[\d.]+) LUFS/g)].pop();
+  return found && Number(found[1]) > -70 ? Number(found[1]) : null;
+}

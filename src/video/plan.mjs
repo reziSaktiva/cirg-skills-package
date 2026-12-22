@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { audioSeconds, probe } from './ffmpeg.mjs';
+import { RECIPE_STYLE, recipeLines } from './wrap.mjs';
 
 export const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|webm|avi)$/i;
 export const ANGLES = ['side', 'top'];
@@ -11,15 +12,16 @@ export const ANGLES = ['side', 'top'];
 // captions or checks a video reads the frame of the output it is making.
 const PORTRAIT = { width: 1080, height: 1920, fps: 30, sampleRate: 44100 };
 // The full video (ADR 0029, 0031): 16:9 at the footage's 59.94fps (`rate` is the exact fraction ffmpeg is given), 48 kHz sound, hard
-// cuts only, no logo, no voice-over or sound effects. Its limit is 3:30; the 2 to 3 minute target is the skill's. Music replaces
+// cuts only, no logo, no voice-over or sound effects. It always has captions, the recipe's own words top-left (`recipeCaptions`,
+// drawn as RECIPE_STYLE in wrap.mjs). Its limit is 3:30; the 2 to 3 minute target is the skill's. Music replaces
 // the clips' own sound (`musicReplacesClips`), levelled to `musicLufs` (the team's examples sit at -8 to -12) and never looped;
 // without music (`music: false`) it keeps the clips' own sound, low and even. `musicMaxLufs` is the loudest the plan may ask for
-// (reel and story: -10). Captions on it come with their own ticket (`noCaptions` is lifted there).
+// (reel and story: -10).
 const LANDSCAPE = { width: 1920, height: 1080, fps: 60000 / 1001, rate: '60000/1001', sampleRate: 48000 };
 export const OUTPUTS = {
   reel: { ...PORTRAIT, maxSeconds: 100, clipSound: true },
   story: { ...PORTRAIT, maxSeconds: 30, clipSound: false },
-  full: { ...LANDSCAPE, maxSeconds: 210, clipSound: true, logo: false, hardCutsOnly: true, noVoiceover: true, noSfx: true, noCaptions: true, warnMusicLicence: true, musicReplacesClips: true, silentWithoutSounds: true, neverLoopMusic: true, musicLufs: -10, musicMaxLufs: -6, fadeOutSeconds: 2.5 },
+  full: { ...LANDSCAPE, maxSeconds: 210, clipSound: true, logo: false, hardCutsOnly: true, noVoiceover: true, noSfx: true, recipeCaptions: true, warnMusicLicence: true, musicReplacesClips: true, silentWithoutSounds: true, neverLoopMusic: true, musicLufs: -10, musicMaxLufs: -6, fadeOutSeconds: 2.5 },
 };
 /** Whether a picture `area` (the part of `clip` shown) is drawn whole between side bars: a vertical clip in a landscape video, narrower than the frame. */
 export const needsSideBars = (area, clip, frame) => frame.width > frame.height && clip.height > clip.width && area.width / area.height < frame.width / frame.height - 0.01;
@@ -171,6 +173,19 @@ export async function buildPlan(folder, cwd, slug = recipeSlug(folder)) {
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
+/** What stops one full video caption: it takes only text, start and end, inside the video, on at most maxLines lines. */
+function recipeCaptionProblems(c, at, total) {
+  if (typeof c?.text !== 'string' || !c.text.trim()) return [`${at}: text is empty.`];
+  const problems = [];
+  const extra = Object.keys(c).filter((k) => !['text', 'start', 'end'].includes(k));
+  if (extra.length) problems.push(`${at}: a full video caption takes only text, start and end. Remove ${extra.map((k) => `"${k}"`).join(', ')}.`);
+  const lines = recipeLines(c.text).length;
+  if (lines > RECIPE_STYLE.maxLines) problems.push(`${at}: the text needs ${lines} lines, and a caption has at most ${RECIPE_STYLE.maxLines} lines. Split it into two captions or shorten it, and show the editor the new words.`);
+  if (!num(c.start) || !num(c.end) || c.start < 0 || c.end <= c.start) problems.push(`${at}: start and end must be numbers with 0 <= start < end.`);
+  else if (c.end > total + 0.05) problems.push(`${at}: ends at ${c.end}s, after the video ends (${total.toFixed(1)}s).`);
+  return problems;
+}
+
 /** Problems that stop a render, as plain sentences. `only` limits which outputs are checked. */
 export function validatePlan(plan, only = null) {
   const problems = [];
@@ -214,8 +229,11 @@ export function validatePlan(plan, only = null) {
     });
     const max = OUTPUTS[name].maxSeconds; // the limit comes from the code, never from the plan file
     if (total > max + 0.05) problems.push(`${name}: total ${total.toFixed(1)}s is over the ${max}s limit.`);
+    const recipe = OUTPUTS[name].recipeCaptions;
+    if (recipe && o.segments?.length && !o.captions?.length) problems.push(`${name}: the ${name} video needs captions (the recipe's own words, from the approved script): add "captions", each with text, start and end.`);
     (o.captions ?? []).forEach((c, i) => {
       const at = `${name} caption ${i + 1}`;
+      if (recipe) { problems.push(...recipeCaptionProblems(c, at, total)); return; }
       if (c.style !== undefined && !CAPTION_STYLE_NAMES.includes(c.style)) problems.push(`${at}: style must be ${CAPTION_STYLE_NAMES.join(' or ')}.`);
       if (c.style !== 'clock' && (typeof c.text !== 'string' || !c.text.trim())) { problems.push(`${at}: text is empty.`); return; }
       if (c.style === 'clock' && (c.text !== undefined || c.effect !== undefined)) problems.push(`${at}: a clock has no text or effect, only start and end.`);
@@ -248,8 +266,7 @@ export function validatePlan(plan, only = null) {
       problems.push(`${name}: voiceover must be the file name of the voice-over in the footage folder, like voiceover.m4a (or false for none).`);
     }
     const frame = OUTPUTS[name];
-    if (frame.noCaptions && (o.captions ?? []).length) problems.push(`${name}: the ${name} video has no captions in version one. Remove "captions".`);
-    if (frame.noSfx && (o.sfx ?? []).length) problems.push(`${name}: the ${name} video has no sound effects in version one. Remove "sfx".`);
+    if (frame.noSfx && (o.sfx ?? []).length) problems.push(`${name}: the ${name} video has no sound effects. Remove "sfx".`);
     if (frame.noVoiceover && o.voiceover) problems.push(`${name}: the ${name} video has no voice-over. Remove "voiceover".`);
     if (o.music === false) {
       if (name === 'story') problems.push(`${name}: music false (no music, the clips' own sound instead) is only for the reel and the full video. Leave music out or null for no music.`);

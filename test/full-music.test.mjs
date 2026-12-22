@@ -59,6 +59,7 @@ async function fixture({ secs = 8 } = {}) {
   await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
   const plan = JSON.parse(fs.readFileSync(planPath(cwd), 'utf8'));
   plan.outputs.full.segments = secs === 8 ? [seg('side', 's1.mp4', 0, 4), seg('top', 't1.mp4', 0, 4)] : [seg('side', 's1.mp4', 0, secs)];
+  plan.outputs.full.captions = [{ text: 'Mix.', start: 0, end: 1 }]; // a full video always has captions
   return { cwd, plan };
 }
 
@@ -259,4 +260,18 @@ test('choosing the music later completes the same version; a version with an old
   fs.renameSync(fullFile(cwd), path.join(path.dirname(fullFile(cwd)), 'full.mp4'));
   const next = await withMusicFolder(music, () => apply(cwd, plan));
   assert.equal(next.res.written[0].version, 'v-2', 'an old finished version is never overwritten');
+});
+
+test('a peaky track still comes out at about -10 LUFS on the full video, under full scale', async () => {
+  const music = await musicFolder();
+  // A quiet tone with short loud clicks: there is little room between its loudness and its peaks.
+  await ffmpeg(['-y', '-f', 'lavfi', '-i', "aevalsrc='0.06*sin(2*PI*1000*t)+0.9*sin(2*PI*3000*t)*lt(mod(t,0.5),0.0005)':d=12:s=44100", '-c:a', 'aac', path.join(music, 'peaky.m4a')]);
+  const { cwd, plan } = await fixture();
+  plan.outputs.full.music = 'peaky.m4a';
+  const { code, res } = await withMusicFolder(music, () => apply(cwd, plan));
+  assert.equal(code, 0, JSON.stringify(res));
+  const level = await lufs(fullFile(cwd), { from: 1, seconds: 5 });
+  assert.ok(Math.abs(level + 10) < 0.7, `${level} LUFS`);
+  const { stderr } = await ffmpeg(['-i', fullFile(cwd), '-vn', '-af', 'volumedetect', '-f', 'null', '-']);
+  assert.ok(Number(stderr.match(/max_volume: (-?[\d.]+) dB/)[1]) < 0, 'no clipping');
 });

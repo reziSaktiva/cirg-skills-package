@@ -29,9 +29,9 @@ const fontFiles = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) 
 
 /**
  * { title, label, subtitle: { family, weight }, missing: [{ role, font, use }] } for the work folder.
- * The work folder's fonts/ wins over the skill's assets/fonts/ (assetsDir, overridable for tests).
+ * The work folder's fonts/ wins over the skill's assets/fonts/ (assetsDir; CIRG_FONTS_DIR or the option points it elsewhere, for tests).
  */
-export function captionFonts(cwd, { assetsDir = ASSET_FONTS } = {}) {
+export function captionFonts(cwd, { assetsDir = process.env.CIRG_FONTS_DIR || ASSET_FONTS } = {}) {
   const dirs = [path.join(cwd, FONTS_DIR), assetsDir];
   const out = { missing: [] };
   for (const [name, role] of Object.entries(FONT_ROLES)) {

@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { loadFont, measureText, textPath } from '../images/text.mjs';
 import { OUTPUTS } from './plan.mjs';
 import { FALLBACK } from './fonts.mjs';
+import { RECIPE_STYLE, recipeLines, recipeSize, wrap } from './wrap.mjs';
 
 // Measured on the team's finished reel (1080x1920): yellow-green fill, thick black outline, centred
 // in the lower third; ingredient labels on a curve near the top with a yellow verb tag ("Add") above.
@@ -41,20 +42,6 @@ const styleFor = (fonts, name) => ({
 });
 
 export const CAPTION_STYLES = ['step', 'label', 'subtitle'];
-
-/** Greedy line wrap at maxWidth; explicit \n in the text always breaks. */
-function wrap(font, text, size, maxWidth, letterSpacing = 0) {
-  const lines = [];
-  for (const para of text.split('\n')) {
-    let line = '';
-    for (const word of para.split(/\s+/).filter(Boolean)) {
-      const next = line ? `${line} ${word}` : word;
-      if (line && measureText({ ...font, text: next, size, letterSpacing }) > maxWidth) { lines.push(line); line = word; } else line = next;
-    }
-    lines.push(line);
-  }
-  return lines;
-}
 
 const strokeGroup = (paths, width) => `<g fill="none" stroke="${CAPTION_STYLE.stroke}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round">${paths}</g>`;
 const hasGlyph = (font, ch) => loadFont(font.family, font.weight).charToGlyphIndex(ch) !== 0;
@@ -199,6 +186,24 @@ function subtitleSvg(fonts, text, highlight, frame = OUTPUTS.reel) {
   };
 }
 
+/** A full video caption: the recipe's words in white capitals top-left, over a soft shadow (RECIPE_STYLE). */
+function recipeSvg(text) {
+  const s = RECIPE_STYLE;
+  const size = recipeSize();
+  const missing = new Set();
+  const paths = recipeLines(text).map((line, i) => {
+    const p = textPath({ ...s.font, text: line, size, x: s.x, y: s.top + s.capHeight + i * s.lineHeight, anchor: 'start' });
+    p.missing.forEach((m) => missing.add(m));
+    return `<path d="${p.d}"/>`;
+  }).join('');
+  const { dx, dy, blur, opacity } = s.shadow;
+  return {
+    body: `<defs><filter id="sh" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="${blur}"/></filter></defs>` +
+      `<g transform="translate(${dx} ${dy})"><g filter="url(#sh)" fill="#000" opacity="${opacity}">${paths}</g></g><g fill="${s.color}">${paths}</g>`,
+    missing,
+  };
+}
+
 // The team's time-skip mark: a small blue clock, centred, its hands spinning, over a wait (the soak, the bake).
 export const CLOCK_STYLE = { size: 220, blue: '#1E88E5', dark: '#0D3C78', turnsPerSecond: 2 };
 
@@ -236,7 +241,7 @@ export const subtitleWords = (text) => text.split(/\s+/).filter(Boolean);
  */
 export async function renderCaption(c, fonts = { title: FALLBACK, label: FALLBACK }, frame = OUTPUTS.reel) {
   const style = c.style ?? 'step';
-  const { body, missing, off } = style === 'label' ? labelSvg(fonts, c.text, c.prefix, c.rim, frame) : style === 'subtitle' ? subtitleSvg(fonts, c.text, c.highlight, frame) : stepSvg(fonts, c.text, { website: isWebsite(c) }, frame);
+  const { body, missing, off } = frame.recipeCaptions ? recipeSvg(c.text) : style === 'label' ? labelSvg(fonts, c.text, c.prefix, c.rim, frame) : style === 'subtitle' ? subtitleSvg(fonts, c.text, c.highlight, frame) : stepSvg(fonts, c.text, { website: isWebsite(c) }, frame);
   if (missing.size) throw new Error(`The caption font has no glyph for: ${[...missing].join(' ')} (in "${c.text}"). Change that character.`);
   if (off) throw new Error(`The label "${c.text}" runs off the picture at rim angle ${c.rim.angle}. Use an angle closer to 0 or a smaller radius.`);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}">${body}</svg>`;

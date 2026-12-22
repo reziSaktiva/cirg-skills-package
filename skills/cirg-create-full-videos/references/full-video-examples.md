@@ -20,19 +20,19 @@ Ingredients usually go in during one top take, each after the other, so one shot
 
 ## A sample script
 
-Illustration of the format only: amounts, times and clips come from the real recipe and footage. Narration, on-screen text and sound stay empty in this version.
+Illustration of the format only: words, amounts, times and clips come from the real recipe and footage. On-screen text holds the captions (rules in `SKILL.md` under "Captions"); Narration and Sound stay empty.
 
 Recipe: Air Fryer Meatballs. Target: about 2:00 (total of Seconds: 118).
 
 | # | Section | Recipe step | What we see | Seconds | On-screen text | Narration | Sound |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Hero | - | Plated meatballs with sauce, slow close shots; a fork lifts one (side) | 10 | | | |
-| 2 | Preheat | 1 | Finger sets the air fryer to 400°F (200°C); display goes to the end of preheating (side) | 10 | | | |
-| 3 | Ingredients and prep | 2 | Egg, milk, breadcrumbs and seasoning go into the bowl, one after the other, in one take (top) | 25 | | | |
-| 4 | Steps | 3 | Beef goes in; hands mix until just combined (top, then side) | 12 | | | |
-| 5 | Steps | 4 | Hands roll the balls, a bowl of 16 balls (top) | 12 | | | |
-| 6 | Steps | 5 | Balls placed in the basket in one layer; the basket slides in (top, then side) | 10 | | | |
-| 7 | Cook / wait | 6 | Timer set to 12:00; then the timer's last seconds and "End" (side) | 10 | | | |
-| 8 | Cook / wait | 7 | Basket opened, thermometer in a meatball: 165°F (74°C) (side) | 8 | | | |
+| 2 | Preheat | 1 | Finger sets the air fryer to 400°F (200°C); display goes to the end of preheating (side) | 10 | PREHEAT THE AIR FRYER TO 400°F (200°C). | | |
+| 3 | Ingredients and prep | 2 | Egg, milk, breadcrumbs and seasoning go into the bowl, one after the other, in one take (top) | 25 | 1 LARGE EGG. / 1/4 CUP (60 ML) MILK. / 1/2 CUP (30 G) BREADCRUMBS. / 1 TEASPOON SALT. | | |
+| 4 | Steps | 3 | Beef goes in; hands mix until just combined (top, then side) | 12 | ADD 1 LB (450 G) GROUND BEEF AND MIX UNTIL JUST COMBINED. | | |
+| 5 | Steps | 4 | Hands roll the balls, a bowl of 16 balls (top) | 12 | WITH WET HANDS, FORM THE MIXTURE INTO 16 EVENLY SIZED MEATBALLS. | | |
+| 6 | Steps | 5 | Balls placed in the basket in one layer; the basket slides in (top, then side) | 10 | PLACE THE MEATBALLS IN THE BASKET IN A SINGLE LAYER. | | |
+| 7 | Cook / wait | 6 | Timer set to 12:00; then the timer's last seconds and "End" (side) | 10 | AIR FRY FOR 12 MINUTES. | | |
+| 8 | Cook / wait | 7 | Basket opened, thermometer in a meatball: 165°F (74°C) (side) | 8 | COOK UNTIL THE INTERNAL TEMPERATURE REACHES 165°F (74°C). | | |
 | 9 | Finish and plate | 8 | Meatballs onto the plate, sauce, parsley (side, then top) | 11 | | | |
-| 10 | Final hero | - | The plated dish from two angles, a fork cuts one open, a slow close-up (side) | 10 | | | |
+| 10 | Final hero | - | The plated dish from two angles, a fork cuts one open, a slow close-up (side) | 10 | GARNISH WITH 1 TABLESPOON CHOPPED PARSLEY. | | |

@@ -81,7 +81,7 @@ export const SKILL_SERVICES = {
   'cirg-create-roundup-draft': [],
   'cirg-image-edit': [],
   'cirg-create-short-videos': ['elevenlabs'],
-  'cirg-create-full-videos': [], // the cut alone, no voice-over in version one (ADR 0029)
+  'cirg-create-full-videos': [], // no key: the full video has captions and music, no voice-over (ADR 0029, 0031)
   'cirg-schedule-posts': [], // Buffer's MCP sign-in, no key (ADR 0030): readiness is the MCP entry, see check.mjs
 };
 
