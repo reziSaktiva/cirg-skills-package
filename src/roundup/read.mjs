@@ -1,7 +1,7 @@
 // The text behind each entry, so a roundup summary uses only facts from the recipe's own post (public API) or, for another
 // site's link, from that page. Never writes.
 import { decode, front, htmlToMarkdown } from '../references/fetch.mjs';
-import { siteReader, slugOf, cardIds, text, OTHER_SITE } from './find.mjs';
+import { siteReader, slugOf, cardIds, text, OTHER_SITE } from './site.mjs';
 import { readOtherSite, WARNING } from './other-site.mjs';
 
 export async function readForRoundup(links, { fetchFn = fetch } = {}) {
@@ -25,7 +25,7 @@ export async function readForRoundup(links, { fetchFn = fetch } = {}) {
     posts.push({
       title: text(post.title.rendered),
       link: front(post.link),
-      recipes: records.map((r) => ({ recipeId: r.id, name: decode(r.recipe.name), image: r.recipe.image_url ?? '', totalMinutes: Number(r.recipe.total_time) || null })),
+      recipes: records.map((r) => ({ recipeId: r.id, name: decode(r.recipe.name), image: r.recipe.image_url ?? '' })),
       text: htmlToMarkdown(post.content.rendered),
     });
   }

@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { WP_URL } from '../services.mjs';
 import { decode } from '../references/fetch.mjs';
-import { createWp } from '../wp/client.mjs';
+import { createWp, basicAuth, unreachable, REJECTED } from '../wp/client.mjs';
 import { setSeo } from '../wp/create.mjs';
 import { LIST_TOKEN } from './validate.mjs';
 
@@ -17,7 +17,7 @@ const editLink = (id) => `${WP_URL}/wp-admin/post.php?post=${id}&action=edit`;
 const escape = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function restClient(user, password) {
-  const auth = 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64');
+  const auth = basicAuth(user, password);
   return async (route, { method = 'GET', json, headers = {}, body } = {}) => {
     let res;
     try {
@@ -27,9 +27,9 @@ function restClient(user, password) {
         body: json ? JSON.stringify(json) : body,
       });
     } catch (e) {
-      throw new Error(`Could not reach the website (${e.cause?.code ?? e.message}).`);
+      throw new Error(unreachable(e));
     }
-    if (res.status === 401) throw new Error('WordPress rejected the username or application password. Say "connect wp" and your agent will open a form to connect it (cirg-setup skill).');
+    if (res.status === 401) throw new Error(REJECTED);
     const data = await res.json().catch(() => null);
     if (!res.ok || !data) throw new Error(`The website refused (HTTP ${res.status}): ${data?.message ?? 'no readable answer'}`);
     return data;
@@ -103,29 +103,33 @@ export async function createRoundupDraft({ article, cwd, user, password }) {
   const tags = await termIds(rest, 'tags', article.tags);
   const photos = await uploadPhotos(rest, items, cwd, out.warnings);
 
-  const list = await rest('wprm_list', {
-    method: 'POST',
-    json: {
-      title,
-      status: 'draft',
-      list: {
-        name: title, note: `Recipe list of the roundup "${title}".`, template: 'default', metadata_output: true,
-        metadata_name: title, metadata_description: seo.meta_description,
-        items: items.map((it, i) => listItem(it, i, photos.get(i))),
-      },
-    },
-  });
-  out.listId = list.id;
-
+  // What a failed run leaves on the site is named, so the editor or admin can remove it.
+  const left = [];
+  if (photos.size) left.push(`The photos already uploaded stay in the Media library: ${[...photos.values()].map((p) => p.url).join(', ')}.`);
   let post;
   try {
+    const list = await rest('wprm_list', {
+      method: 'POST',
+      json: {
+        title,
+        status: 'draft',
+        list: {
+          name: title, note: `Recipe list of the roundup "${title}".`, template: 'default', metadata_output: true,
+          metadata_name: title, metadata_description: seo.meta_description,
+          items: items.map((it, i) => listItem(it, i, photos.get(i))),
+        },
+      },
+    });
+    out.listId = list.id;
+    left.unshift(`The draft List ${list.id} stays on the site; delete it in wp-admin (WP Recipe Maker, Manage, Lists) before trying again.`);
+
     const saved = missingFrom(await rest(`wprm_list/${list.id}?context=edit`), items);
     if (!saved.kept) throw new Error('The website saved the List with no recipes in it.');
     if (saved.names.length) out.warnings.push(`The List kept ${saved.kept} of ${items.length} recipes. Add these by hand: ${saved.names.join(', ')}.`);
     const embed = `<!-- wp:wp-recipe-maker/list {"id":${list.id}} -->\n[wprm-list id="${list.id}"]\n<!-- /wp:wp-recipe-maker/list -->`;
     post = await rest('posts', { method: 'POST', json: { title, slug, status: 'draft', categories, tags, content: article.content.replace(LIST_TOKEN, () => embed) } });
   } catch (e) {
-    throw new Error(`${e.message} No post was made. The draft List ${list.id} stays on the site; delete it in wp-admin (WP Recipe Maker, Manage, Lists) before trying again.`);
+    throw new Error([e.message, 'No post was made.', ...left].join(' '));
   }
   out.postId = post.id;
   out.status = post.status;

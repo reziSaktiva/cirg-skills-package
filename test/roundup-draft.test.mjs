@@ -33,7 +33,11 @@ function fakeSite(over = {}) {
       return reply(over.yoastFails ? { isError: true, content: [{ type: 'text', text: 'nope' }] } : { content: [{ type: 'text', text: '{"success":true}' }] });
     }
     const route = u.pathname.replace('/wp-json/wp/v2/', '');
-    if (method === 'GET' && route === 'posts') return json(over.slugTaken ? [{ id: 5, status: 'draft', title: { rendered: 'Old' } }] : []);
+    if (method === 'GET' && route === 'posts') {
+      if (u.searchParams.get('status')) return json(over.slugTaken ? [{ id: 5, status: 'draft', title: { rendered: 'Old' } }] : []);
+      const id = { 'salmon-air-fryer-recipe': 18038, 'miso-salmon-recipe': 17478 }[u.searchParams.get('slug')];
+      return json(id ? [{ content: { rendered: `<div id="wprm-recipe-container-${id}"></div>` } }] : []);
+    }
     if (method === 'GET' && (route === 'categories' || route === 'tags')) {
       const q = u.searchParams.get('search').toLowerCase();
       return json(Object.entries(terms[route]).filter(([n]) => n.toLowerCase().includes(q)).map(([name, id]) => ({ id, name: name.replace('&', '&amp;') })));
@@ -43,6 +47,7 @@ function fakeSite(over = {}) {
       return json({ id: 900, source_url: 'https://wp.cookitrealgood.com/wp-content/uploads/bites.jpg' }, 201);
     }
     if (method === 'POST' && route === 'wprm_list') {
+      if (over.listFails) return json({ message: 'Database is busy.' }, 500);
       const sent = JSON.parse(opts.body);
       items = (over.keep ?? ((x) => x))(sent.list.items);
       return json({ id: 501, status: sent.status, list: { items } }, 201);
@@ -120,7 +125,8 @@ test('create-draft: a draft List with every entry, then a draft post that embeds
   assert.deepEqual(r.site.writes().map((c) => c.url), [`${API}/wprm_list`, `${API}/posts`]);
   for (const c of r.site.calls) {
     assert.ok(c.url.startsWith('https://wp.cookitrealgood.com/'), c.url);
-    assert.equal(c.headers.Authorization, 'Basic ' + Buffer.from('ed:ab cd ef').toString('base64'));
+    // the recipe ID check reads the public API without the sign-in
+    if (!c.url.includes('_fields=content')) assert.equal(c.headers.Authorization, 'Basic ' + Buffer.from('ed:ab cd ef').toString('base64'));
   }
   const yoast = r.site.calls.find((c) => c.rpc?.method === 'tools/call');
   assert.deepEqual(yoast.rpc.params.arguments, { post_id: 777, meta_description: article.seo.meta_description });
@@ -131,7 +137,7 @@ test('create-draft: a slug a post already has, in any state, stops before anythi
   const site = fakeSite({ slugTaken: true });
   await assert.rejects(() => createDraft(example(), { site }), /slug "easy-salmon-recipes" is already used/);
   assert.deepEqual(site.writes(), []);
-  const asked = new URL(site.calls[0].url);
+  const asked = new URL(site.calls.find((c) => c.url.includes('status=')).url);
   assert.equal(asked.searchParams.get('slug'), 'easy-salmon-recipes');
   assert.equal(asked.searchParams.get('status'), 'publish,future,draft,pending,private');
 });
@@ -146,10 +152,28 @@ test('create-draft: an article that fails validation, or no WordPress sign-in, s
   const bad = await createDraft({ ...example(), title: '' });
   assert.equal(bad.code, 1);
   assert.match(bad.errors.join('\n'), /title is required/);
-  assert.deepEqual(bad.site.calls, []);
+  assert.deepEqual(bad.site.writes(), []);
   const site = fakeSite();
   await assert.rejects(() => createDraft(example(), { site, env: '' }), /WP_USER, WP_APP_PASSWORD[\s\S]*connect wp/);
-  assert.deepEqual(site.calls, []);
+  assert.ok(site.calls.every((c) => c.method === 'GET' && !c.headers.Authorization));
+});
+
+test('create-draft: a recipe ID that is not the link\'s recipe stops before anything is written', async () => {
+  const article = example();
+  article.items[0].recipeId = 999;
+  const r = await createDraft(article);
+  assert.equal(r.code, 1);
+  assert.match(r.errors.join('\n'), /items\[0\]\.recipeId/);
+  assert.deepEqual(r.site.writes(), []);
+});
+
+test('create-draft: a failure after a photo upload names the photo left in the Media library', async () => {
+  for (const over of [{ listFails: true }, { postFails: true }]) {
+    const article = example();
+    article.title = '3 Easy Salmon Recipes';
+    article.items.push(external({ image: 'photos/bites.jpg' }));
+    await assert.rejects(() => createDraft(article, { site: fakeSite(over), files: ['photos/bites.jpg'] }), /Database is busy[\s\S]*Media library[\s\S]*uploads\/bites\.jpg/);
+  }
 });
 
 test('create-draft: entries the List did not keep are named to the editor', async () => {

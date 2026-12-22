@@ -65,7 +65,7 @@ function rowFromFlags(skill, flags, cwd) {
   const status = text(flags, 'status', true);
   const allowed = TYPED.includes(skill) ? STATUSES : STATUSES.filter((s) => s !== 'not made');
   if (!allowed.includes(status)) throw new Error(`--status must be one of: ${allowed.join(', ')}.`);
-  const row = { title: text(flags, 'title', true), status, 'path results': text(flags, 'path', true), notes: text(flags, 'notes') };
+  const row = { title: text(flags, 'title', true), status, 'path results': text(flags, 'path', status !== 'failed'), notes: text(flags, 'notes') };
   if (path.isAbsolute(row['path results'])) row['path results'] = unix(path.relative(cwd, row['path results']));
   if (TYPED.includes(skill)) row.type = text(flags, 'type', true);
   else if (flags.type !== undefined) throw new Error(`--type is only for the images and videos logs.`);
@@ -74,7 +74,7 @@ function rowFromFlags(skill, flags, cwd) {
     if (units && !/^\d+$/.test(units)) throw new Error('--units must be a whole number, like --units=1400.');
     row.cost = units ? `about ${Number(units).toLocaleString('en-US')} Ahrefs units (estimate)` : '';
   } else if (flags.units !== undefined) throw new Error('--units is only for the keywords log.');
-  if (DRAFT_LOGS.includes(skill)) row[skill] = text(flags, 'draft') || 'not posted';
+  if (DRAFT_LOGS.includes(skill)) row[EXTRA[skill]] = text(flags, 'draft') || 'not posted';
   else if (flags.draft !== undefined) throw new Error(`--draft is only for the ${DRAFT_LOGS.join(' and ')} logs.`);
   return row;
 }

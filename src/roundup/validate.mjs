@@ -1,7 +1,11 @@
 // The roundup article file, projects/<roundup>/draft/roundup.json: the single source the approval, the result file and the
 // WordPress draft are made from. The List's entries are `items`; `content` is the post around it, with [[RECIPE_LIST]].
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { FRONT_URL } from '../references/fetch.mjs';
 import { str, checkContent, checkTerms, checkSeo } from '../wp/validate.mjs';
+import { siteReader, slugOf, cardIds } from './site.mjs';
 
 export const LIST_TOKEN = '[[RECIPE_LIST]]';
 
@@ -20,7 +24,29 @@ function checkShape(content, errors) {
   if (questions < 4 || questions > 5) errors.push(`content needs a Yoast FAQ block with 4 to 5 questions after [[RECIPE_LIST]] (found ${questions}).`);
 }
 
-function checkItems(items, { linkIndex, fileExists }, errors, warnings) {
+// Why a photo file the editor supplied cannot be used. Only files inside the work folder are ever uploaded.
+function photoProblem(cwd, file) {
+  let real;
+  try { real = fs.realpathSync(path.resolve(cwd, file)); } catch { return `was not found: ${file}`; }
+  const rel = path.relative(fs.realpathSync(cwd), real);
+  return rel.startsWith('..') || path.isAbsolute(rel) ? `must be a file inside the work folder: ${file}` : null;
+}
+
+// Each of our entries must name a recipe card of its own post: a wrong ID puts another recipe on the List. Reads the site.
+export async function checkRecipeIds(items, { fetchFn = fetch } = {}) {
+  const get = siteReader(fetchFn);
+  const errors = [];
+  for (const [i, it] of (Array.isArray(items) ? items : []).entries()) {
+    if (it?.source !== 'internal' || !Number.isInteger(it.recipeId) || !str(it.link)) continue;
+    const { slug } = slugOf(it.link);
+    if (slug === undefined) continue; // not our link: validateRoundup says so
+    const [post] = slug ? await get(`posts?slug=${encodeURIComponent(slug)}&_fields=content`) : [];
+    if (!post || !cardIds(post).includes(it.recipeId)) errors.push(`items[${i}].recipeId ${it.recipeId} is not the recipe of ${it.link}: use the number cirg roundup gives for that link.`);
+  }
+  return errors;
+}
+
+function checkItems(items, { linkIndex, cwd }, errors, warnings) {
   if (!Array.isArray(items) || !items.length) return errors.push('items needs at least one recipe.');
   const seen = new Set();
   items.forEach((it, i) => {
@@ -35,6 +61,7 @@ function checkItems(items, { linkIndex, fileExists }, errors, warnings) {
       if (!Number.isInteger(it.recipeId) || it.recipeId < 1) errors.push(`${at}.recipeId is required: the number cirg roundup gives for the recipe.`);
       if (str(it.link) && (!ours || (linkIndex && !linkIndex.has(it.link)))) errors.push(`${at}.link is not in the link index: ${it.link}`);
       if (!str(it.image)) warnings.push(`${at} has no photo: tell the editor to add one.`);
+      else if (!/^https?:\/\//i.test(it.image)) errors.push(`${at}.image must be the recipe's own photo link, as cirg roundup read gives it.`);
     } else if (it?.source === 'external') {
       if (it.recipeId !== undefined) errors.push(`${at} is another site's recipe: it has no recipeId.`);
       if (str(it.link) && (onOurSite || !/^https?:\/\//i.test(it.link))) errors.push(`${at}.link must be the other site's full link.`);
@@ -42,7 +69,10 @@ function checkItems(items, { linkIndex, fileExists }, errors, warnings) {
       // Never the other site's own photo: only a file the editor supplied.
       if (str(it.image)) {
         if (/^([a-z]{2,}:|\/\/)/i.test(it.image)) errors.push(`${at}.image must be a photo file the editor supplied, not a link.`);
-        else if (fileExists && !fileExists(it.image)) errors.push(`${at}.image was not found: ${it.image}`);
+        else {
+          const why = cwd && photoProblem(cwd, it.image);
+          if (why) errors.push(`${at}.image ${why}`);
+        }
       }
     } else errors.push(`${at}.source must be "internal" or "external".`);
     const key = it?.recipeId ?? it?.link;
@@ -55,7 +85,7 @@ function checkItems(items, { linkIndex, fileExists }, errors, warnings) {
 }
 
 // Returns {errors, warnings}, like validateDraft for a recipe post.
-export function validateRoundup(d, { linkIndex = null, tagIndex = null, fileExists = null } = {}) {
+export function validateRoundup(d, { linkIndex = null, tagIndex = null, cwd = null } = {}) {
   const errors = [];
   const warnings = [];
   if (!d || typeof d !== 'object') return { errors: ['The article file is not a JSON object.'], warnings };
@@ -69,7 +99,7 @@ export function validateRoundup(d, { linkIndex = null, tagIndex = null, fileExis
 
   checkContent(d.content, LIST_TOKEN, linkIndex, errors);
   if (str(d.content)) checkShape(d.content, errors);
-  checkItems(d.items, { linkIndex, fileExists }, errors, warnings);
+  checkItems(d.items, { linkIndex, cwd }, errors, warnings);
   const count = Number(String(d.title ?? '').match(/^\s*(\d+)\b/)?.[1]);
   if (count && Array.isArray(d.items) && d.items.length && count !== d.items.length) errors.push(`The title says ${count} but the list has ${d.items.length}.`);
 

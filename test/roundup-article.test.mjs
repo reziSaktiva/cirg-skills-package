@@ -34,7 +34,14 @@ const article = (over = {}) => ({
   ...over,
 });
 
-async function validate(a, files = []) {
+// The public API: each of our posts, with its recipe card.
+const CARDS = { 'salmon-air-fryer-recipe': 18038, 'miso-salmon-recipe': 17478 };
+async function site(url) {
+  const slug = new URL(url).searchParams.get('slug');
+  return new Response(JSON.stringify(CARDS[slug] ? [{ content: { rendered: `<div id="wprm-recipe-container-${CARDS[slug]}"></div>` } }] : []));
+}
+
+async function validate(a, files = [], fetchFn = site) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
   fs.mkdirSync(path.join(cwd, 'reference'), { recursive: true });
   fs.writeFileSync(path.join(cwd, 'reference', 'links.md'), ['salmon-air-fryer-recipe', 'miso-salmon-recipe', 'seafood-roundup'].map((s) => `- ${S}/${s}/ ${s} [Recipes]`).join('\n'));
@@ -44,14 +51,15 @@ async function validate(a, files = []) {
     fs.writeFileSync(path.join(cwd, f), 'jpg');
   }
   fs.writeFileSync(path.join(cwd, 'roundup.json'), typeof a === 'string' ? a : JSON.stringify(a));
-  const real = { cwd: process.cwd(), log: console.log };
+  const real = { cwd: process.cwd(), log: console.log, fetch: globalThis.fetch };
+  globalThis.fetch = fetchFn;
   let text = '';
   process.chdir(cwd);
   console.log = (s) => { text += s; };
   try {
     const code = await run(['roundup', 'validate', 'roundup.json']);
     return { code, ...JSON.parse(text) };
-  } finally { process.chdir(real.cwd); console.log = real.log; }
+  } finally { process.chdir(real.cwd); console.log = real.log; globalThis.fetch = real.fetch; }
 }
 
 const errorsOf = async (over) => (await validate(article(over))).errors.join('\n');
@@ -97,6 +105,28 @@ test('validate: every entry keeps its recipe ID, link and a 2 to 3 sentence summ
   assert.match(await errorsOf({ items: [] }), /at least one/);
   const bare = await validate(article({ items: [{ ...a, image: '' }, b] }));
   assert.match(bare.warnings.join('\n'), /items\[0\][^\n]*photo/);
+});
+
+test('validate: our recipe ID must be the recipe card of that entry\'s own post', async () => {
+  const [a, b] = article().items;
+  assert.match(await errorsOf({ items: [{ ...a, recipeId: 17999 }, b] }), /items\[0\]\.recipeId[^\n]*not the recipe[^\n]*salmon-air-fryer-recipe/);
+  const gone = await validate(article(), [], async () => new Response('[]'));
+  assert.match(gone.errors.join('\n'), /items\[1\]\.recipeId/);
+  await assert.rejects(() => validate(article(), [], async () => { throw new TypeError('fetch failed'); }), /Could not read the site/);
+});
+
+test('validate: a photo file must be inside the work folder, and our own recipes keep their web photo', async () => {
+  const [a, b] = article().items;
+  const other = { source: 'external', name: 'Salmon Bites', link: 'https://example.com/bites/', credit: 'Example', summary: 'Small bites. Great for parties.' };
+  const outside = path.join(os.tmpdir(), `cirg-outside-${process.pid}.jpg`);
+  fs.writeFileSync(outside, 'jpg');
+  try {
+    for (const image of [outside, `../${path.basename(outside)}`]) {
+      const r = await validate(article({ title: '3 Easy Salmon Recipes', items: [a, b, { ...other, image }] }));
+      assert.match(r.errors.join('\n'), /items\[2\]\.image[^\n]*work folder/);
+    }
+  } finally { fs.rmSync(outside); }
+  assert.match(await errorsOf({ items: [{ ...a, image: 'footage/x.jpg' }, b] }), /items\[0\]\.image/);
 });
 
 test('validate: another site\'s recipe names its source, has no recipe ID, and never outnumbers ours', async () => {

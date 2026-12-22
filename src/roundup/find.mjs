@@ -1,37 +1,13 @@
 // What the site already has for a roundup theme: published recipes (with the WP Recipe Maker recipe ID a List item needs) and
 // roundups on the same words. Public API only, no login, never writes.
-import { WP_URL } from '../services.mjs';
-import { FRONT_URL, front, decode } from '../references/fetch.mjs';
+import { text, cardIds, siteReader, slugOf } from './site.mjs';
+import { front, decode } from '../references/fetch.mjs';
 
-const API = `${WP_URL}/wp-json/wp/v2`;
 const PER_SEARCH = 25;
 const POST_FIELDS = 'id,title,link,date';
 
-export const text = (html) => decode(String(html ?? '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
-
 // A roundup embeds a WP Recipe Maker List; older ones only have the numbered title ("11 Crispy Fritters Recipe").
 const isRoundup = (p) => /wprm-list-\d+/.test(p.content?.rendered ?? '') || /\b\d+\b.*\brecipes?\b/i.test(text(p.title.rendered));
-
-export const cardIds = (post) => [...(post.content?.rendered ?? '').matchAll(/wprm-recipe-container-(\d+)/g)].map((m) => Number(m[1]));
-
-export function siteReader(fetchFn) {
-  return async (path) => {
-    const res = await fetchFn(`${API}/${path}`, { headers: { accept: 'application/json' } });
-    if (!res.ok) throw new Error(`Could not read the site: the site answered ${res.status}. Try again in a minute.`);
-    return res.json();
-  };
-}
-
-const bareHost = (url) => new URL(url).host.replace(/^www\./, '');
-export const OTHER_SITE = 'another site\'s link: not looked up';
-
-// The post slug of a CIRG link, or why it is not looked up.
-export function slugOf(link) {
-  let url;
-  try { url = new URL(link); } catch { return { why: 'not a link' }; }
-  if (![FRONT_URL, WP_URL].some((site) => bareHost(site) === bareHost(url))) return { why: OTHER_SITE };
-  return { slug: url.pathname.split('/').filter(Boolean).pop() ?? '' };
-}
 
 export async function findForRoundup(queries, { fetchFn = fetch } = {}) {
   const get = siteReader(fetchFn);

@@ -71,7 +71,7 @@ An extra topic section (for example "Pros and Cons of Nuts" before part 4, or st
 | `categories` | `Recipes`, `Recipe Roundups`, plus the meal or method categories that fit every entry. |
 | `items` | In list order. `summary` is plain text, 2 to 3 sentences. |
 | `items`, our recipe | `source: "internal"`, `recipeId`, `name`, `link` and `image` (the recipe's own photo) as `read` gives them. |
-| `items`, another site | `source: "external"`, `name`, `link`, `credit` (the site's name, as `read` gives it), `summary`; `image` only for a photo the editor supplied (its file path in the work folder, never a link). No `recipeId`. |
+| `items`, another site | `source: "external"`, `name`, `link`, `credit` (the site's name, as `read` gives it), `summary`; `image` only for a photo the editor supplied (its path in `footage/<roundup>/`, never a link). No `recipeId`. |
 | `story_source` | `editor` or `written`; `written` needs a `please_check` line naming the story. |
 | `please_check` | Short plain sentences for the editor; `[]` when none. |
 

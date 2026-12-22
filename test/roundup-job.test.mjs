@@ -56,3 +56,14 @@ test('a roundup run is logged in its own table, so it never counts as a recipe a
   assert.match(text, /\| Fish roundup \|.*\| output\/fish-recipes\/recipe-list\.md \| not posted \|/);
   assert.ok(!fs.existsSync(path.join(d, 'logs/draft-recipe/log.md')));
 });
+
+test('a run that stopped before any file exists is logged as failed without a path; other statuses still need one', async () => {
+  const d = tmp();
+  const print = console.log;
+  console.log = () => {};
+  try {
+    await log({ args: ['add', 'draft-roundup'], flags: { title: 'Seafood', status: 'failed', notes: 'No recipes.' }, cwd: d });
+    await assert.rejects(() => log({ args: ['add', 'draft-roundup'], flags: { title: 'Seafood', status: 'done' }, cwd: d }), /Missing --path/);
+  } finally { console.log = print; }
+  assert.match(fs.readFileSync(path.join(d, 'logs/draft-roundup/log.md'), 'utf8'), /\| Seafood \|.*\| failed \|  \| not posted \| No recipes\. \|/);
+});

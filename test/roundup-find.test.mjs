@@ -1,6 +1,7 @@
 // `cirg roundup find`: the published recipes and existing roundups for a theme, from the site's public API.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import dns from 'node:dns';
 import { run } from '../src/cli.mjs';
 
 const W = 'https://wp.cookitrealgood.com';
@@ -102,8 +103,8 @@ test('find: without words it says how to use it; a site error is one sentence', 
   await assert.rejects(() => roundup(['find', 'salmon'], async () => ({ ok: false, status: 503 })), /the site answered 503/);
 });
 
-test('read: a post\'s text for writing its summary, with its recipe\'s own photo and total time', async () => {
-  const salmon = recipe(18038, 'Salmon Air Fryer Recipe', 18012, { image_url: `${W}/wp-content/uploads/salmon.jpg`, total_time: '20' });
+test('read: a post\'s text for writing its summary, with its recipe\'s own photo', async () => {
+  const salmon = recipe(18038, 'Salmon Air Fryer Recipe', 18012, { image_url: `${W}/wp-content/uploads/salmon.jpg` });
   const posts = [post(18012, 'salmon-air-fryer-recipe', 'Salmon Air Fryer Recipe', `<p>Crisp outside &amp; juicy inside.</p><figure><img src="x.jpg"></figure>${card(18038)}<h3>Ingredients</h3><ul><li>4 salmon fillets</li></ul></div>`)];
   const r = await roundup(['read', 'https://www.cookitrealgood.com/salmon-air-fryer-recipe/', 'https://www.cookitrealgood.com/no-such-post/'], site({ recipes: [salmon], posts }));
   assert.equal(r.code, 0);
@@ -111,7 +112,7 @@ test('read: a post\'s text for writing its summary, with its recipe\'s own photo
   const [p] = r.json.posts;
   assert.equal(p.title, 'Salmon Air Fryer Recipe');
   assert.equal(p.link, 'https://www.cookitrealgood.com/salmon-air-fryer-recipe/');
-  assert.deepEqual(p.recipes, [{ recipeId: 18038, name: 'Salmon Air Fryer Recipe', image: `${W}/wp-content/uploads/salmon.jpg`, totalMinutes: 20 }]);
+  assert.deepEqual(p.recipes, [{ recipeId: 18038, name: 'Salmon Air Fryer Recipe', image: `${W}/wp-content/uploads/salmon.jpg` }]);
   assert.match(p.text, /Crisp outside & juicy inside\./);
   assert.match(p.text, /4 salmon fillets/);
   assert.doesNotMatch(p.text, /<|x\.jpg/);
@@ -129,14 +130,22 @@ const PAGE = `<!doctype html><html><head><title>Garlic Bites | Example Kitchen</
 <h2>Ingredients</h2><ul><li>1 lb salmon</li><li>3 cloves garlic</li></ul></article>
 <footer>Subscribe to our newsletter</footer><script>var secretScript = 1;</script></body></html>`;
 
+// Host names resolve here, not on the network: public unless a test says otherwise.
+const HOSTS = { 'inside.example': ['10.1.2.3'], 'mixed.example': ['93.184.215.14', '::1'], 'mapped.example': ['::ffff:127.0.0.1'] };
+dns.promises.lookup = async (host) => {
+  if (host === 'nowhere.example') throw new Error('ENOTFOUND');
+  return (HOSTS[host] ?? ['93.184.215.14']).map((address) => ({ address, family: address.includes(':') ? 6 : 4 }));
+};
+
+// Like fetch with redirect: 'manual': a redirect is handed back, not followed.
 function web(pages) {
   const asked = [];
   const fetchFn = async (url, init) => {
     asked.push({ url: String(url), init });
     const page = pages[url];
     if (page instanceof Error) throw page;
-    const { status = 200, type = 'text/html; charset=UTF-8', body = '', finalUrl = String(url) } = typeof page === 'string' ? { body: page } : page ?? { status: 404 };
-    return { ok: status < 400, status, url: finalUrl, headers: new Headers({ 'content-type': type }), text: async () => body };
+    const { status = 200, type = 'text/html; charset=UTF-8', body = '', location } = typeof page === 'string' ? { body: page } : page ?? { status: 404 };
+    return new Response(body, { status, headers: { 'content-type': type, ...(location && { location }) } });
   };
   return { asked, fetchFn };
 }
@@ -177,12 +186,35 @@ test('read: a page that cannot be read is reported, not guessed', async () => {
 });
 
 test('read: a link to this computer or a private network is never opened', async () => {
-  const { asked, fetchFn } = web({ 'https://a.example/hop/': { body: PAGE, finalUrl: 'http://127.0.0.1:8080/admin' } });
-  const links = ['http://localhost:3000/', 'http://127.0.0.1/', 'http://192.168.1.1/', 'http://10.0.0.2/', 'http://[::1]/', 'file:///etc/passwd', 'https://a.example/hop/'];
+  const { asked, fetchFn } = web({
+    'https://a.example/hop/': { status: 302, location: 'http://127.0.0.1:8080/admin' },
+    'http://127.0.0.1:8080/admin': PAGE,
+  });
+  const links = ['http://localhost:3000/', 'http://127.0.0.1/', 'http://192.168.1.1/', 'http://10.0.0.2/', 'http://[::1]/', 'file:///etc/passwd', 'http://localhost./', 'http://app.localhost./', 'http://100.64.0.1/', 'https://inside.example/', 'https://mixed.example/', 'https://mapped.example/', 'https://a.example/hop/'];
   const r = await roundup(['read', ...links], fetchFn);
   assert.equal(r.json.notFound.length, links.length);
   assert.deepEqual(r.json.otherSites, []);
   assert.deepEqual(asked.map((a) => a.url), ['https://a.example/hop/']);
+});
+
+test('read: a redirect between public pages is followed, one hop at a time, and a loop gives up', async () => {
+  const { asked, fetchFn } = web({
+    'https://a.example/old/': { status: 301, location: '/new/' },
+    'https://a.example/new/': PAGE,
+    'https://a.example/loop/': { status: 302, location: 'https://a.example/loop/' },
+  });
+  const r = await roundup(['read', 'https://a.example/old/', 'https://a.example/loop/', 'https://nowhere.example/'], fetchFn);
+  assert.equal(r.json.otherSites[0].link, 'https://a.example/old/');
+  assert.deepEqual(r.json.notFound.map((x) => x.query), ['https://a.example/loop/', 'https://nowhere.example/']);
+  assert.ok(asked.length < 10);
+  assert.ok(asked.every((a) => a.init.redirect === 'manual'));
+});
+
+test('read: a page too large to process is refused', async () => {
+  const { fetchFn } = web({ 'https://a.example/huge/': `<html><body>${'x'.repeat(4_000_000)}</body></html>` });
+  const r = await roundup(['read', 'https://a.example/huge/'], fetchFn);
+  assert.deepEqual(r.json.otherSites, []);
+  assert.match(r.json.notFound[0].why, /too large/);
 });
 
 test('read: a very long page is cut short', async () => {
