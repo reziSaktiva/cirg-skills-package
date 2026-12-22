@@ -9,7 +9,9 @@ Glossary for this workspace. Keep terms consistent across skills, CLI and docs.
 - **Agent**: the AI coding app the editor talks to, such as Claude Code, Codex or Cursor. **Tier 1** agents (Claude Code, Codex, Cursor) are smoke-tested every release; **Tier 2** agents (Gemini CLI, Copilot in VS Code, OpenCode, Windsurf, Amp) are supported from their docs (ADR 0024).
 - **Host app**: an app that runs agents for the editor, such as T3 Code, Conductor or Claude Squad. It is not an agent: setup installs for the agent inside it.
 - **Work folder**: the editor's (initially empty) folder where skills are installed and the agent is opened. One per editor; holds `.env`, `cirg.json` and their work.
-- **Job**: one kind of work an editor does: keyword research, recipe drafts, images from photos, short videos, full videos, posts. Each job is one skill.
+- **Job**: one kind of work an editor does: keyword research, recipe drafts, roundup drafts, images from photos, short videos, full videos, posts. Each job is one skill.
+- **Recipe roundup**: a post that collects several recipes around one theme. The recipes are ones already published on Cook It Real Good; another site's recipe is included only when the editor gives its link. A guide or buying article ("Best Air Fryers") is not one. _Avoid_: listicle.
+- **Roundup folder**: one roundup's folder name, its focus keyword in lowercase with hyphens, used under `projects/` and `output/`. The approved recipe list is `output/<roundup>/recipe-list.md`; the article's source of truth is `projects/<roundup>/draft/roundup.json` (it keeps each recipe ID) and its result file `output/<roundup>/article-draft.<ext>`.
 - **Chosen skills**: the jobs an editor said they do, saved in `cirg.json`. Setup is done when every chosen skill is READY (ADR 0025).
 - **`.env`**: per-editor credentials and IDs, in the work folder, gitignored. Written by `cirg auth --watch` (or `--paste`); the agent never reads it.
 - **Link index**: internal-link list generated at runtime from the WordPress API (replaces `build-link-index.py`).

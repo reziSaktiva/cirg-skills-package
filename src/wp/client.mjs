@@ -4,9 +4,13 @@ const PROTOCOL = '2025-03-26';
 
 export class WpError extends Error {}
 
+export const basicAuth = (user, password) => 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64');
+export const unreachable = (e) => `Could not reach the website (${e.cause?.code ?? e.message}).`;
+export const REJECTED = 'WordPress rejected the username or application password. Say "connect wp" and your agent will open a form to connect it (cirg-setup skill).';
+
 export function createWp({ url, user, password, fetchImpl = fetch }) {
   const endpoint = `${url.replace(/\/+$/, '')}/wp-json/mcp/mcp-adapter-default-server`;
-  const auth = 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64');
+  const auth = basicAuth(user, password);
   let sessionId = null;
   let nextId = 1;
   let tools = null;
@@ -20,9 +24,9 @@ export function createWp({ url, user, password, fetchImpl = fetch }) {
     try {
       res = await fetchImpl(endpoint, { method: 'POST', headers, body: JSON.stringify(body) });
     } catch (e) {
-      throw new WpError(`Could not reach the website (${e.cause?.code ?? e.message}).`);
+      throw new WpError(unreachable(e));
     }
-    if (res.status === 401 || res.status === 403) throw new WpError('WordPress rejected the username or application password. Say "connect wp" and your agent will open a form to connect it (cirg-setup skill).');
+    if (res.status === 401 || res.status === 403) throw new WpError(REJECTED);
     if (res.status === 404) throw new WpError('The site has no MCP endpoint. Ask the site admin to install and activate the CIRG draft plugin and the MCP Adapter.');
     const sid = res.headers.get('mcp-session-id');
     if (sid) sessionId = sid;

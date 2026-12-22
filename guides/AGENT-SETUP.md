@@ -85,7 +85,7 @@ The install creates `AGENTS.md` in this folder. Read it and follow it from now o
 
 ## Step 4. Choose the jobs and check what is ready
 
-Ask which jobs the user does (clickable, more than one allowed): keyword research, recipe drafts, images from photos, short videos, full videos (YouTube), posting to social media (Buffer). Save it with `npm run cirg:skills -- choose <jobs>` (`keywords`, `recipe`, `images`, `videos`, `full-videos`, `posts`). Then run `npm run cirg:doctor` and tell the user in plain words which of their skills are ready and which are not. Skills they did not choose show as "not set up"; that is fine. When a chosen skill is NOT READY the command exits with an error: expected, read the verdict. On a Mac with short or full videos chosen, the doctor asks for Homebrew's ffmpeg-full: ask first, then run `brew install ffmpeg-full` yourself (the `cirg-setup` skill, Step 4, has the wording).
+Ask which jobs the user does (clickable, more than one allowed): keyword research, recipe drafts, roundup drafts, images from photos, short videos, full videos (YouTube), posting to social media (Buffer). Save it with `npm run cirg:skills -- choose <jobs>` (`keywords`, `recipe`, `roundup`, `images`, `videos`, `full-videos`, `posts`). Then run `npm run cirg:doctor` and tell the user in plain words which of their skills are ready and which are not. Skills they did not choose show as "not set up"; that is fine. When a chosen skill is NOT READY the command exits with an error: expected, read the verdict. On a Mac with short or full videos chosen, the doctor asks for Homebrew's ffmpeg-full: ask first, then run `brew install ffmpeg-full` yourself (the `cirg-setup` skill, Step 4, has the wording).
 
 ## Step 5. Sign in and add keys
 
@@ -123,6 +123,7 @@ Then show what the user can ask for next (only the lines for their jobs):
 
 - "do keyword research"
 - "draft a post for this recipe"
+- "make a recipe roundup about <theme>"
 - "make the images for this folder of photos"
 - "make the reel and story from this folder of raw videos"
 - "make the full video for this recipe" (the 2 to 3 minute YouTube video)

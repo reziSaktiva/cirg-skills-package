@@ -15,7 +15,7 @@ const { skillDirsFor, SKILL_DIRS } = await import(pathToFileURL(path.join(dir, '
 const results = [];
 const check = (what, ok) => results.push([what, !!ok]);
 
-for (const skill of ['cirg-setup', 'cirg-keyword-research', 'cirg-create-recipe-draft', 'cirg-image-edit', 'cirg-create-short-videos', 'cirg-create-full-videos', 'cirg-schedule-posts']) {
+for (const skill of ['cirg-setup', 'cirg-keyword-research', 'cirg-create-recipe-draft', 'cirg-create-roundup-draft', 'cirg-image-edit', 'cirg-create-short-videos', 'cirg-create-full-videos', 'cirg-schedule-posts']) {
   // Each skill is in the folder every chosen platform reads and in no other (ADR 0033).
   const wanted = skillDirsFor(agents);
   check(`${skill} only in ${wanted.join(' and ')}`, SKILL_DIRS.every((d) => has(`${d}/${skill}/SKILL.md`) === wanted.includes(d)));

@@ -128,7 +128,7 @@ export async function check(skill, { cwd, offline = false, env = loadEnv(cwd) })
     out.ok = out.ok && !out.mcp.issues.length;
     out.notVerified = [...(out.notVerified ?? []), { service: 'buffer', warning: 'Not confirmed: Buffer uses its own MCP sign-in, which only works in Claude Code, Cursor or Codex. The agent confirms the sign-in by reading the Buffer account the first time.' }];
   }
-  if (skill === 'cirg-create-recipe-draft') {
+  if (skill === 'cirg-create-recipe-draft' || skill === 'cirg-create-roundup-draft') {
     const status = referencesStatus(cwd);
     out.references = { status, fix: status === 'fresh' ? null : 'npm run cirg:references fetch' };
   }

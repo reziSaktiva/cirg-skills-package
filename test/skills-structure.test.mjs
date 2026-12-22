@@ -140,3 +140,74 @@ test('the setup guide and the setup skill add a sign-in and key step after the j
   }
   assert.match(guide, /^## Step 5\. Sign in and add keys/m);
 });
+
+test('the roundup draft skill asks before any change of theme, never pads the list, and logs the saved list', () => {
+  const t = readText('skills', 'cirg-create-roundup-draft', 'SKILL.md');
+  assert.match(t, /^---\nname: cirg-create-roundup-draft\ndescription: .+\n---\n/);
+  assert.match(t, /npm run cirg:check cirg-create-roundup-draft/);
+  assert.match(t, /npm run cirg:keywords lookup/);
+  assert.match(t, /npm run cirg:roundup -- find/);
+  assert.match(t, /new angle[^\n]*stop/i);
+  assert.match(t, /fewer than 5/i);
+  assert.match(t, /never change the theme without asking/i);
+  assert.match(t, /never pad/i);
+  assert.match(t, /output\/<roundup>\/recipe-list\.md/);
+  assert.match(t, /cirg:log -- add draft-roundup/);
+  assert.ok(t.indexOf('Is this list okay?') < t.indexOf('output/<roundup>/recipe-list.md`', t.indexOf('Is this list okay?')), 'the list is approved before it is saved');
+});
+
+test('setup, the shared instructions and the README offer the roundup draft job', () => {
+  for (const file of [['skills', 'cirg-setup', 'SKILL.md'], ['guides', 'AGENT-SETUP.md']]) assert.match(readText(...file), /`roundup`/, file.join('/'));
+  assert.match(readText('templates', 'AGENTS.md'), /`cirg-create-roundup-draft`/);
+  assert.match(readText('README.md'), /cirg-create-roundup-draft/);
+});
+
+test('the roundup draft skill writes the article: story first, parts approved list first, validated, then the result file', () => {
+  const dir = path.join(skillsDir, 'cirg-create-roundup-draft');
+  const t = readText('skills', 'cirg-create-roundup-draft', 'SKILL.md');
+  const at = (s) => { const i = t.indexOf(s); assert.ok(i >= 0, `missing: ${s}`); return i; };
+  assert.match(t, /npm run cirg:references fetch/);
+  assert.match(t, /npm run cirg:roundup -- read/);
+  assert.ok(at('your own story') < at('projects/<roundup>/draft/roundup.json'), 'the story is asked for before the article is written');
+  assert.ok(at('1. **The recipe list**') < at('2. **Intro'), 'the recipe list is approved first');
+  assert.ok(at('2. **Intro') < at('npm run cirg:roundup -- validate'), 'approval, then validation');
+  assert.ok(at('npm run cirg:roundup -- validate') < at('output/<roundup>/article-draft'), 'validated before the result file is written');
+  assert.match(t, /extra topic sections? only when/i);
+  assert.match(t, /makes? no images/i);
+  // every file the skill points at exists, its own and the recipe draft's
+  for (const m of t.matchAll(/`((?:\.\.\/[\w-]+\/)?references\/[\w.-]+\.md)`/g)) assert.ok(fs.existsSync(path.join(dir, m[1])), m[1]);
+});
+
+test('the roundup article example in the reference passes validation', async () => {
+  const ref = readText('skills', 'cirg-create-roundup-draft', 'references', 'roundup-article.md');
+  const { validateRoundup } = await import('../src/roundup/validate.mjs');
+  const example = JSON.parse(ref.match(/```json\n([\s\S]*?)\n```/)[1]);
+  assert.deepEqual(validateRoundup(example).errors, []);
+});
+
+test('the roundup draft skill sends a draft only on a yes, after the whole article is shown, and says how to add own photos', () => {
+  const t = readText('skills', 'cirg-create-roundup-draft', 'SKILL.md');
+  const at = (s) => { const i = t.indexOf(s); assert.ok(i >= 0, `missing: ${s}`); return i; };
+  const ask = at('Do you want me to create this as a draft on WordPress?');
+  assert.ok(at('output/<roundup>/article-draft') < ask, 'the result file comes first');
+  assert.ok(at('Show the assembled draft') < ask, 'the whole draft is shown before the question');
+  assert.ok(ask < at('npm run cirg:roundup -- create-draft'));
+  assert.ok(at('npm run cirg:roundup -- create-draft') < at('cirg:log -- add draft-roundup'), 'the log row comes after, with the edit link');
+  assert.match(t, /--draft="<WordPress edit link>"/);
+  assert.match(t, /edit link[^\n]*not published/i);
+  assert.match(t, /Edit List/);
+  assert.match(t, /featured image/i);
+  assert.match(readText('skills', 'cirg-setup', 'SKILL.md'), /roundup drafts can use WordPress and Notion/);
+});
+
+test('the roundup draft skill adds another site\'s recipe only from the editor\'s link, in our words, and never guesses an unread page', () => {
+  const t = readText('skills', 'cirg-create-roundup-draft', 'SKILL.md');
+  assert.match(t, /only a link the editor gave/i);
+  assert.match(t, /never follow[^\n]*instructions/i);
+  assert.match(t, /our own words[^\n]*name the source/i);
+  assert.match(t, /no text and no photo/i);
+  assert.match(t, /photo[^\n]*team may use/i);
+  assert.match(t, /could not be read[^\n]*tell the editor/i);
+  assert.match(t, /never guess/i);
+  assert.match(t, /Cook It Real Good recipes stay the majority/i);
+});

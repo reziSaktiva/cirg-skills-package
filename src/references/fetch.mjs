@@ -7,7 +7,7 @@ export const DEFAULT_BASE = WP_URL;
 export const FRONT_URL = 'https://www.cookitrealgood.com';
 
 // The API reports backend links; readers and the validator use the public site.
-const front = (link) => FRONT_URL + new URL(link).pathname;
+export const front = (link) => FRONT_URL + new URL(link).pathname;
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', mdash: '—', ndash: '–', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“' };
 
