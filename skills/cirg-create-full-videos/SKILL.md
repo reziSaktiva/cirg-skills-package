@@ -66,13 +66,13 @@ The captions are the recipe's own words, so that the video and the article never
 
 ## Step 4. Choose the cuts
 
-Fill `outputs.full.segments` (the format in `cut-plan.md`) so each script row gets its footage. For each segment name its `subject` first (what the row is about there), then pick the moment that shows it. Vertical clips need no `crop`: they show whole over blurred side bars. Landscape clips fill the frame; give a `crop` only to bring a subject closer, in 16:9. Leave out dead moments and start a hand-held shot after the camera settles; `apply` steadies shaky shots by itself. Hard cuts only: a `transition` on a `full` segment is refused. Keep the total under 3:30.
+Fill `outputs.full.segments` (the format in `cut-plan.md`) so each script row gets its footage. For each segment name its `subject` first (what the row is about there), then pick the moment that shows it. Vertical clips need no `crop`: they show whole over blurred side bars. Landscape clips fill the frame; give a `crop` only to bring a subject closer or clear of a caption, in 16:9. Leave out dead moments and start a hand-held shot after the camera settles; `apply` steadies shaky shots by itself. Hard cuts only: a `transition` on a `full` segment is refused. Keep the total under 3:30.
 
-Then time the captions on the footage, in `outputs.full.captions`: every caption of the script, each with `text`, `start` and `end` only. Times are seconds of the **finished** video: the length of the segments before, plus the moment in the clip minus the segment's `start`. A caption starts at the cut that shows its subject and ends at the next one (it fades by itself): a step stays about 4 to 9s. In the top take of the prep, each ingredient caption starts as that ingredient goes in and ends where the next starts.
+Then time the captions on the footage, in `outputs.full.captions`: every caption of the script, each with `text`, `start` and `end` only. Times are seconds of the **finished** video: the length of the segments before, plus the moment in the clip minus the segment's `start`. A caption starts at the cut that shows its subject and ends at the next one (it fades by itself): a step stays about 4 to 9s. In the top take of the prep, each ingredient caption starts as that ingredient goes in and ends where the next starts. Leave `outputs.full.music` as it is: Step 5 asks.
 
 **Jump-cut the prep take**, as the team's videos do: one segment per ingredient from the same clip, 2 to 4s each, starting just before the ingredient goes in and ending once it is in. Leave out the still bowl between two ingredients, so no caption sits on a picture where nothing happens. An ingredient caption then lasts as long as its segment.
 
-**Keep a long caption off the food.** A three-line caption covers about the top third of the picture, on the left. Where the bowl rim, tray or food reaches into it, give that shot a `crop` that sets the subject lower, or split the caption into two shown one after the other (every word kept, about 4s each). Leave `outputs.full.music` as it is: Step 5 asks.
+**Keep a long caption off the food.** A three-line caption covers about the top third of the picture, from the left across most of its width. Where the bowl rim, tray or food of a landscape clip reaches into it, give that shot a slightly tighter 16:9 `crop` taken from higher in the picture, so the subject sits lower and the food stays whole. Where that cannot work (a vertical clip, or food that would be cut off), split a step's caption into two shown one after the other (every word kept, about 4s each) or pick another moment.
 
 When the footage lacks a shot the script asks for (a step not filmed, a camera that did not see it): change the script, not the video behind the editor's back. Show only the changed rows (cut, merge, or the other camera) and get "Yes" before you carry on.
 
@@ -82,7 +82,7 @@ The first render takes several minutes; tell the editor so before you start. Add
 
 1. Run `npm run cirg:video -- apply <planFile> --only=full`. With no music set it writes only the **video without sounds** `<recipe slug>-full-wo-sounds.mp4` (no sound at all) into `output/<recipe>/videos/full/v-N/` and answers with the music question (`askUser`, `musicChoices`). If the editor already named a track or asked for no music, set `outputs.full.music` before this first run instead.
 2. Ask the music question, under "Music", and set `outputs.full.music`.
-3. Run the same `apply` command again (leave the captions and cuts alone until then, or everything is rendered again). The same `v-N` gets its **complete video** `<recipe slug>-full.mp4`, which the editor reviews and posts (posting uses the complete video, never the video without sounds).
+3. Run the same `apply` command again (change only `music` before this run, so it stays quick). The same `v-N` gets its **complete video** `<recipe slug>-full.mp4`, which the editor reviews and posts (posting uses the complete video, never the video without sounds).
 4. Run `npm run cirg:video -- frames <planFile> --rendered` and open the `full` parts sheet: a picture from the middle of each shot, plus one for each caption the shot pictures miss; `parts` lists the captions on each. Check each shows its `subject` clearly, no empty pan or board, the first and last pictures are the finished dish, no cut starts or ends mid-action, no prep shot lingers on a still bowl, nothing important is cut off, the waits show the timer set and then its last seconds. Check every caption is readable, does not cover the subject, and names what is on screen (each ingredient caption, the ingredient going in). A caption over its subject: change that shot's `crop` or moment. Fix the plan and render again with `--in-place` until all of it holds.
 
 A new `v-N` is for a change the editor asked for; `--in-place` fixes a problem you found yourself. If `apply` lists `problems`, fix the plan and run again; `failed` says why it failed. A caption it says needs too many lines changes the approved words: show the editor the changed rows and get "Yes". If it lists `checkSteadied` or `fixShake`, handle them as in the short-video skill's Step 7; when a shot was moved (`movedTo`), shift its captions by as much.
@@ -117,7 +117,7 @@ The sections, in order, and each one's length and shots are in `references/full-
 Length and shots:
 
 - **2 to 3 minutes**; up to about 3:30 only when the recipe has many steps. `apply` refuses a full video over 3:30 and renders nothing.
-- **Shots of 3 to 8s**, at real speed. The one exception is the top take for prep, jump-cut into one shot of 2 to 4s per ingredient.
+- **Shots of 3 to 8s**, at real speed. The one exception is the top take for prep, up to 30s in all, jump-cut into one shot of 2 to 4s per ingredient.
 - **Camera**: alternate side and top from shot to shot, unless one take continues.
 - **Hard cuts** only. No swipes, fades or speed-ups.
 - **Leave out** dead moments: waiting, no hands in frame, repeated takes, a moving camera, an empty pan or board.
@@ -129,7 +129,7 @@ Length and shots:
 Every full video now has captions and music, and `apply` refuses one without captions.
 
 1. Get the final recipe and the footage (Step 1). Fill the "On-screen text" column of `projects/<recipe>/videos/full-script.md` as under "Captions" (write the script as in Step 2 when the file is missing), show the whole script and get "Yes".
-2. Check the existing `outputs.full.segments` against the script on the contact sheets (run `frames` if they are gone): every ingredient and every step must be visible inside a cut, since a version one take may end before the last ingredient goes in. Where one is not, change that cut, show the editor the changed rows and get "Yes".
+2. Check the existing `outputs.full.segments` against the script on the contact sheets (run `frames` if they are gone): every ingredient and every step must be visible inside a cut, since a version one take may end before the last ingredient goes in. Jump-cut its prep take as in Step 4. Where something is missing or the take is re-cut, change that cut, show the editor the changed rows and get "Yes".
 3. Time the captions onto the cuts as in Step 4. Make the change the editor asked for, if any, in the same pass.
 4. Set `outputs.full.music` to `null` and carry on from Step 5, without `--in-place`: the old version is kept and the upgrade is a new one.
 

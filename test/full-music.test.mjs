@@ -293,6 +293,8 @@ test('a picture changed between the two applies is rendered again', async () => 
     (plan) => { plan.outputs.full.captions[0].text = 'Stir.'; },
     (plan) => { plan.outputs.full.segments[1].start = 0.5; },
     (plan, cwd) => fs.utimesSync(path.join(cwd, 'footage/Pasta/side/s1.mp4'), new Date(), new Date(Date.now() + 5000)),
+    (plan, cwd) => fs.utimesSync(silentFile(cwd), new Date(), new Date(Date.now() + 5000)), // saved over by the editor
+    (plan, cwd) => fs.writeFileSync(path.join(path.dirname(fullFile(cwd)), 'assets', 'picture.json'), '{"key":'), // cut off
   ]) {
     const { cwd, plan } = await fixture();
     await withMusicFolder(music, () => apply(cwd, plan));

@@ -159,12 +159,18 @@ function fullMusicAsk({ videoSeconds, tracks, licence }) {
   return `The full video has no music yet, so only the video without sounds is made, not the complete video (the music replaces the clips' own sound; a track is never looped). ${options} Then set "music" on outputs.full in the plan and apply again: the same version gets its complete video.`;
 }
 
-/** The record of the version's video without sounds, when its picture is still the one the plan asks for; else null. */
+const fileStamp = (file) => { const { size, mtimeMs } = fs.statSync(file); return `${size}:${mtimeMs}`; };
+
+/** The record of the version's video without sounds, when that file is untouched and its picture is still the one the plan asks for; else null. */
 function samePicture(dir, key, withoutSounds) {
   const file = path.join(dir, 'assets', PICTURE_FILE);
   if (!fs.existsSync(file) || !fs.existsSync(withoutSounds)) return null;
-  const record = JSON.parse(fs.readFileSync(file, 'utf8'));
-  return record.key === key ? record : null;
+  try {
+    const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return record.key === key && record.file === fileStamp(withoutSounds) ? record : null;
+  } catch {
+    return null; // an unreadable record only costs a full render
+  }
 }
 
 async function applyOne(planFile, cwd, only, inPlace = false) {
@@ -200,7 +206,7 @@ async function applyOne(planFile, cwd, only, inPlace = false) {
       // The full video's silent file is its picture: when nothing in the picture changed, only the sound is added to it.
       const key = OUTPUTS[name].silentWithoutSounds ? pictureKey(p, name, source) : null;
       const kept = key && complete ? samePicture(dir, key, withoutSounds) : null;
-      let made = kept;
+      let made;
       if (kept) {
         const segments = o.segments.map((s, i) => ({ ...s, start: kept.segments[i].start, end: kept.segments[i].end }));
         made = { ...kept, segments };
@@ -225,7 +231,7 @@ async function applyOne(planFile, cwd, only, inPlace = false) {
         ...made.steadied.filter((s) => !s.steady).map((s) => `${name} segment ${s.segment} (${s.file}${s.subject ? `, ${s.subject}` : ''}): still shakes after steadying twice (shake ${s.after}, steady is ${STEADY.maxShake} or less). Use a stiller part of the clip or another shot.`),
         ...(await checkShake(cutPlan, name, source)),
       ];
-      if (key && !kept) fs.writeFileSync(path.join(dir, 'assets', PICTURE_FILE), JSON.stringify({ key, segments: made.segments, steadied: made.steadied, shake }, null, 2));
+      if (key && !kept) fs.writeFileSync(path.join(dir, 'assets', PICTURE_FILE), JSON.stringify({ key, file: fileStamp(withoutSounds), segments: made.segments, steadied: made.steadied, shake }, null, 2));
       const steadied = made.steadied.map((s) => ({ segment: s.segment, file: s.file, subject: s.subject, shakeBefore: s.before, shakeAfter: s.after, zoom: `${s.zoom}%`, steady: s.steady, ...(s.moved ? { movedTo: `${s.moved.to[0]}-${s.moved.to[1]}s (planned ${s.moved.from[0]}-${s.moved.from[1]}s)` } : {}), ...(s.rimLabels ? { rimLabels: true } : {}) }));
       if (blocker) waiting.push({ output: name, blocker });
       written.push({ output: name, version: path.basename(dir), ...(complete ? { file: unix(path.relative(cwd, complete)) } : {}), ...(withoutSounds ? { withoutSounds: unix(path.relative(cwd, withoutSounds)) } : {}), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, ...(OUTPUTS[name].warnMusicLicence && o.music && bundledMusic(cwd).some((t) => t.file === o.music) ? { licence: MUSIC_LICENCE_WARNING } : {}), voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0, ...(steadied.length ? { steadied } : {}), ...(shake.length ? { shake } : {}) });
