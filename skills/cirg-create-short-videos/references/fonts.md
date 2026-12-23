@@ -22,6 +22,7 @@ The package installs from the GitHub repo, so the fonts reach everyone who can r
 - **SF Pro**: Apple licenses it only for designing apps for Apple platforms and does not allow passing the file on. CapCut on an Apple device draws it through the operating system, which is different from this renderer using the file, and the package passes the file to everyone who installs it. Keep the repo private, and check with Apple's terms before publishing; a free look-alike (Clarity City 500 scored closest) avoids the question.
 - **ZY Resolve**: made by the Chinese foundry 字语字库 (`ZY-Resolve-2.ttf`). Free for non-commercial use only; commercial use needs the foundry's written permission, possibly paid. CapCut ships it inside the app. fonts.net.cn sells a personal-use download (login and a fee); the team uses Google Sans Flex instead.
 - **Google Sans Flex**: SIL Open Font License, free to ship and to use commercially.
+- **Oswald** (the full video's title box, ADR 0037): SIL Open Font License, free to ship and to use commercially; the licence is `assets/fonts/Oswald-OFL.txt`. Weight 560 at 78 px cap height lays over the lettering of the team's Beef Stir Fry video.
 
 ## How the matches were checked
 

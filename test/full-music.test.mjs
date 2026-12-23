@@ -1,33 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
+import { probe } from '../src/video/ffmpeg.mjs';
 import video from '../src/commands/video.mjs';
+import { tmp, planPath, fullFile, silentFile, seg, TAIL, quiet, ffmpeg, apply } from '../scripts/tests-full-video.mjs';
 
 // Music on the full video (ADR 0031, ticket 134), tested through `cirg video` on small generated clips and small generated
 // tracks. CIRG_MUSIC_DIR points the tool at a folder of generated tracks (with the README table the bundled folder has), so
 // no test ever depends on, or writes into, the bundled music.
-
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-fm-'));
-const planPath = (cwd) => path.join(cwd, 'projects', 'pasta', 'videos', 'cut-plan.json');
-const fullFile = (cwd) => path.join(cwd, 'output', 'pasta', 'videos', 'full', 'v-1', 'pasta-full.mp4');
-const silentFile = (cwd) => path.join(path.dirname(fullFile(cwd)), 'pasta-full-wo-sounds.mp4');
-const seg = (angle, file, start, end) => ({ angle, file, subject: 'food', start, end });
-
-async function quiet(fn) {
-  const log = console.log;
-  let out = '';
-  console.log = (s) => { out += s; };
-  try { return { code: await fn(), out }; } finally { console.log = log; }
-}
-
-async function ffmpeg(args) {
-  const r = await runFfmpeg(args);
-  assert.equal(r.code, 0, r.stderr);
-  return r;
-}
 
 /** A track of one steady quiet tone (1 kHz, well apart from the clips' 440 Hz), so the tests can tell music from clip sound. */
 const track = (file, seconds) => ffmpeg(['-y', '-f', 'lavfi', '-i', `sine=frequency=1000:duration=${seconds}:sample_rate=44100`, '-af', 'volume=0.05', '-c:a', 'aac', file]);
@@ -35,20 +16,20 @@ const track = (file, seconds) => ffmpeg(['-y', '-f', 'lavfi', '-i', `sine=freque
 /** A music folder like the bundled one: tracks and a README table. `mine.m4a` is the editor's own track (not in the table). */
 async function musicFolder() {
   const dir = tmp();
-  const tracks = { 'long-a.m4a': 12, 'long-b.m4a': 10, 'xmas.m4a': 11, 'short.m4a': 5, 'mine.m4a': 12 };
+  const tracks = { 'long-a.m4a': 28, 'long-b.m4a': 26, 'xmas.m4a': 27, 'short.m4a': 5, 'mine.m4a': 28 };
   for (const [name, seconds] of Object.entries(tracks)) await track(path.join(dir, name), seconds);
   fs.writeFileSync(path.join(dir, 'README.md'), [
     '# Music', '',
     '| File | Title | Length | Note |', '| --- | --- | --- | --- |',
-    '| `long-a.m4a` | Long A | 0:12 |  |',
-    '| `long-b.m4a` | Long B | 0:10 |  |',
-    '| `xmas.m4a` | Xmas Song | 0:11 | Christmas / winter only |',
+    '| `long-a.m4a` | Long A | 0:28 |  |',
+    '| `long-b.m4a` | Long B | 0:26 |  |',
+    '| `xmas.m4a` | Xmas Song | 0:27 | Christmas / winter only |',
     '| `short.m4a` | Short One | 0:05 |  |', '',
   ].join('\n'));
   return dir;
 }
 
-/** A recipe with a side clip (a loud 440 Hz tone as its own sound) and a top clip; the full video is 8s of both. */
+/** A recipe with a side clip (a loud 440 Hz tone as its own sound) and a top clip; the full video is 8s of both (`secs`) and the 13s of TAIL. */
 async function fixture({ secs = 8 } = {}) {
   const cwd = tmp();
   const clip = (file, audio) => ffmpeg(['-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=30:duration=4', ...(audio ? ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=4'] : []), '-pix_fmt', 'yuv420p', '-c:v', 'libx264', ...(audio ? ['-c:a', 'aac'] : []), file]);
@@ -58,16 +39,11 @@ async function fixture({ secs = 8 } = {}) {
   }
   await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
   const plan = JSON.parse(fs.readFileSync(planPath(cwd), 'utf8'));
-  plan.outputs.full.segments = secs === 8 ? [seg('side', 's1.mp4', 0, 4), seg('top', 't1.mp4', 0, 4)] : [seg('side', 's1.mp4', 0, secs)];
-  plan.outputs.full.captions = [{ text: 'Mix.', start: 0, end: 1 }]; // a full video always has captions
+  plan.outputs.full.title = 'Pasta';
+  plan.outputs.full.segments = [...(secs === 8 ? [seg(0, 4), seg(0, 4, 't1.mp4', 'top')] : [seg(0, 2), seg(2, secs)]), ...TAIL];
+  plan.outputs.full.captions = [{ text: 'Mix.', start: secs / 2, end: secs / 2 + 1 }]; // a full video always has captions, after its first segment
   return { cwd, plan };
 }
-
-const apply = async (cwd, plan, only = 'full') => {
-  fs.writeFileSync(planPath(cwd), JSON.stringify(plan));
-  const r = await quiet(() => video({ args: ['apply', planPath(cwd)], flags: only ? { only } : {}, cwd }));
-  return { code: r.code, res: JSON.parse(r.out)[0] };
-};
 
 const withMusicFolder = async (dir, fn) => {
   const before = process.env.CIRG_MUSIC_DIR;
@@ -106,12 +82,12 @@ async function withBundledTrack() {
 test('the music loudness limit is -6 on the full video (-8 is rendered at -8) and stays -10 on the reel and story', async () => {
   const music = await musicFolder();
   const { cwd, plan } = await fixture({ secs: 4 });
-  plan.outputs.reel.segments = plan.outputs.story.segments = [seg('side', 's1.mp4', 0, 2)];
+  plan.outputs.reel.segments = plan.outputs.story.segments = [seg(0, 2)];
   plan.outputs.reel.music = plan.outputs.story.music = 'long-a.m4a';
   plan.outputs.reel.musicLoudness = plan.outputs.story.musicLoudness = -8;
   plan.outputs.full.music = 'long-a.m4a';
   plan.outputs.full.musicLoudness = -4;
-  const refused = await withMusicFolder(music, () => apply(cwd, plan, null));
+  const refused = await withMusicFolder(music, () => apply(cwd, plan, {}));
   const problems = refused.res.problems.join(' | ');
   assert.equal(refused.code, 1);
   assert.match(problems, /full: musicLoudness must be a number between -60 and -6/);
@@ -132,7 +108,7 @@ test('full with music: about -10 LUFS, 48 kHz, no clip sound heard, fades in and
   const info = await probe(file);
   assert.equal(info.sampleRate, 48000);
   assert.ok(info.hasAudio);
-  assert.ok(info.duration > 7.9 && info.duration < 8.1, `duration ${info.duration}`);
+  assert.ok(info.duration > 20.8 && info.duration < 21.1, `duration ${info.duration}`);
   const loud = await lufs(file);
   assert.ok(loud > -11.5 && loud < -8.5, `integrated loudness ${loud} LUFS`);
   // The side clip's own sound is a loud 440 Hz tone; the music is a 1 kHz tone. In the finished video 440 Hz is gone.
@@ -150,7 +126,7 @@ test('full with music: about -10 LUFS, 48 kHz, no clip sound heard, fades in and
 test('a segment that says sound: true still plays no clip sound under the full video\'s music', async () => {
   const music = await musicFolder();
   const { cwd, plan } = await fixture();
-  plan.outputs.full.segments = [{ ...seg('side', 's1.mp4', 0, 4), sound: true }, seg('top', 't1.mp4', 0, 4)];
+  plan.outputs.full.segments = [{ ...seg(0, 4), sound: true }, seg(0, 4, 't1.mp4', 'top'), ...TAIL];
   plan.outputs.full.music = 'long-a.m4a';
   const { code, res } = await withMusicFolder(music, () => apply(cwd, plan));
   assert.equal(code, 0, JSON.stringify(res));
@@ -160,12 +136,12 @@ test('a segment that says sound: true still plays no clip sound under the full v
 
 test('a track shorter than the video is refused with both lengths named, and nothing is rendered', async () => {
   const music = await musicFolder();
-  const { cwd, plan } = await fixture(); // 8s of video, the track is 5s
+  const { cwd, plan } = await fixture(); // 21s of video, the track is 5s
   plan.outputs.full.music = 'short.m4a';
   const { code, res } = await withMusicFolder(music, () => apply(cwd, plan));
   assert.equal(code, 1);
   assert.equal(res.ok, false);
-  assert.match(res.problems.join(' '), /full: music "short\.m4a" is 5\.0s, shorter than the video \(8\.0s\)/);
+  assert.match(res.problems.join(' '), /full: music "short\.m4a" is 5\.0s, shorter than the video \(21\.0s\)/);
   assert.match(res.problems.join(' '), /never looped/);
   assert.ok(!fs.existsSync(path.join(cwd, 'output')), 'nothing is rendered');
 });
@@ -186,7 +162,7 @@ test('music false keeps version one\'s sound: the clips\' own, low and even, wit
 
 test('with no music set, apply lists only the bundled tracks long enough for the video, with the licence warning, and makes only the video without sounds', async () => {
   const music = await musicFolder();
-  const { cwd, plan } = await fixture(); // 8s: long-a (12s), long-b (10s) and xmas (11s) fit; short (5s) does not; mine is not a bundled track
+  const { cwd, plan } = await fixture(); // 21s: long-a (28s), long-b (26s) and xmas (27s) fit; short (5s) does not; mine is not a bundled track
   const { code, res } = await withMusicFolder(music, () => apply(cwd, plan));
   assert.equal(code, 0, JSON.stringify(res));
   assert.equal(res.written[0].file, undefined, 'the complete video waits for its music');
@@ -195,9 +171,9 @@ test('with no music set, apply lists only the bundled tracks long enough for the
   assert.ok(fs.existsSync(silentFile(cwd)) && !fs.existsSync(fullFile(cwd)));
   assert.deepEqual(res.waiting, [{ output: 'full', reason: 'the full video has no music yet' }]);
   const { tracks, videoSeconds, licence } = res.musicChoices;
-  assert.equal(videoSeconds, 8);
+  assert.equal(videoSeconds, 21);
   assert.deepEqual(tracks.map((t) => t.file), ['long-a.m4a', 'long-b.m4a', 'xmas.m4a']);
-  assert.deepEqual(tracks.map((t) => [t.title, t.length, t.note]), [['Long A', '0:12', ''], ['Long B', '0:10', ''], ['Xmas Song', '0:11', 'Christmas / winter only']]);
+  assert.deepEqual(tracks.map((t) => [t.title, t.length, t.note]), [['Long A', '0:28', ''], ['Long B', '0:26', ''], ['Xmas Song', '0:27', 'Christmas / winter only']]);
   assert.match(licence, /licence for YouTube is not recorded/i);
   assert.match(res.askUser, /licence for YouTube is not recorded/i);
   assert.match(res.askUser, /long-a\.m4a/);
@@ -208,7 +184,7 @@ test('with no music set, apply lists only the bundled tracks long enough for the
 test('when no bundled track is long enough, the ask says so and offers the editor\'s own track or the clip sound only', async () => {
   const music = await musicFolder();
   const { cwd, plan } = await fixture();
-  plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 4), seg('top', 't1.mp4', 0, 4), seg('side', 's1.mp4', 0, 4), seg('top', 't1.mp4', 0, 4)]; // 16s, longer than every track
+  plan.outputs.full.segments = [seg(0, 4), seg(0, 4, 't1.mp4', 'top'), seg(0, 4), seg(0, 4, 't1.mp4', 'top'), ...TAIL]; // 29s, longer than every track
   const { code, res } = await withMusicFolder(music, () => apply(cwd, plan));
   assert.equal(code, 0, JSON.stringify(res));
   assert.deepEqual(res.musicChoices.tracks, []);
@@ -284,7 +260,7 @@ test('choosing the music later adds it to the picture already rendered: no clip 
   assert.equal(res.written[0].seconds, first.res.written[0].seconds);
   assert.equal(await pictureSum(fullFile(cwd)), await pictureSum(silentFile(cwd)));
   const info = await probe(fullFile(cwd));
-  assert.ok(info.hasAudio && info.duration > 7.9 && info.duration < 8.1, `duration ${info.duration}`);
+  assert.ok(info.hasAudio && info.duration > 20.8 && info.duration < 21.1, `duration ${info.duration}`);
 });
 
 test('a picture changed between the two applies is rendered again', async () => {
@@ -310,7 +286,7 @@ test('a picture changed between the two applies is rendered again', async () => 
 test('a peaky track still comes out at about -10 LUFS on the full video, under full scale', async () => {
   const music = await musicFolder();
   // A quiet tone with short loud clicks: there is little room between its loudness and its peaks.
-  await ffmpeg(['-y', '-f', 'lavfi', '-i', "aevalsrc='0.06*sin(2*PI*1000*t)+0.9*sin(2*PI*3000*t)*lt(mod(t,0.5),0.0005)':d=12:s=44100", '-c:a', 'aac', path.join(music, 'peaky.m4a')]);
+  await ffmpeg(['-y', '-f', 'lavfi', '-i', "aevalsrc='0.06*sin(2*PI*1000*t)+0.9*sin(2*PI*3000*t)*lt(mod(t,0.5),0.0005)':d=28:s=44100", '-c:a', 'aac', path.join(music, 'peaky.m4a')]);
   const { cwd, plan } = await fixture();
   plan.outputs.full.music = 'peaky.m4a';
   const { code, res } = await withMusicFolder(music, () => apply(cwd, plan));

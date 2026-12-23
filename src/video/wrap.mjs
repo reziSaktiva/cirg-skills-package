@@ -1,5 +1,5 @@
-// Line wrapping for captions, and the full video's caption style. Kept apart from captions.mjs because the plan check
-// (plan.mjs) wraps a full video caption too, to refuse one that needs too many lines.
+// Line wrapping for captions, and the full video's caption and title styles. Kept apart from captions.mjs because the plan
+// check (plan.mjs) wraps a full video's captions and title too, to refuse one that needs too many lines.
 import path from 'node:path';
 import { loadFont, measureText } from '../images/text.mjs';
 import { ASSET_FONTS } from './fonts.mjs';
@@ -43,13 +43,12 @@ const LEANS_ON_NEXT = /^\(?(A|AN|THE|ON|OF|TO|IN|AT|AND|OR|FOR|WITH|ABOUT)$/;
  * One paragraph in as few lines as a greedy wrap needs, with the breaks chosen so the lines are even, a number keeps its
  * unit and no line ends on a leaning word when another break avoids it.
  */
-function balance(font, text, size, maxWidth) {
+function balance(width, text, maxWidth) {
   const groups = [];
   for (const word of text.split(/\s+/).filter(Boolean)) {
     if (groups.length && NUMBER.test(groups.at(-1)) && UNIT.test(word)) groups.push(`${groups.pop()} ${word}`);
     else groups.push(word);
   }
-  const width = (line) => measureText({ ...font, text: line, size });
   let count = 0;
   for (let i = 0; i < groups.length; count++) {
     let j = i + 1;
@@ -78,4 +77,50 @@ function balance(font, text, size, maxWidth) {
 }
 
 /** A full video caption as drawn: in capitals, wrapped into its lines. */
-export const recipeLines = (text) => text.toUpperCase().split('\n').flatMap((para) => balance(RECIPE_STYLE.font, para, recipeSize(), RECIPE_STYLE.maxWidth));
+export const recipeLines = (text) => text.toUpperCase().split('\n').flatMap((para) => balance(recipeWidth, para, RECIPE_STYLE.maxWidth));
+/** How wide one line of a full video caption is drawn, in px. */
+export const recipeWidth = (line) => measureText({ ...RECIPE_STYLE.font, text: line, size: recipeSize() });
+
+// The title box of the full video's opening scene (ADR 0037), measured on the team's Beef Stir Fry video (1920x1080):
+// black Oswald capitals on a pale pink box in the centre of the frame, 220px high for one line and `lineHeight` more for a
+// second. Weight and cap height are the ones that lay over the model's lettering. `baseline` is from the top of the box.
+export const TITLE_STYLE = {
+  font: path.join(ASSET_FONTS, 'Oswald-Variable.ttf'), weight: 560,
+  capHeight: 78, lineHeight: 112, maxWidth: 1400, maxLines: 2,
+  height: 220, padding: 65, baseline: 153,
+  color: '#000000', background: '#FDDFF8',
+  start: 0.25,
+};
+
+/**
+ * One line of the title as drawn: the SVG path with its left end at (0, 0) on the baseline, its width and the characters
+ * the font lacks. The font is variable, so each letter is taken at TITLE_STYLE.weight. Letters are placed one by one:
+ * opentype.js cannot apply Oswald's substitution tables.
+ */
+export function titleLine(text) {
+  const font = loadFont(TITLE_STYLE.font);
+  const scale = TITLE_STYLE.capHeight / font.tables.os2.sCapHeight;
+  const chars = [...text.normalize('NFC')];
+  const glyphs = chars.map((c) => font.charToGlyph(c));
+  const missing = chars.filter((c) => c.trim() && font.charToGlyphIndex(c) === 0);
+  let x = 0;
+  let d = '';
+  glyphs.forEach((glyph, i) => {
+    const g = font.variation.getTransform(glyph, { wght: TITLE_STYLE.weight });
+    const point = (px, py) => `${(x + px * scale).toFixed(2)} ${(-py * scale).toFixed(2)}`;
+    for (const c of g.path.commands) {
+      if (c.type === 'M' || c.type === 'L') d += `${c.type}${point(c.x, c.y)}`;
+      else if (c.type === 'Q') d += `Q${point(c.x1, c.y1)} ${point(c.x, c.y)}`;
+      else if (c.type === 'C') d += `C${point(c.x1, c.y1)} ${point(c.x2, c.y2)} ${point(c.x, c.y)}`;
+      else d += 'Z';
+    }
+    const next = glyphs[i + 1];
+    x += (g.advanceWidth + (next ? font.getKerningValue(glyph, next) || 0 : 0)) * scale;
+  });
+  return { d, width: x, missing };
+}
+
+/** The title as drawn: in capitals, wrapped into its lines. */
+export const titleLines = (title) => title.toUpperCase().split('\n').flatMap((para) => balance((line) => titleLine(line).width, para, TITLE_STYLE.maxWidth));
+/** The characters of the title the title font has no glyph for, each once. */
+export const titleMissing = (title) => [...new Set(titleLines(title).flatMap((line) => titleLine(line).missing))];

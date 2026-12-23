@@ -211,3 +211,46 @@ test('the roundup draft skill adds another site\'s recipe only from the editor\'
   assert.match(t, /never guess/i);
   assert.match(t, /Cook It Real Good recipes stay the majority/i);
 });
+
+// The full video's scenes (ADR 0037, #181): the command enforces them, so the skill has to plan for them.
+const fullSkill = () => readText('skills', 'cirg-create-full-videos', 'SKILL.md');
+const section = (text, heading) => text.split(/^## /m).find((s) => s.startsWith(heading)) ?? assert.fail(`no "## ${heading}" section`);
+
+test('the full video skill puts the title and the closing scene in the script and no longer says the video has neither', () => {
+  const t = fullSkill();
+  assert.doesNotMatch(t, /no [^.\n]*(title card|logo|end card)/i);
+  assert.match(t, /no voice-over, thumbnail or YouTube chapters/);
+  const script = section(t, 'Step 2.');
+  assert.match(script, /first row[^\n]*title/i);
+  assert.match(script, /last row[^\n]*closing scene/i);
+  assert.match(script, /approv[^\n]*title/i);
+  assert.match(section(t, 'Step 4.'), /at least 2s/);
+  assert.match(section(t, 'Step 4.'), /at least 12s plus/);
+});
+
+test('the full video skill checks the scenes on the parts sheet, edits the title and upgrades a plan without one', () => {
+  const t = fullSkill();
+  assert.match(section(t, 'Step 5.'), /`title` or `closing` \(`card`, `social`, `website`\)/);
+  assert.match(section(t, 'Step 5.'), /more than two lines[^\n]*shorter title/);
+  assert.match(section(t, 'Editing an existing video'), /^\| change the title \| `outputs\.full\.title`/m);
+  assert.match(section(t, 'Step 0.'), /^\| Upgrade \|[^\n]*no `title` or no `captions`/m);
+  const upgrade = section(t, 'Upgrading an older full video');
+  assert.match(upgrade, /plan has captions/);
+  assert.match(upgrade, /plan has none/);
+  assert.match(upgrade, /without `--in-place`/);
+  // a reel or story made later renders only itself: a plain apply is refused while the plan holds an older full video
+  assert.match(readText('skills', 'cirg-create-short-videos', 'SKILL.md'), /--only=reel,story/);
+});
+
+test('the full video examples and output README describe the scenes, and the sample script leaves room for them', () => {
+  const examples = readText('skills', 'cirg-create-full-videos', 'references', 'full-video-examples.md');
+  const sample = examples.slice(examples.indexOf('## A sample script')).split('\n').filter((l) => /^\| \d+ \|/.test(l)).map((l) => l.split('|').map((c) => c.trim()));
+  assert.match(sample[0][6], /^Title: /);
+  assert.equal(sample.at(-1)[2], 'Closing scene');
+  const finalHero = sample.find((r) => r[2] === 'Final hero');
+  assert.ok(Number(finalHero[5]) >= 16, `the final hero is ${finalHero[5]}s`);
+  const total = sample.reduce((n, r) => n + (Number(r[5]) || 0), 0);
+  assert.match(examples, new RegExp(`total of Seconds: ${total}\\b`));
+  const readme = readText('skills', 'cirg-create-full-videos', 'output-README.md');
+  for (const text of [examples, readme]) for (const re of [/title box/i, /logo/i, /closing scene/i]) assert.match(text, re);
+});
