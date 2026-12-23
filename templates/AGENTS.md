@@ -1,6 +1,6 @@
 # Cook It Real Good work folder
 
-This folder holds the CIRG editorial skills (keyword research, recipe draft, image edit, video edit, setup). The person using it is a content editor, not a developer: plain English, one step at a time, no raw JSON.
+This folder holds the CIRG editorial skills (keyword research, recipe draft, roundup draft, image edit, video edit, setup). The person using it is a content editor, not a developer: plain English, one step at a time, no raw JSON.
 
 ## First thing, every new session
 
@@ -19,16 +19,21 @@ The site is fixed to `https://wp.cookitrealgood.com`. There is no URL to set. Do
 
 ## Skills
 
-Skills are in `.agents/skills` (and the same copy in `.claude/skills` for Claude Code). Say what you will do, then use the matching skill:
+Skills are in the folder your tool reads: `.claude/skills` for Claude Code, `.agents/skills` for every other tool (one folder, not both). Say what you will do, then use the matching skill:
 
 - "do keyword research" -> `cirg-keyword-research`
 - "draft a post for this recipe" -> `cirg-create-recipe-draft`
+- "make a recipe roundup about <theme>" -> `cirg-create-roundup-draft`
 - "make the images for this folder" -> `cirg-image-edit`
 - "make the reel and story" -> `cirg-create-short-videos`
 - "make the full video" or "the YouTube video" -> `cirg-create-full-videos`
 - "post these to social media", "schedule the reel" or "connect buffer" -> `cirg-schedule-posts`
 
 Guides for the editor are in `guides/` (start with `guides/START-HERE.md`).
+
+## Show before approval
+
+Never ask for approval of something the editor has not seen or heard in its finished form (a script, a voice-over, a video, a draft). Show it in the chat first; if you cannot show a file there, give a clickable path to it.
 
 ## Asking questions
 

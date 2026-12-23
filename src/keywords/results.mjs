@@ -9,7 +9,7 @@ import { KEYWORD_INDEX, projectPath, slugify } from '../paths.mjs';
 export const RESULT_FILE = KEYWORD_INDEX;
 export const COLUMNS = ['keyword', 'outcome', 'checked_on', 'country', 'sv', 'kd', 'passing_countries', 'trending_month', 'related_keywords'];
 const LABELS = { keyword: 'keyword', outcome: 'status', checked_on: 'checked on', country: 'country', sv: 'SV', kd: 'KD', passing_countries: 'passing countries', trending_month: 'trending month', related_keywords: 'related keywords' };
-const INDEX_COLUMNS = ['keyword', 'outcome', 'checked_on', 'country', 'sv', 'kd'];
+const INDEX_COLUMNS = ['keyword', 'outcome', 'checked_on', 'country', 'sv', 'kd', 'trending_month'];
 const byLabel = Object.fromEntries(Object.entries(LABELS).map(([c, l]) => [l, c]));
 
 /** The recipe folder of a focus keyword: its slug, the same name in footage/, projects/ and output/. */
@@ -74,7 +74,7 @@ export function readMdTable(text) {
     .filter((cells) => !cells.every((c) => /^:?-{3,}:?$/.test(c)));
 }
 
-const INDEX_INTRO = '# Keyword research\n\nEvery keyword you have checked, one line each; the latest check wins. Approved keywords have their full row (passing countries, trending month, related keywords) in `projects/<recipe>/keyword.md`. The agent reads this file to tell you when a keyword was checked before, so keep the table as it is.\n\n';
+const INDEX_INTRO = '# Keyword research\n\nEvery keyword you have checked, one line each, with its US trending month; the latest check wins. Approved keywords have their full row (passing countries, trending month, related keywords) in `projects/<recipe>/keyword.md`. The agent reads this file to tell you when a keyword was checked before, so keep the table as it is.\n\n';
 
 function readIndex(cwd) {
   const file = path.join(cwd, RESULT_FILE);
@@ -96,7 +96,7 @@ function readDetail(cwd, keyword) {
 export function readResults(cwd) {
   return readIndex(cwd).map((r) => {
     const detail = readDetail(cwd, r.keyword) ?? {};
-    return Object.fromEntries(COLUMNS.map((c) => [c, (INDEX_COLUMNS.includes(c) ? r[c] : detail[c]) ?? '']));
+    return Object.fromEntries(COLUMNS.map((c) => [c, (INDEX_COLUMNS.includes(c) ? r[c] || (c === 'trending_month' ? detail[c] : '') : detail[c]) ?? '']));
   });
 }
 

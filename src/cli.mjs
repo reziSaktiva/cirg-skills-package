@@ -1,7 +1,7 @@
 const HELP = `cirg: Cook It Real Good admin CLI
 
 Usage:
-  cirg init [--agent auto|all|claude,codex,...]    Install skills into .agents/skills and .claude/skills; --agent picks rules files and MCP config
+  cirg init [--agent auto|all|other|claude,codex,...]    Install skills into the folder the chosen platform reads; --agent picks the platform
   cirg auth --widget [names] [--file]     The keys form (HTML) for the agent to show; --file saves it as a page and prints its address (--open also opens the default browser)
   cirg auth --serve [names] [--open]      Serve the keys form on 127.0.0.1 and print a one-time link; Save writes .env directly (no clipboard)
   cirg auth --watch [names] [--verify]    Wait for the form's Save, then save like --paste (run in the background while the form is shown)
@@ -9,7 +9,7 @@ Usage:
                                           Run via npm: flags go after --, e.g. npm run cirg:auth -- --paste
   cirg doctor [--offline] [--json]         READY / NOT READY for each chosen skill; exits 1 when a chosen skill is not ready
   cirg update [--check]                   Install the newest release here and refresh the skills (keeps .env and your work)
-  cirg skills [choose <jobs>]             List the job skills, or save the editor's jobs (keywords, recipe, images, videos, full-videos, all) in cirg.json
+  cirg skills [choose <jobs>]             List the job skills, or save the editor's jobs (keywords, recipe, roundup, images, videos, full-videos, all) in cirg.json
                                           Is the project ready to use? One verdict per skill, with the fix
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)
   cirg references fetch [--count N]       Save latest articles and link index to reference/
@@ -36,6 +36,12 @@ Usage:
   cirg log add <skill> --title=... --status=... --path=...   Add a row to logs/<skill>/log.md
   cirg log images <projects/recipe>                          Log every image of a recipe, one row each
   cirg wp validate | create-draft <file>   Check a draft file, then save it to WordPress as a draft
+  cirg roundup find <words or recipe links...>
+                                          Read-only: published recipes (with their recipe ID) and existing roundups for a theme
+  cirg roundup read <post links...>       Read-only: the text, recipe photo and total time of published posts, or the text of another site's page
+  cirg roundup validate <roundup.json>    Check a roundup article file before its result file is written
+  cirg roundup create-draft <roundup.json>
+                                          Save an approved roundup to WordPress as a draft: a WP Recipe Maker List and the post that shows it
 `;
 
 const COMMANDS = {
@@ -53,6 +59,7 @@ const COMMANDS = {
   skills: () => import('./commands/skills.mjs'),
   update: () => import('./commands/update.mjs'),
   notion: () => import('./commands/notion.mjs'),
+  roundup: () => import('./commands/roundup.mjs'),
   posts: () => import('./commands/posts.mjs'),
 };
 

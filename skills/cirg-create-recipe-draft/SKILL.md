@@ -18,6 +18,7 @@ Read before writing; never work from memory of other food blogs. The first block
 | `references/pattern-context.md` | Map of the knowledge behind every article and which file holds each part. Read first. |
 | `references/recipe-post-template.md` | Voice, the 16-block structure, domain facts, SEO fields, linking rules, guardrails. |
 | `references/keyword-usage.md` | Where the focus keyword and the related keywords go in the article. |
+| `references/occasion.md` | Finding and confirming the occasion (Christmas, summer, all year) and what it changes. |
 | `references/block-markup.md` | Exact WordPress block patterns. |
 | `references/output-format.md` | The `draft.json` format and every field. |
 | `references/example-input.md` | What the editor's recipe document looks like and how to read it. |
@@ -72,6 +73,10 @@ Then ask, skipping what is known:
 3. **Times.** One question for both: use the durations the method states; otherwise search for the typical time; otherwise estimate from the steps and say so. Round to whole minutes. If a figure came from search or estimate, put "Prep/cook time was a suggested figure, not from your own cooking. Please check it." under Please check.
 4. **Problems in the recipe.** Check before writing: an amount "divided" but used once, a step that does not say where an ingredient goes, or a typed cook time more than 5 minutes away from the heat times in the steps. Ignore "To serve" lines with no quantity. One question per problem, quoting the line: keep as written and flag it (Recommended), or stop so they can fix the document. Never change the recipe yourself.
 
+## Occasion
+
+When the inputs and the questions above are settled, find and confirm the occasion as in `references/occasion.md`, and write the story, intro, serving ideas and meta description for it.
+
 ## Step 3. Personal experience
 
 Ask: "Do you have your own cooking experience for {recipe} (what happened in your kitchen, who ate it, what you would change)?" Options:
@@ -119,7 +124,7 @@ Show and approve the parts in this order, one part per message, each with the qu
 3. **Tips, variations and serving ideas.**
 4. **FAQ.**
 5. **Links:** internal and external, each with the sentence it sits in and why. For links you chose, say they are suggestions the editor can swap.
-6. **SEO fields:** title, slug, meta description, focus keyword, related keywords and where each is used, categories, tags, times.
+6. **SEO fields:** occasion, title, slug, meta description, focus keyword, related keywords and where each is used, categories, tags, times.
 
 On "Change something", ask nothing more: wait for the editor's correction in their own words (a sentence, a word, "make it less formal"), apply only that, re-show that part and ask again. Keep the correction loop going until "Approved". A correction never silently changes another part; if it forces one (a new keyword needs a new H2), say so and re-show that part too. Never change recipe quantities, times or steps because the editor asked for different wording.
 
@@ -138,9 +143,11 @@ When every part is approved, re-read the JSON once against the approved parts, t
 
 ## Step 8. Optional WordPress draft
 
-Ask: "Do you want me to create this as a draft on WordPress?" ("Yes, create the draft" / "No, not now").
+Show the assembled draft: before asking, show the whole assembled draft in chat once (title, story, sections, FAQ, links, SEO fields), not only the parts reviewed in Step 6.
 
-- **Yes:** run `npm run cirg:wp create-draft projects/<recipe>/draft/draft.json`. It saves the article, title, slug, meta description, categories and tags, and tries the focus keyphrase.
+Then ask: "Do you want me to create this as a draft on WordPress?" ("Yes, create the draft" / "No, not now").
+
+- **Yes:** run `npm run cirg:wp create-draft projects/<recipe>/draft/draft.json`. It saves the article, title, slug, meta description, categories and tags, and tries the focus keyphrase. After it succeeds, show the WordPress edit link and say it is a draft and not published.
   - Slug already exists: offer a variant title and a new slug.
   - Any other error: tell the editor in one sentence that the site needs the site admin's help, quote the error text, and stop. Do not retry with changed content.
   - Site not ready for drafts: "The website is not ready for automatic drafts yet. Please ask whoever manages the website to install the draft plugin, then try again." Stop.

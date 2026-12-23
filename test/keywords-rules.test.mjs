@@ -28,7 +28,7 @@ test('evaluate: SV and KD must pass in the same country; USA is first when it pa
 });
 
 test('trendingMonth: the month with the most searches', () => {
-  assert.equal(trendingMonth([{ date: '2026-01-01', volume: 10 }, { date: '2026-11-01', volume: 90 }, { date: '2026-12-01', volume: 50 }]), '2026-11');
+  assert.equal(trendingMonth([{ date: '2026-01-01', volume: 10 }, { date: '2026-11-01', volume: 90 }, { date: '2026-12-01', volume: 50 }]), 'November');
   assert.equal(trendingMonth([]), null);
   assert.equal(trendingMonth(undefined), null);
 });

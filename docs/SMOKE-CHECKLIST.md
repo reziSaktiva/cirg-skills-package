@@ -1,6 +1,6 @@
 # Tier 1 smoke checklist (before each release to `main`)
 
-CI runs the unit tests on Windows, macOS and Ubuntu, and installs the release file into an empty folder on Windows and macOS (`.github/workflows/test.yml`). It cannot open an agent, sign in to Notion, or call Ahrefs. This checklist covers that part by hand, on the Tier 1 agents (ADR 0024). Run it on `staging` just before merging `staging` into `main`. It takes about an hour.
+CI runs the unit tests on Ubuntu only, and installs the release file into an empty folder on Windows and macOS (`.github/workflows/test.yml`). It cannot open an agent, sign in to Notion, or call Ahrefs. This checklist covers that part by hand, on the Tier 1 agents (ADR 0024). Run it on `staging` just before merging `staging` into `main`. It takes about an hour.
 
 ## Before you start
 
@@ -37,6 +37,7 @@ Once per release, on any one agent:
 - **Token fallback:** in a folder with no Notion sign-in, connect Notion with an integration secret through the form (`guides/NOTION-SETUP.md`); step 6 writes the rows from the CLI, with no exit 5.
 - **Update:** in a folder installed from the previous release, the doctor says "Update available"; "update cirg" installs the new one, keeps `.env` and `output/`, and the notice is gone.
 - **Recipe draft:** "draft a post for this recipe" with a test recipe; send it to WordPress as a draft, check it, then delete the draft.
+- **Roundup draft:** "make a recipe roundup about salmon", with one other site's link and one photo file of your own for it. Say yes to the WordPress draft. Pass when the draft post previews every recipe and your photo (the photo upload has never been tried live, ADR 0035). Then delete the post, the List (WP Recipe Maker, Manage, Lists) and the photo from the Media library.
 
 ## Assistant live checks (never tried live yet)
 

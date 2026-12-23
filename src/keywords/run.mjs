@@ -35,7 +35,7 @@ export async function buildRun({ ahrefs, keywords, now = new Date() }) {
       const result = best ? 'passed' : anyData ? 'notPassed' : 'noData';
       return {
         keyword, result, passing, best,
-        trendingMonth: best ? trendingMonth(perCountry[best.iso].history) : null,
+        trendingMonth: trendingMonth(perCountry.US?.history), // the US month, also for keywords that fail the filter
         perCountry: Object.fromEntries(Object.entries(perCountry).map(([iso, d]) => [iso, d ? { sv: d.sv, kd: d.kd } : null])),
       };
     }),
@@ -60,8 +60,8 @@ export function renderRun(run) {
     '# Keyword check', '',
     `${c.checked} keywords checked: ${c.passed} pass (SV above 1000 and KD below 30 in the same country); did not pass: ${c.notPassed}; no data: ${c.noData}; cannot be checked: ${c.notCheckable}.${c.waiting ? ` ${c.waiting} more are waiting for the next run (max 25 per run).` : ''}`,
     `Estimated Ahrefs usage: about ${run.estimatedUnits} units.`, '',
-    '| # | Focus Keyword | SV | KD | Country | Trending month | Result |', '| --- | --- | --- | --- | --- | --- | --- |',
+    '| # | Focus Keyword | SV | KD | Country | Trending month (USA) | Result |', '| --- | --- | --- | --- | --- | --- | --- |',
     ...run.rows.map(line), '',
-    'SV = searches per month (12-month average). KD = how hard it is to rank (lower is easier). Trending month = the month with the most searches in the last 12 months. Ranked: USA first, then biggest SV, then lowest KD.', '',
+    'SV = searches per month (12-month average). KD = how hard it is to rank (lower is easier). Trending month = the month with the most US searches in the last 12 months. Ranked: USA first, then biggest SV, then lowest KD.', '',
   ].join('\n');
 }

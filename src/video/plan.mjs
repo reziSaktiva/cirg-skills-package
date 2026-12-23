@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { probe } from './ffmpeg.mjs';
+import { audioSeconds, probe } from './ffmpeg.mjs';
+import { RECIPE_STYLE, recipeLines } from './wrap.mjs';
 
 export const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|webm|avi)$/i;
 export const ANGLES = ['side', 'top'];
@@ -10,13 +11,17 @@ export const ANGLES = ['side', 'top'];
 // Each output carries its own frame: size in px, frame rate and sound rate (Hz). Everything that cuts, crops, steadies,
 // captions or checks a video reads the frame of the output it is making.
 const PORTRAIT = { width: 1080, height: 1920, fps: 30, sampleRate: 44100 };
-// The full video (ADR 0029): 16:9 at the footage's 59.94fps (`rate` is the exact fraction ffmpeg is given), 48 kHz sound, the
-// clips' own sound only (no music or voice-over in version one), no logo. Its limit is 3:30; the 2 to 3 minute target is the skill's.
+// The full video (ADR 0029, 0031): 16:9 at the footage's 59.94fps (`rate` is the exact fraction ffmpeg is given), 48 kHz sound, hard
+// cuts only, no logo, no voice-over or sound effects. It always has captions, the recipe's own words top-left (`recipeCaptions`,
+// drawn as RECIPE_STYLE in wrap.mjs). Its limit is 3:30; the 2 to 3 minute target is the skill's. Music replaces
+// the clips' own sound (`musicReplacesClips`), levelled to `musicLufs` (the team's examples sit at -8 to -12) and never looped;
+// without music (`music: false`) it keeps the clips' own sound, low and even. `musicMaxLufs` is the loudest the plan may ask for
+// (reel and story: -10).
 const LANDSCAPE = { width: 1920, height: 1080, fps: 60000 / 1001, rate: '60000/1001', sampleRate: 48000 };
 export const OUTPUTS = {
   reel: { ...PORTRAIT, maxSeconds: 100, clipSound: true },
   story: { ...PORTRAIT, maxSeconds: 30, clipSound: false },
-  full: { ...LANDSCAPE, maxSeconds: 210, clipSound: true, onlyClipSound: true, logo: false },
+  full: { ...LANDSCAPE, maxSeconds: 210, clipSound: true, logo: false, hardCutsOnly: true, noVoiceover: true, noSfx: true, recipeCaptions: true, warnMusicLicence: true, musicReplacesClips: true, silentWithoutSounds: true, neverLoopMusic: true, musicLufs: -10, musicMaxLufs: -6, fadeOutSeconds: 2.5 },
 };
 /** Whether a picture `area` (the part of `clip` shown) is drawn whole between side bars: a vertical clip in a landscape video, narrower than the frame. */
 export const needsSideBars = (area, clip, frame) => frame.width > frame.height && clip.height > clip.width && area.width / area.height < frame.width / frame.height - 0.01;
@@ -25,6 +30,8 @@ export const screenScale = (area, clip, frame) => (needsSideBars(area, clip, fra
 /** The frame rate as ffmpeg should be given it: the exact fraction when the output has one (59.94 is 60000/1001). */
 export const rateOf = (frame) => frame.rate ?? String(frame.fps);
 export const MUSIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/music');
+/** The music folder. CIRG_MUSIC_DIR points it at another folder (with its own README table); the tests use it, so they never touch the bundled tracks. */
+export const musicDir = () => (process.env.CIRG_MUSIC_DIR ? path.resolve(process.env.CIRG_MUSIC_DIR) : MUSIC_DIR);
 export const SFX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../skills/cirg-create-short-videos/assets/sfx');
 export const MUSIC_EXT = /\.(m4a|mp3|aac|wav|mp4)$/i;
 export const DEFAULT_MUSIC_LUFS = -24; // the music bed of the team's reels
@@ -43,7 +50,19 @@ export const keepsSound = (seg, output = {}) => (output.music === false ? seg.so
  * The defaults: the reel always has music and no voice-over, the story always has a voice-over and no music. Either is
  * changed only when the editor asks. A video without a voice-over needs music, unless the editor said no music (reel).
  */
-export const needsMusic = (name, o) => !OUTPUTS[name]?.onlyClipSound && o.music == null && (name === 'reel' || !o.voiceover);
+export const needsMusic = (name, o) => o.music == null && (name === 'reel' || name === 'full' || !o.voiceover);
+/**
+ * Why the complete video of an output cannot be rendered yet, or null when it can: `{ missing: 'voiceover' | 'music', reason }`
+ * (`reason` is the plain sentence to show; callers branch on `missing`). The complete reel needs music and the
+ * complete story a voice-over (or `"voiceover": false` and music: the editor chose a story without one), unless the
+ * editor chose to go without (`"music": false` on the reel). The full video needs music too, or `"music": false` for the
+ * clips' own sound. The video without sounds never waits.
+ */
+export function completeBlocker(name, o) {
+  if (name === 'story' && typeof o.voiceover !== 'string' && o.voiceover !== false) return { missing: 'voiceover', reason: 'the story has no voice-over yet (make one, or set "voiceover" to false if the editor wants none)' };
+  if (needsMusic(name, o)) return { missing: 'music', reason: `the ${name === 'full' ? 'full video' : name} has no music yet` };
+  return null;
+}
 /** The voice-over file `cirg video voice` writes for an output: the story keeps the old name. */
 export const voiceoverName = (name, tool) => (name === 'story' ? `voiceover-${tool}.mp3` : `voiceover-${name}-${tool}.mp3`);
 /** How long each half of a swipe lasts: the old part leaves over its last SWIPE_SECONDS, the new one arrives over its first. */
@@ -53,7 +72,43 @@ export const RIM_MARGIN = 200;
 /** Seconds a clock icon (the team's time-skip mark over a wait) may stay on screen. */
 export const CLOCK_SECONDS = { min: 0.5, max: 3 };
 
-export const listMusic = () => (fs.existsSync(MUSIC_DIR) ? fs.readdirSync(MUSIC_DIR).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
+/** The editor's own tracks: music/ in the work folder, outside the package, so an update never removes them. */
+export const OWN_MUSIC_DIR = 'music';
+const tracksIn = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => MUSIC_EXT.test(f)) : []);
+const isOwn = (cwd, file) => cwd != null && tracksIn(path.join(cwd, OWN_MUSIC_DIR)).includes(file);
+/** Every track a plan may name: the music folder's and, with a work folder `cwd`, the editor's own. */
+export const listMusic = (cwd = null) => [...new Set([...tracksIn(musicDir()), ...(cwd == null ? [] : tracksIn(path.join(cwd, OWN_MUSIC_DIR)))])].sort(natural);
+/** The file a track name stands for. The editor's own track wins over a bundled one of the same name. */
+export const musicPath = (cwd, file) => path.join(isOwn(cwd, file) ? path.join(cwd, OWN_MUSIC_DIR) : musicDir(), file);
+
+/** The licence warning for the bundled tracks: nobody has recorded whether their licence covers YouTube (ADR 0031). Passed on word for word. */
+export const MUSIC_LICENCE_WARNING = "The bundled tracks' licence for YouTube is not recorded. Check it before publishing.";
+
+/**
+ * The tracks the music folder's README table lists, in table order: `{ file, title, note }` (`note`: season notes such as
+ * "Christmas / winter only"). These are the bundled tracks; any other track in the folder is one the editor added.
+ */
+export function bundledMusic(cwd = null) {
+  const readme = path.join(musicDir(), 'README.md');
+  if (!fs.existsSync(readme)) return [];
+  const rows = [...fs.readFileSync(readme, 'utf8').matchAll(/^\|\s*`([^`|]+)`\s*\|([^|]*)\|[^|]*\|([^|]*)\|\s*$/gm)];
+  return rows.map((m) => ({ file: m[1], title: m[2].trim(), note: m[3].trim() })).filter((t) => listMusic().includes(t.file) && !isOwn(cwd, t.file));
+}
+/** Seconds as m:ss. */
+export const clock = (seconds) => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, '0')}`;
+/** Whether a track of `trackSeconds` covers a video of `videoSeconds` without looping (a hundredth of a second is the measuring error). */
+export const coversVideo = (trackSeconds, videoSeconds) => trackSeconds != null && trackSeconds + 0.01 >= videoSeconds;
+/**
+ * The music question for a full video of `videoSeconds`: the bundled tracks at least that long, each with its length and
+ * season note (the agent offers up to three in season), and the licence warning. `tracks` is empty when none is long enough.
+ */
+export function musicChoices(videoSeconds, cwd = null) {
+  const tracks = bundledMusic(cwd)
+    .map((t) => ({ ...t, seconds: audioSeconds(path.join(musicDir(), t.file)) }))
+    .filter((t) => coversVideo(t.seconds, videoSeconds))
+    .map((t) => ({ file: t.file, title: t.title, length: clock(t.seconds), seconds: t.seconds, note: t.note }));
+  return { videoSeconds: Math.round(videoSeconds * 100) / 100, tracks, licence: MUSIC_LICENCE_WARNING };
+}
 export const listSfx = () => (fs.existsSync(SFX_DIR) ? fs.readdirSync(SFX_DIR).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
 export const findVoiceovers = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => VOICEOVER_FILE.test(f)).sort(natural) : []);
 
@@ -125,8 +180,21 @@ export async function buildPlan(folder, cwd, slug = recipeSlug(folder)) {
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
+/** What stops one full video caption: it takes only text, start and end, inside the video, on at most maxLines lines. */
+function recipeCaptionProblems(c, at, total) {
+  if (typeof c?.text !== 'string' || !c.text.trim()) return [`${at}: text is empty.`];
+  const problems = [];
+  const extra = Object.keys(c).filter((k) => !['text', 'start', 'end'].includes(k));
+  if (extra.length) problems.push(`${at}: a full video caption takes only text, start and end. Remove ${extra.map((k) => `"${k}"`).join(', ')}.`);
+  const lines = recipeLines(c.text).length;
+  if (lines > RECIPE_STYLE.maxLines) problems.push(`${at}: the text needs ${lines} lines, and a caption has at most ${RECIPE_STYLE.maxLines} lines. Split it into two captions or shorten it, and show the editor the new words.`);
+  if (!num(c.start) || !num(c.end) || c.start < 0 || c.end <= c.start) problems.push(`${at}: start and end must be numbers with 0 <= start < end.`);
+  else if (c.end > total + 0.05) problems.push(`${at}: ends at ${c.end}s, after the video ends (${total.toFixed(1)}s).`);
+  return problems;
+}
+
 /** Problems that stop a render, as plain sentences. `only` limits which outputs are checked. */
-export function validatePlan(plan, only = null) {
+export function validatePlan(plan, only = null, cwd = null) {
   const problems = [];
   if (!plan.outputs || typeof plan.outputs !== 'object') return ['The plan has no outputs section (reel, story and full with their segments). Put it back or plan again with --force.'];
   for (const [name, o] of Object.entries(plan.outputs)) {
@@ -146,7 +214,7 @@ export function validatePlan(plan, only = null) {
       if (s.steady !== undefined && typeof s.steady !== 'boolean') problems.push(`${at}: steady must be true or false (default false).`);
       if (s.sound !== undefined && typeof s.sound !== 'boolean') problems.push(`${at}: sound must be true or false (default false: the clip's own sound is muted).`);
       if (s.transition !== undefined) {
-        if (OUTPUTS[name].onlyClipSound) problems.push(`${at}: the ${name} video has hard cuts only (no swipes). Remove "transition".`);
+        if (OUTPUTS[name].hardCutsOnly) problems.push(`${at}: the ${name} video has hard cuts only (no swipes). Remove "transition".`);
         else if (s.transition !== 'swipe') problems.push(`${at}: transition must be "swipe" (or left out for a hard cut).`);
         else if (i === 0) problems.push(`${at}: the first segment cannot swipe in; put the swipe on the segment after the cut.`);
         else if (s.end - s.start < 2 * SWIPE_SECONDS || (o.segments[i - 1] && o.segments[i - 1].end - o.segments[i - 1].start < 2 * SWIPE_SECONDS)) problems.push(`${at}: a swipe needs this segment and the one before to last at least ${2 * SWIPE_SECONDS}s.`);
@@ -168,8 +236,11 @@ export function validatePlan(plan, only = null) {
     });
     const max = OUTPUTS[name].maxSeconds; // the limit comes from the code, never from the plan file
     if (total > max + 0.05) problems.push(`${name}: total ${total.toFixed(1)}s is over the ${max}s limit.`);
+    const recipe = OUTPUTS[name].recipeCaptions;
+    if (recipe && o.segments?.length && !o.captions?.length) problems.push(`${name}: the ${name} video needs captions (the recipe's own words, from the approved script): add "captions", each with text, start and end.`);
     (o.captions ?? []).forEach((c, i) => {
       const at = `${name} caption ${i + 1}`;
+      if (recipe) { problems.push(...recipeCaptionProblems(c, at, total)); return; }
       if (c.style !== undefined && !CAPTION_STYLE_NAMES.includes(c.style)) problems.push(`${at}: style must be ${CAPTION_STYLE_NAMES.join(' or ')}.`);
       if (c.style !== 'clock' && (typeof c.text !== 'string' || !c.text.trim())) { problems.push(`${at}: text is empty.`); return; }
       if (c.style === 'clock' && (c.text !== undefined || c.effect !== undefined)) problems.push(`${at}: a clock has no text or effect, only start and end.`);
@@ -198,18 +269,24 @@ export function validatePlan(plan, only = null) {
       if (x.volume !== undefined && (!num(x.volume) || x.volume < 0 || x.volume > 2)) problems.push(`${at}: volume must be between 0 and 2 (default 1).`);
     });
     if (o.script !== undefined && o.script !== null && typeof o.script !== 'string') problems.push(`${name}: script is the approved voice-over text, as one string.`);
-    if (o.voiceover !== undefined && o.voiceover !== null && (typeof o.voiceover !== 'string' || !VOICEOVER_FILE.test(o.voiceover))) {
-      problems.push(`${name}: voiceover must be the file name of the voice-over in the footage folder, like voiceover.m4a.`);
+    if (o.voiceover !== undefined && o.voiceover !== null && o.voiceover !== false && (typeof o.voiceover !== 'string' || !VOICEOVER_FILE.test(o.voiceover))) {
+      problems.push(`${name}: voiceover must be the file name of the voice-over in the footage folder, like voiceover.m4a (or false for none).`);
     }
-    if (OUTPUTS[name].onlyClipSound) {
-      if ((o.captions ?? []).length) problems.push(`${name}: the ${name} video has no captions in version one. Remove "captions".`);
-      if ((o.sfx ?? []).length) problems.push(`${name}: the ${name} video has no sound effects in version one. Remove "sfx".`);
-      if (o.music || o.voiceover) problems.push(`${name}: version one has the clips' own sound only, no music or voice-over. Remove "music" and "voiceover".`);
-    } else if (o.music === false) {
-      if (name !== 'reel') problems.push(`${name}: music false (no music, the clips' own sound instead) is only for the reel. Leave music out or null for no music.`);
+    const frame = OUTPUTS[name];
+    if (frame.noSfx && (o.sfx ?? []).length) problems.push(`${name}: the ${name} video has no sound effects. Remove "sfx".`);
+    if (frame.noVoiceover && o.voiceover) problems.push(`${name}: the ${name} video has no voice-over. Remove "voiceover".`);
+    if (o.music === false) {
+      if (name === 'story') problems.push(`${name}: music false (no music, the clips' own sound instead) is only for the reel and the full video. Leave music out or null for no music.`);
     } else if (o.music !== undefined && o.music !== null) {
-      if (typeof o.music !== 'string' || !listMusic().includes(o.music)) problems.push(`${name}: music "${o.music}" is not in skills/cirg-create-short-videos/assets/music/. See the README there for the list.`);
-      if (o.musicLoudness !== undefined && o.musicLoudness !== null && (!num(o.musicLoudness) || o.musicLoudness > -10 || o.musicLoudness < -60)) problems.push(`${name}: musicLoudness must be a number between -60 and -10 (default ${o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS}).`);
+      const max = frame.musicMaxLufs ?? -10;
+      if (typeof o.music !== 'string' || !listMusic(cwd).includes(o.music)) problems.push(`${name}: music "${o.music}" is not in ${OWN_MUSIC_DIR}/ in the work folder (the editor's own tracks) or among the bundled tracks (skills/cirg-create-short-videos/assets/music/README.md).`);
+      else if (frame.neverLoopMusic && total > 0) {
+        // A track is never looped under the full video: a hard loop seam under minutes of video is audible (ADR 0031).
+        const length = audioSeconds(musicPath(cwd, o.music));
+        if (length == null) problems.push(`${name}: music "${o.music}" could not be read, so its length is unknown. Use another track.`);
+        else if (!coversVideo(length, total)) problems.push(`${name}: music "${o.music}" is ${length.toFixed(1)}s, shorter than the video (${total.toFixed(1)}s). A track is never looped under the ${name} video: pick a longer track or shorten the video.`);
+      }
+      if (o.musicLoudness !== undefined && o.musicLoudness !== null && (!num(o.musicLoudness) || o.musicLoudness > max || o.musicLoudness < -60)) problems.push(`${name}: musicLoudness must be a number between -60 and ${max} (default ${frame.musicLufs ?? (o.voiceover ? VOICEOVER_MUSIC_LUFS : DEFAULT_MUSIC_LUFS)}).`);
     }
   }
   return problems;

@@ -1,6 +1,6 @@
 # Music
 
-Licensed tracks for reel and story videos. Set `music` in `cut-plan.json` (per output) to one of these file names. They are audio only, 2 to 4 minutes (a few are 25 to 60s and loop), and `cirg video apply` trims, fades and levels them.
+Licensed tracks for reel and story videos, and for the full video. Set `music` in `cut-plan.json` (per output) to one of these file names. They are audio only, 2 to 4 minutes (a few are 25 to 60s and loop), and `cirg video apply` trims, fades and levels them. Under the full video a track is never looped, so only tracks at least as long as the video can be used (`apply` lists them), and nobody has recorded whether the licence of these tracks covers YouTube: the editor is warned to check before publishing. The table below is what `apply` reads for titles and season notes; a track the editor adds to this folder and leaves out of the table is treated as the editor's own (no licence warning).
 
 | File | Title | Length | Note |
 | --- | --- | --- | --- |

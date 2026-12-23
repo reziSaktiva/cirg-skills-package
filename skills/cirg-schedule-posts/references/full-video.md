@@ -33,7 +33,7 @@ It failed when `create_post` rejects the draft or its type, Buffer shows the pos
 
 Done when the editor has the title, the description and the file, and the record names the route.
 
-1. Show the title and the description exactly as approved, each as plain text the editor can copy. Name the file to upload: the finished full video, `output/<recipe>/videos/full/v-N/full.mp4` (the original, not the upload copy: YouTube Studio has no 100 MB limit).
+1. Show the title and the description exactly as approved, each as plain text the editor can copy. Name the file to upload: the finished full video, `output/<recipe>/videos/full/v-N/<recipe slug>-full.mp4` (never the `-wo-sounds` one; an older version holds `full.mp4`; the original, not the upload copy: YouTube Studio has no 100 MB limit).
 2. Give the steps in plain words: in YouTube Studio click Create, Upload videos, pick the file; paste the title and the description; choose "No, it's not made for kids"; under Show more set the category to Howto & Style; set Visibility to Unlisted; Save or Publish.
 3. When the editor says it is uploaded, record the route (the video's address as `--post-id` only if the editor gives it):
 

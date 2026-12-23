@@ -55,7 +55,7 @@ A new install is often not visible in the same session. Run `node --version` aga
 
 ## Step 2. Install the skills
 
-Run these two commands in the current folder, one after the other. Replace `<agent>` with the agent you are:
+Run these two commands in the current folder, one after the other. Replace `<agent>` with the agent you are (see the platform question below the table):
 
 ```bash
 npm install --save-dev --no-audit --no-fund https://github.com/reziSaktiva/cirg-skills-package/releases/latest/download/cirg.tgz
@@ -75,9 +75,9 @@ The first downloads the newest release once (about 230 MB, a few minutes on a sl
 | OpenCode | `opencode` |
 | Amp | `amp` |
 
-Inside an app that runs agents for the user (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban), use the name of the agent you are, not the app (see "Inside a host app" below). Another agent, or not sure: use `claude`. The skills always go into `.agents/skills` and `.claude/skills`, which every supported agent reads; the name only picks the rules file and the Ahrefs connection.
+Inside an app that runs agents for the user (T3 Code, Conductor, Superset, Claude Squad, Vibe Kanban), use the name of the agent you are, not the app (see "Inside a host app" below).
 
-If you are not sure which one you are, ask the user.
+**Know the platform before you run `init`.** If you can tell which agent you are, use its name from the table. If you cannot, ask the user which AI coding tool they use, as clickable options with "other" last (more than one is allowed): Claude Code, Codex, Cursor, Gemini, Copilot, Windsurf, OpenCode, Amp, other. Never guess and never default to Claude. "Other" uses `--agent other`. Without `--agent`, `init` keeps the agents already set up in the folder; if there are none it stops, writes nothing and lists the choices. `init` writes the skills only into the folder that platform reads (`.claude/skills` for Claude Code, `.agents/skills` for the rest, `other` included) and the rules file and MCP config only for the platforms chosen.
 
 ## Step 3. Read AGENTS.md
 
@@ -85,11 +85,19 @@ The install creates `AGENTS.md` in this folder. Read it and follow it from now o
 
 ## Step 4. Choose the jobs and check what is ready
 
-Ask which jobs the user does (clickable, more than one allowed): keyword research, recipe drafts, images from photos, short videos, full videos (YouTube), posting to social media (Buffer). Save it with `npm run cirg:skills -- choose <jobs>` (`keywords`, `recipe`, `images`, `videos`, `full-videos`, `posts`). Then run `npm run cirg:doctor` and tell the user in plain words which of their skills are ready and which are not. Skills they did not choose show as "not set up"; that is fine. When a chosen skill is NOT READY the command exits with an error: expected, read the verdict. On a Mac with short or full videos chosen, the doctor asks for Homebrew's ffmpeg-full: ask first, then run `brew install ffmpeg-full` yourself (the `cirg-setup` skill, Step 4, has the wording).
+Ask which jobs the user does (clickable, more than one allowed): keyword research, recipe drafts, roundup drafts, images from photos, short videos, full videos (YouTube), posting to social media (Buffer). Save it with `npm run cirg:skills -- choose <jobs>` (`keywords`, `recipe`, `roundup`, `images`, `videos`, `full-videos`, `posts`). Then run `npm run cirg:doctor` and tell the user in plain words which of their skills are ready and which are not. Skills they did not choose show as "not set up"; that is fine. When a chosen skill is NOT READY the command exits with an error: expected, read the verdict. On a Mac with short or full videos chosen, the doctor asks for Homebrew's ffmpeg-full: ask first, then run `brew install ffmpeg-full` yourself (the `cirg-setup` skill, Step 4, has the wording).
 
-## Step 5. Connect the accounts
+## Step 5. Sign in and add keys
 
-Use the `cirg-setup` skill. It walks through only the accounts the chosen jobs use (Notion, Ahrefs, WordPress, ElevenLabs), one at a time.
+Right after the jobs are chosen, check every service they need and connect the ones that are not ready. Use the `cirg-setup` skill (its Step 3). It walks through only the services the chosen jobs use (Notion, Ahrefs, WordPress, ElevenLabs, Buffer), one service at a time.
+
+1. For each chosen job, run `npm run cirg:check <skill>` (for example `cirg-keyword-research`, `cirg-create-short-videos`, `cirg-schedule-posts`) and list the services that are not connected. A service no chosen job uses is not offered: an editor who only does recipe drafts is never asked to sign in to Buffer.
+2. Go through the list one service at a time. Say which service it is and why their job needs it, connect it, then re-check it (`npm run cirg:check <skill>` or `npm run cirg:doctor`) and say it is ready before you start the next one. A service the editor wants to do later is skipped, and named again at the end.
+3. A missing MCP sign-in (Buffer, Notion): explain it step by step. They open the agent's MCP menu (Claude Code: type `/mcp`; Cursor: Settings, MCP; Codex: `codex mcp login <name>` is run by you), pick the server, choose Authenticate or Connect, and click Allow in the browser. Re-check afterwards.
+4. A missing key (Ahrefs, ElevenLabs, WordPress, Notion secret): add it through the keys form below. Never ask for it in chat.
+5. Buffer's server works only in Claude Code, Codex and Cursor. If the editor's tool is another one, tell them that only Claude Code, Codex or Cursor can post, and that they can still do their other jobs here.
+
+The rest of this step has the details for each service.
 
 - For Notion, Claude Code, Cursor and Codex use Notion's own MCP sign-in (no secret): ask for the keywords table's link, save it with `npm run cirg:notion -- table <link>`, and have the user sign in once (the `cirg-setup` skill has the steps). Other agents: point the user to `guides/NOTION-SETUP.md` (create a connection and share the keywords table with it).
 - Secrets go only through the keys form (one platform, or all at once). The form sends nothing to the chat: the person types the keys, presses **Save**, and a local command writes `.env`. Use the first way your app supports, and go down only when one does not work:
@@ -115,6 +123,7 @@ Then show what the user can ask for next (only the lines for their jobs):
 
 - "do keyword research"
 - "draft a post for this recipe"
+- "make a recipe roundup about <theme>"
 - "make the images for this folder of photos"
 - "make the reel and story from this folder of raw videos"
 - "make the full video for this recipe" (the 2 to 3 minute YouTube video)

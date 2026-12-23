@@ -1,6 +1,6 @@
 // Turns a run plus the editor's decisions into result-file rows, and pushes approved keywords to Notion.
 import { OUTCOME } from './results.mjs';
-import { COLUMNS, RELATED_COLUMN, checkSchema, optionNames, relatedColumnProblem, joinRelated } from '../notion.mjs';
+import { COLUMNS, RELATED_COLUMN, checkSchema, optionNames, relatedColumnProblem, joinRelated, TREND_COLUMN, trendColumnProblem } from '../notion.mjs';
 import { normalizeKeyword, cleanIdeas, mergeRelated } from './rules.mjs';
 
 const day = (d) => d.toISOString().slice(0, 10);
@@ -35,9 +35,11 @@ export async function pushToNotion({ notion, databaseId, rows, now = new Date() 
   const problems = checkSchema(db);
   if (problems.length) throw new Error(`${problems.join(' ')} Ask the site admin to fix the table.`);
   const options = optionNames(db, COLUMNS.country[0]);
+  const hasTrend = !trendColumnProblem(db);
   const results = [];
   for (const r of rows) {
     const res = { keyword: r.keyword };
+    const trend = hasTrend && r.trendingMonth ? { rich_text: [text(r.trendingMonth)] } : null;
     try {
       const known = r.passing.map((p) => p.name).filter((n) => options.includes(n));
       const skipped = r.passing.map((p) => p.name).filter((n) => !options.includes(n));
@@ -50,15 +52,42 @@ export async function pushToNotion({ notion, databaseId, rows, now = new Date() 
           const line = `Previous values: KD ${existing.kd ?? '-'}, SV ${existing.sv ?? '-'}, Country ${existing.country.join(' + ') || '-'} (replaced ${day(now)}).`;
           props[COLUMNS.note[0]] = { rich_text: [...existing.noteRich, text((existing.note ? '\n' : '') + line)] };
         }
+        if (trend && existing.trend === '') props[TREND_COLUMN[0]] = trend;
         await notion.updatePage(existing.pageId, props);
         results.push({ ...res, result: 'Updated', skippedCountries: skipped });
       } else {
         props[COLUMNS.keyword[0]] = { title: [text(r.keyword)] };
+        if (trend) props[TREND_COLUMN[0]] = trend;
         await notion.createPage(databaseId, props);
         results.push({ ...res, result: 'Created', skippedCountries: skipped });
       }
     } catch (e) {
       results.push({ ...res, result: `Failed: ${e.message}. Run the Notion step again to retry.` });
+    }
+  }
+  return results;
+}
+
+// Keywords that failed the filter but may already have a Notion row.
+export const trendRows = (rows) => rows.filter((r) => r.result === 'notPassed' && r.trendingMonth);
+
+// Fills only the empty "Google Trend" cell of those rows. Never creates a row or touches another cell.
+export async function fillTrend({ notion, databaseId, rows }) {
+  const problem = trendColumnProblem(await notion.getDatabase(databaseId));
+  if (problem) throw new Error(`${problem} Ask the site admin to add it.`);
+  const results = [];
+  for (const r of trendRows(rows)) {
+    const res = { keyword: r.keyword };
+    try {
+      const [row] = await notion.findByKeyword(databaseId, r.keyword);
+      if (!row) results.push({ ...res, result: 'Not in Notion' });
+      else if (row.trend !== '') results.push({ ...res, result: row.trend ? 'Already filled' : 'Failed: the Google Trend cell was not read' });
+      else {
+        await notion.updatePage(row.pageId, { [TREND_COLUMN[0]]: { rich_text: [text(r.trendingMonth)] } });
+        results.push({ ...res, result: 'Filled' });
+      }
+    } catch (e) {
+      results.push({ ...res, result: `Failed: ${e.message}. Run it again to retry.` });
     }
   }
   return results;

@@ -35,7 +35,7 @@ A keyword is worth writing about when, in at least one of the five countries, **
 - **SV** (searches per month) is above 1000.
 - **KD** (how hard it is to rank, lower is easier) is below 30.
 
-The best keywords come first: USA first, then the biggest SV, then the lowest KD. The table also shows the **trending month**, which is the month with the most searches in the last year. It helps you plan when to publish.
+The best keywords come first: USA first, then the biggest SV, then the lowest KD. The table also shows the **trending month**, which is the month with the most US searches in the last year, for every keyword checked. It is also written into the Notion "Google Trend" column when the table has it. It helps you plan when to publish.
 
 ## Where your keyword research is
 

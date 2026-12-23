@@ -17,7 +17,10 @@ import { check } from '../src/commands/check.mjs';
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-vid-'));
 // The work-folder layout (ADR 0023): the cut plan in projects/<recipe>/videos/, versioned videos in output/<recipe>/videos/.
 const planPath = (cwd, slug) => path.join(cwd, 'projects', slug, 'videos', 'cut-plan.json');
-const videoPath = (cwd, slug, name, v = 1) => path.join(cwd, 'output', slug, 'videos', name, `v-${v}`, `${name}.mp4`);
+// The complete reel or story is <recipe>-<type>.mp4 and the one without sounds <recipe>-<type>-wo-sounds.mp4; the full video is the same pair.
+const videoDir = (cwd, slug, name, v = 1) => path.join(cwd, 'output', slug, 'videos', name, `v-${v}`);
+const videoPath = (cwd, slug, name, v = 1) => path.join(videoDir(cwd, slug, name, v), `${slug}-${name}.mp4`);
+const woPath = (cwd, slug, name, v = 1) => path.join(videoDir(cwd, slug, name, v), `${slug}-${name}-wo-sounds.mp4`);
 
 async function clip(file, { w = 320, h = 568, secs = 3, audio = false, madeAt = null, noise = false } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -155,6 +158,7 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
     { angle: 'top', file: 'a1.mp4', subject: 'food', start: 1, end: 3 },
     { angle: 'top', file: 'a1.mp4', subject: 'food', start: 0, end: 2 },
   ];
+  plan.outputs.reel.music = listMusic()[0];
   fs.writeFileSync(planFile, JSON.stringify(plan));
 
   const fr = await quiet(() => video({ args: ['frames', planFile], flags: {}, cwd }));
@@ -174,7 +178,8 @@ test('plan, frames and apply make a reel and a story from landscape and vertical
   const info = await probe(reel);
   assert.equal(info.width, 1080);
   assert.equal(info.height, 1920);
-  assert.equal(info.hasAudio, false); // clip sound is muted by default and this reel has no music
+  assert.equal(info.hasAudio, true);
+  assert.equal((await probe(woPath(cwd, 'garlic-bread', 'reel'))).hasAudio, false); // the clips carry their own sound, but it is muted unless a segment asks for it
   assert.ok(Math.abs(info.duration - 6) < 0.4, `duration ${info.duration}`);
 
   const fin = await quiet(() => video({ args: ['frames', planFile], flags: { rendered: true }, cwd }));
@@ -204,8 +209,10 @@ test('reel gets captions and music; story stays silent until it gets music', asy
   assert.equal(ap.code, 0, ap.out);
   const res = JSON.parse(ap.out)[0];
   assert.match(res.askUser, /No music yet on: story./);
+  assert.ok(!fs.existsSync(videoPath(cwd, 'r', 'story')), 'the complete story waits for its voice-over or music');
+  assert.ok(fs.existsSync(woPath(cwd, 'r', 'story')), 'the story without sounds never waits');
   const reel = await probe(videoPath(cwd, 'r', 'reel'));
-  const story = await probe(videoPath(cwd, 'r', 'story'));
+  const story = await probe(woPath(cwd, 'r', 'story'));
   const reelAssets = path.join(cwd, 'output/r/videos/reel/v-1/assets');
   assert.equal(JSON.parse(fs.readFileSync(path.join(reelAssets, 'captions.json'), 'utf8')).length, 3);
   assert.match(fs.readFileSync(path.join(reelAssets, 'subtitles.srt'), 'utf8'), /^1\n00:00:00,000 --> 00:00:02,000\nAir Fryer Garlic Bread\n/);
@@ -215,11 +222,14 @@ test('reel gets captions and music; story stays silent until it gets music', asy
   assert.ok(Math.abs(reel.duration - 5) < 0.3, `reel ${reel.duration}`);
   // plan with music on the story too: it gets a sound track from the music alone
   plan.outputs.story.music = listMusic()[1];
+  plan.outputs.story.voiceover = false; // the editor chose a story without a voice-over
   fs.writeFileSync(planFile, JSON.stringify(plan));
   const again = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'story' }, cwd }));
   assert.equal(again.code, 0, again.out);
-  assert.equal((await probe(videoPath(cwd, 'r', 'story', 2))).hasAudio, true);
-  assert.equal((await probe(videoPath(cwd, 'r', 'story', 1))).hasAudio, false, 'the first story is kept as v-1');
+  // The version that only held the story without sounds is completed in place: no second version.
+  assert.equal((await probe(videoPath(cwd, 'r', 'story'))).hasAudio, true);
+  assert.equal((await probe(woPath(cwd, 'r', 'story'))).hasAudio, false);
+  assert.ok(!fs.existsSync(videoDir(cwd, 'r', 'story', 2)));
   assert.ok(!fs.existsSync(videoPath(cwd, 'r', 'reel', 2)), 'the reel was not re-rendered');
 });
 
@@ -593,10 +603,11 @@ test('apply renders swipes, labels on a bowl rim and a clock icon', async () => 
     { start: 2.5, end: 4, style: 'label', text: 'Water', rim: { x: 540, y: 960, radius: 380, angle: 35 } },
     { start: 3, end: 4.2, style: 'clock' },
   ];
+  plan.outputs.reel.music = listMusic()[0];
   fs.writeFileSync(planFile, JSON.stringify(plan));
   const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel' }, cwd }));
   assert.equal(ap.code, 0, ap.out);
-  const reel = await probe(videoPath(cwd, 'r', 'reel'));
+  const reel = await probe(woPath(cwd, 'r', 'reel'));
   assert.ok(Math.abs(reel.duration - 6) < 0.2, `reel ${reel.duration}`);
   assert.equal(reel.hasAudio, false, 'clip sound stays muted without "sound": true');
   const srt = fs.readFileSync(path.join(cwd, 'output/r/videos/reel/v-1/assets/subtitles.srt'), 'utf8');
@@ -720,8 +731,11 @@ async function fullFixture() {
   await clip(path.join(cwd, 'footage/Pasta/top/t1.mp4'), { w: 640, h: 360, secs: 4 });
   await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
   const planFile = planPath(cwd, 'pasta');
-  return { cwd, planFile, plan: JSON.parse(fs.readFileSync(planFile, 'utf8')) };
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  plan.outputs.full.captions = [...CAPTION];
+  return { cwd, planFile, plan };
 }
+const CAPTION = [{ text: 'Mix.', start: 0, end: 1 }]; // a full video always has captions (test/full-captions.test.mjs)
 const seg = (angle, file, start, end, extra = {}) => ({ angle, file, subject: 'food', start, end, ...extra });
 const save = (f, p) => fs.writeFileSync(f, JSON.stringify(p));
 
@@ -736,6 +750,7 @@ test('apply --only=full renders 1920x1080 at 59.94fps with the clips\' sound at 
   const { cwd, planFile, plan } = await fullFixture();
   plan.outputs.reel.segments = [seg('side', 's1.mp4', 0, 2)];
   plan.outputs.reel.music = false;
+  plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 2), seg('top', 't1.mp4', 1, 3.5)];
   save(planFile, plan);
   const r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
@@ -743,7 +758,7 @@ test('apply --only=full renders 1920x1080 at 59.94fps with the clips\' sound at 
   const res = JSON.parse(r.out);
   assert.deepEqual(res[0].written.map((w) => w.output), ['full']);
   assert.ok(!fs.existsSync(path.join(cwd, 'output/pasta/videos/reel')), 'the reel is not rendered');
-  assert.ok(!res[0].askUser, 'no music question for the full video');
+  assert.ok(!res[0].askUser, 'no music question with music false');
   const file = videoPath(cwd, 'pasta', 'full');
   const info = await probe(file);
   assert.equal(info.width, 1920);
@@ -775,6 +790,8 @@ test('the reel and story still come out 1080x1920 at 30fps and 44.1 kHz, next to
   plan.outputs.reel.music = false;
   plan.outputs.story.segments = [seg('top', 't1.mp4', 0, 2)];
   plan.outputs.story.music = listMusic()[0];
+  plan.outputs.story.voiceover = false;
+  plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 2)];
   save(planFile, plan);
   const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
@@ -796,12 +813,14 @@ test('landscape clips fill the full frame: the default crop is the largest centr
 test('the plan check refuses a full video over 3:30, a swipe and a missing subject, and renders nothing', async () => {
   const { cwd, planFile, plan } = await fullFixture();
   const ok = seg('side', 's1.mp4', 0, 4);
+  plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = Array.from({ length: 53 }, () => ok); // 212s
   save(planFile, plan);
   let r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
   assert.equal(r.code, 1);
   assert.match(r.out, /full: total 212\.0s is over the 210s limit/);
   plan.outputs.full.maxSeconds = 999; // the plan cannot lift it
+  plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = [ok, seg('top', 't1.mp4', 0, 2, { transition: 'swipe' }), { angle: 'top', file: 't1.mp4', start: 0, end: 2 }];
   save(planFile, plan);
   r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
@@ -825,6 +844,7 @@ test('--only refuses unknown outputs and names full; the usage names it too', as
 
 test('whole-frame cutting at 59.94fps never makes the full video longer than its plan', async () => {
   const { cwd, planFile, plan } = await fullFixture();
+  plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 1.01), seg('top', 't1.mp4', 0.3, 1.31), seg('side', 's1.mp4', 1, 2.0155)];
   save(planFile, plan);
   const r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
@@ -839,7 +859,7 @@ test('the full video\'s clip sound is as low and even as a reel without music', 
   plan.outputs.reel.segments = [seg('side', 's1.mp4', 0, 3)];
   plan.outputs.reel.music = false;
   plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 3)];
-  plan.outputs.full.music = null; // no music question, and nothing is mixed in
+  plan.outputs.full.music = false; // the clip sound only: no music question, and nothing is mixed in
   save(planFile, plan);
   const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
   assert.equal(r.code, 0, r.out);
@@ -869,7 +889,9 @@ async function verticalFull(extra = {}) {
   await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
   const planFile = planPath(cwd, 'pasta');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = [seg('side', 'v1.mp4', 0, 2, extra)];
+  plan.outputs.full.captions = [...CAPTION];
   save(planFile, plan);
   const r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
   return { r, file: videoPath(cwd, 'pasta', 'full') };
@@ -911,11 +933,14 @@ async function wobbleFixture() {
   await clip(path.join(dir, 'b.mp4'), { w: 640, h: 360, secs: 3 });
   await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
   const planFile = planPath(cwd, 'pasta');
-  return { cwd, planFile, plan: JSON.parse(fs.readFileSync(planFile, 'utf8')) };
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  plan.outputs.full.captions = [...CAPTION];
+  return { cwd, planFile, plan };
 }
 
 test('full: a shaky shot is steadied and listed, a tripod shot is left, "steady": false keeps it as filmed', async () => {
   const { cwd, planFile, plan } = await wobbleFixture();
+  plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = [seg('side', 'a.mp4', 0.5, 2), seg('side', 'b.mp4', 0, 1.5)];
   save(planFile, plan);
   let ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
@@ -933,7 +958,9 @@ test('full: a shaky shot is steadied and listed, a tripod shot is left, "steady"
 
 test('full: parts are graded in the render, and frames --rendered makes a parts sheet timed at 59.94fps', async () => {
   const { cwd, planFile, plan } = await fullFixture();
+  plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 2), seg('top', 't1.mp4', 1, 3.5)];
+  plan.outputs.full.captions = [{ text: 'Mix.', start: 0, end: 4.4 }]; // on both parts' middle pictures: no picture of its own
   save(planFile, plan);
   const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
   assert.equal(ap.code, 0, ap.out);
@@ -955,18 +982,17 @@ test('full: a part is graded like the reel, at 1920x1080 and 59.94fps', () => {
 });
 
 // Review fixes for the full video.
-test('full: captions and sound effects are plan problems, not silently dropped', () => {
+test('full: sound effects are a plan problem, not silently dropped', () => {
   const plan = { clips: [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1920, height: 1080 }], outputs: { full: { segments: [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5 }], captions: [{ text: 'Step 1', start: 0, end: 2 }], sfx: [{ file: listSfx()[0], at: 1 }] } } };
   const problems = validatePlan(plan);
-  assert.ok(problems.some((p) => /full: .*no captions/.test(p)), problems.join('\n'));
   assert.ok(problems.some((p) => /full: .*no sound effects/.test(p)), problems.join('\n'));
-  plan.outputs.full.captions = [];
   plan.outputs.full.sfx = [];
   assert.deepEqual(validatePlan(plan), []);
 });
 
 test('full: an unknown clip and bad times stop the render and name the segment', async () => {
   const { cwd, planFile, plan } = await fullFixture();
+  plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = [seg('side', 'nope.mp4', 0, 2), seg('top', 't1.mp4', 3, 2)];
   save(planFile, plan);
   const r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
@@ -984,11 +1010,13 @@ async function joltFixture(w, h, name) {
   await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
   const planFile = planPath(cwd, 'r');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  plan.outputs.full.captions = [...CAPTION];
   return { cwd, planFile, plan, name };
 }
 
 test('full: apply warns when a cut jolts, as it does for the reel', async () => {
   const { cwd, planFile, plan } = await joltFixture(1280, 720);
+  plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = [
     { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 0, end: 1, crop: { left: 0, top: 0, width: 1216, height: 684 } },
     { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 1, end: 2, crop: { left: 60, top: 30, width: 1216, height: 684 } },
@@ -1004,6 +1032,7 @@ test('full: apply warns when a cut jolts, as it does for the reel', async () => 
 test('full: the jolt size for a vertical clip drawn whole is measured on screen, fitted by height', async () => {
   const { cwd, planFile, plan } = await joltFixture(360, 640);
   // Both parts are drawn whole between side bars: 1080px tall for 568 source pixels, so 30 source pixels are about 57px.
+  plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = [
     { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 0, end: 1, crop: { left: 0, top: 0, width: 320, height: 568 } },
     { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 1, end: 2, crop: { left: 30, top: 0, width: 320, height: 568 } },
@@ -1028,7 +1057,9 @@ test('full: a vertical clip drawn whole reports its shake at the size it is show
     await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
     const planFile = planPath(cwd, 'pasta');
     const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+    plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
     plan.outputs.full.segments = [seg('side', 'a.mp4', 0.5, 2)];
+    plan.outputs.full.captions = [...CAPTION];
     save(planFile, plan);
     const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
     assert.equal(ap.code, 0, ap.out);
@@ -1038,4 +1069,124 @@ test('full: a vertical clip drawn whole reports its shake at the size it is show
   const tall = await wob(360, 640); // fitted by height: 1080/640 = 1.69x, not 1920/360 = 5.3x
   assert.ok(wide && tall, 'both wobbles are steadied');
   assert.ok(tall.shakeBefore < wide.shakeBefore, `vertical ${tall.shakeBefore}px vs landscape ${wide.shakeBefore}px`);
+});
+
+// --- Short videos: the complete video and the video without sounds, one render, one version (#156) ---
+
+async function shortPlan(cwd, slug = 'toast') {
+  await clip(path.join(cwd, `footage/${slug}/top/a.mp4`), { secs: 4, audio: true });
+  await quiet(() => video({ args: ['plan', `footage/${slug}`], flags: {}, cwd }));
+  const planFile = planPath(cwd, slug);
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  const segs = [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 2 }];
+  plan.outputs.reel.segments = segs;
+  plan.outputs.story.segments = segs;
+  const save = () => fs.writeFileSync(planFile, JSON.stringify(plan));
+  return { plan, planFile, save };
+}
+
+test('one render writes the complete and the without-sounds video of each type into one version, with the agreed names', async () => {
+  const cwd = tmp();
+  const { plan, planFile, save } = await shortPlan(cwd);
+  plan.outputs.reel.music = listMusic()[0];
+  plan.outputs.story.music = listMusic()[1];
+  plan.outputs.story.voiceover = false;
+  save();
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  const res = JSON.parse(ap.out)[0];
+  for (const name of ['reel', 'story']) {
+    assert.deepEqual(fs.readdirSync(videoDir(cwd, 'toast', name, 1)).sort(), ['assets', `toast-${name}-wo-sounds.mp4`, `toast-${name}.mp4`]);
+    assert.ok(!fs.existsSync(videoDir(cwd, 'toast', name, 2)));
+    assert.equal((await probe(videoPath(cwd, 'toast', name))).hasAudio, true, `${name} complete has its music`);
+    const wo = await probe(woPath(cwd, 'toast', name));
+    assert.equal(wo.hasAudio, false, `${name} without sounds has no music (the clips' own sound is muted by default)`);
+    assert.equal(wo.width, 1080);
+    assert.equal(wo.height, 1920);
+  }
+  const reel = res.written.find((w) => w.output === 'reel');
+  assert.equal(reel.version, 'v-1');
+  assert.match(reel.file, /toast-reel\.mp4$/);
+  assert.match(reel.withoutSounds, /toast-reel-wo-sounds\.mp4$/);
+});
+
+test('the complete reel waits for music and the complete story for a voice-over, the one without sounds does not', async () => {
+  const cwd = tmp();
+  const { plan, planFile, save } = await shortPlan(cwd);
+  save();
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
+  const res = JSON.parse(ap.out)[0];
+  assert.equal(ap.code, 0, ap.out);
+  for (const name of ['reel', 'story']) {
+    assert.ok(!fs.existsSync(videoPath(cwd, 'toast', name)), `no complete ${name} yet`);
+    assert.ok(fs.existsSync(woPath(cwd, 'toast', name)), `${name} without sounds is made`);
+  }
+  assert.match(res.askUser, /No music yet on: reel/);
+  assert.match(res.askUser, /voice-over/);
+  assert.deepEqual(res.waiting.map((w) => w.output), ['reel', 'story']);
+  assert.deepEqual(res.written.map((w) => [w.output, w.file ?? null]), [['reel', null], ['story', null]]);
+  // The editor says "no music" on the reel on purpose: the complete reel is made, in the same version.
+  plan.outputs.reel.music = false;
+  save();
+  const again = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel' }, cwd }));
+  assert.equal(again.code, 0, again.out);
+  assert.ok(fs.existsSync(videoPath(cwd, 'toast', 'reel', 1)));
+  assert.ok(!fs.existsSync(videoDir(cwd, 'toast', 'reel', 2)), 'a version that only waited for audio is completed in place');
+  assert.ok(!fs.existsSync(videoPath(cwd, 'toast', 'story')));
+});
+
+test('a revision makes a new version with both videos; --in-place re-renders the newest version and leaves no failed one', async () => {
+  const cwd = tmp();
+  const { plan, planFile, save } = await shortPlan(cwd);
+  plan.outputs.reel.music = listMusic()[0];
+  save();
+  await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel' }, cwd }));
+  const first = fs.statSync(videoPath(cwd, 'toast', 'reel', 1)).mtimeMs;
+  // The editor asks for a change: v-2 holds both files again, v-1 is kept.
+  await new Promise((r) => setTimeout(r, 20));
+  const rev = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel' }, cwd }));
+  assert.equal(rev.code, 0, rev.out);
+  assert.deepEqual(fs.readdirSync(videoDir(cwd, 'toast', 'reel', 2)).sort(), ['assets', 'toast-reel-wo-sounds.mp4', 'toast-reel.mp4']);
+  assert.equal(fs.statSync(videoPath(cwd, 'toast', 'reel', 1)).mtimeMs, first);
+  // The agent's own check found a problem: fix it in place, no v-3.
+  const fix = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel', 'in-place': true }, cwd }));
+  assert.equal(fix.code, 0, fix.out);
+  assert.equal(JSON.parse(fix.out)[0].written[0].version, 'v-2');
+  assert.ok(!fs.existsSync(videoDir(cwd, 'toast', 'reel', 3)));
+  assert.ok(fs.statSync(videoPath(cwd, 'toast', 'reel', 2)).mtimeMs > first);
+  // A failed in-place render keeps the good files.
+  const bad = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  bad.outputs.story.voiceover = 'voiceover-missing.mp3';
+  fs.writeFileSync(planFile, JSON.stringify(bad));
+  const fail = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'story', 'in-place': true }, cwd }));
+  assert.equal(fail.code, 1);
+  assert.ok(!fs.existsSync(videoDir(cwd, 'toast', 'story', 1)), 'a failed render leaves no version');
+  assert.ok(fs.existsSync(videoPath(cwd, 'toast', 'reel', 2)));
+});
+
+test('--in-place without a version yet makes version one', async () => {
+  const cwd = tmp();
+  const { plan, planFile, save } = await shortPlan(cwd);
+  plan.outputs.reel.music = listMusic()[0];
+  save();
+  const r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'reel', 'in-place': true }, cwd }));
+  assert.equal(r.code, 0, r.out);
+  assert.ok(fs.existsSync(videoPath(cwd, 'toast', 'reel', 1)));
+});
+
+test('a story whose voice-over is a file is complete; the full video has the same pair of files', async () => {
+  const cwd = tmp();
+  const { plan, planFile, save } = await shortPlan(cwd);
+  const vo = await runFfmpeg(['-y', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=2', '-c:a', 'aac', path.join(cwd, 'footage/toast/voiceover.m4a')]);
+  assert.equal(vo.code, 0, vo.stderr);
+  plan.outputs.story.voiceover = 'voiceover.m4a';
+  plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
+  plan.outputs.full.segments = [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 2 }];
+  plan.outputs.full.captions = [{ text: 'Mix.', start: 0, end: 1 }];
+  save();
+  const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'story,full' }, cwd }));
+  assert.equal(ap.code, 0, ap.out);
+  assert.equal((await probe(videoPath(cwd, 'toast', 'story'))).hasAudio, true);
+  assert.equal((await probe(woPath(cwd, 'toast', 'story'))).hasAudio, false, 'the voice-over is not in the video without sounds');
+  assert.deepEqual(fs.readdirSync(videoDir(cwd, 'toast', 'full', 1)).sort(), ['assets', 'toast-full-wo-sounds.mp4', 'toast-full.mp4']);
 });
