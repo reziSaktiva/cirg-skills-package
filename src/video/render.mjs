@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { ownVersion } from '../release.mjs';
 import { loudness, probe, runFfmpeg } from './ffmpeg.mjs';
 import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, musicPath, SFX_DIR, OUTPUTS, SWIPE_SECONDS, keepsSound, rateOf, needsSideBars, screenScale } from './plan.mjs';
 import { renderCaption, renderClock } from './captions.mjs';
@@ -362,6 +364,11 @@ async function finishVideo({ plan, name, sourceRoot, tmp, seconds, joined, frame
   args.push('-t', String(seconds), '-movflags', '+faststart', outFile);
   const f = await runFfmpeg(args);
   if (f.code !== 0) throw new Error(`ffmpeg failed adding the logo, captions or sound to ${name}: ${tail(f)}`);
+  await checkFinished(outFile, name, frame);
+}
+
+/** A finished file that is too long or the wrong size is removed and refused. */
+async function checkFinished(outFile, name, frame) {
   const made = await probe(outFile);
   if (made.duration > OUTPUTS[name].maxSeconds + 0.02) {
     fs.rmSync(outFile, { force: true });
@@ -370,6 +377,43 @@ async function finishVideo({ plan, name, sourceRoot, tmp, seconds, joined, frame
   if (made.width !== frame.width || made.height !== frame.height) {
     fs.rmSync(outFile, { force: true });
     throw new Error(`${name} came out ${made.width}x${made.height}, not the planned ${frame.width}x${frame.height}.`);
+  }
+}
+
+/** The length of a video cut from `segs`, in seconds: whole frames of each part. */
+const joinedSeconds = (segs, frame) => Math.round((segs.reduce((t, s) => t + segmentFrames(s, frame), 0) / frame.fps) * 1000) / 1000;
+
+/**
+ * Everything the picture of an output is made from: its parts (not their sound), its captions, the footage files and
+ * this package's version. Two equal keys give the same picture, so it need not be rendered again.
+ */
+export function pictureKey(plan, name, sourceRoot) {
+  const o = plan.outputs[name];
+  const segments = o.segments.map(({ sound, ...s }) => s);
+  const footage = [...new Set(segments.map((s) => path.join(s.angle, s.file)))].map((f) => {
+    const { size, mtimeMs } = fs.statSync(path.join(sourceRoot, f));
+    return [f, size, mtimeMs, plan.clips.find((c) => path.join(c.angle, c.file) === f)];
+  });
+  return createHash('sha256').update(JSON.stringify([ownVersion(), name, segments, o.captions ?? [], footage])).digest('hex');
+}
+
+/**
+ * Writes the complete video from a picture already rendered (the video without sounds): only the sound is made and added,
+ * the picture is not encoded again. `segments`: the parts as they were cut (a shaky one may have moved).
+ */
+export async function addSound(plan, name, sourceRoot, pictureFile, outFile, { segments, workDir = null }) {
+  const frame = OUTPUTS[name];
+  const o = { ...plan.outputs[name], segments };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-video-'));
+  try {
+    const seconds = joinedSeconds(segments, frame);
+    const audio = await buildAudio({ ...plan, outputs: { ...plan.outputs, [name]: o } }, name, sourceRoot, tmp, seconds, workDir);
+    const sound = audio ? ['-i', audio, '-map', '0:v', '-map', '1:a', '-shortest'] : ['-map', '0:v'];
+    const r = await runFfmpeg(['-y', '-i', pictureFile, ...sound, '-c', 'copy', '-t', String(seconds), '-movflags', '+faststart', outFile]);
+    if (r.code !== 0) throw new Error(`ffmpeg failed adding the sound to ${name}: ${tail(r)}`);
+    await checkFinished(outFile, name, frame);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 }
 
@@ -417,7 +461,7 @@ export async function renderOutput(plan, name, sourceRoot, outFile, { clipsDir =
     const joined = path.join(tmp, 'joined.mp4');
     const r = await runFfmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', joined]);
     if (r.code !== 0) throw new Error(`ffmpeg failed joining ${name}: ${tail(r)}`);
-    const seconds = Math.round((segs.reduce((t, s) => t + segmentFrames(s, frame), 0) / frame.fps) * 1000) / 1000;
+    const seconds = joinedSeconds(segs, frame);
 
     // One picture, up to two sound tracks: the complete video, and the video without sounds (no music, no voice-over, no
     // sound effects; clip sound stays as the plan has it).

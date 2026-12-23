@@ -6,7 +6,7 @@ ADR 0034 gave each reel and story version a complete video and a video without s
 
 - A full-video version holds `<recipe>-full.mp4` (the complete video) and `<recipe>-full-wo-sounds.mp4`, instead of one `full.mp4`. Posting uses the complete video. A version that already holds `full.mp4` is still found and never rewritten.
 - The full video without sounds is completely silent: no music and no clip sound, even on a segment that says `sound: true`. Its captions and picture are those of the complete video, copied without encoding again when both are made together.
-- It never waits for music. Until the music is chosen it is the only file in the version; applying again completes the same `v-N`, which renders the picture again.
+- It never waits for music. Until the music is chosen it is the only file in the version; applying again completes the same `v-N` by adding the sound to this file's picture. The picture is rendered again only when its cuts, captions, footage or the package version changed (`assets/picture.json`).
 
 ## Considered Options
 

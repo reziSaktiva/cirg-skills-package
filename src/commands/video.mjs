@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildPlan, clock, completeBlocker, findFootageFolders, needsMusic, planDuration, recipeSlug, strayClipFolders, validatePlan, voiceoverName, musicPath, OWN_MUSIC_DIR, bundledMusic, musicChoices, MUSIC_LICENCE_WARNING, SFX_DIR, OUTPUTS } from '../video/plan.mjs';
 import { probe } from '../video/ffmpeg.mjs';
-import { clipSheet, partsSheet, renderOutput } from '../video/render.mjs';
+import { addSound, clipSheet, partsSheet, pictureKey, renderOutput } from '../video/render.mjs';
 import { shakeWarnings } from '../video/shake.mjs';
 import { STEADY } from '../video/steady.mjs';
 import { isWebsite } from '../video/captions.mjs';
@@ -16,6 +16,8 @@ import { FOOTAGE, PROJECTS, CUT_PLAN_FILE, dropVersion, latestVersion, newVersio
 // versioned: output/<recipe>/videos/<type>/v-N/ holds <recipe>-<type>.mp4 (the complete video) and <recipe>-<type>-wo-sounds.mp4
 // (no music, no voice-over) for each of reel, story and full, with what went into them in v-N/assets/.
 const PLAN_FILE = CUT_PLAN_FILE;
+// What the picture of a full-video version was made from, so choosing the music later only adds the sound.
+const PICTURE_FILE = 'picture.json';
 const usage = (what) => `Usage: cirg video ${what}`;
 const planDir = (cwd, recipe) => path.join(cwd, projectPath(recipe, 'videos'));
 const videoTypeDir = (cwd, recipe, name) => path.join(cwd, outputPath(recipe, 'videos', name));
@@ -157,6 +159,14 @@ function fullMusicAsk({ videoSeconds, tracks, licence }) {
   return `The full video has no music yet, so only the video without sounds is made, not the complete video (the music replaces the clips' own sound; a track is never looped). ${options} Then set "music" on outputs.full in the plan and apply again: the same version gets its complete video.`;
 }
 
+/** The record of the version's video without sounds, when its picture is still the one the plan asks for; else null. */
+function samePicture(dir, key, withoutSounds) {
+  const file = path.join(dir, 'assets', PICTURE_FILE);
+  if (!fs.existsSync(file) || !fs.existsSync(withoutSounds)) return null;
+  const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+  return record.key === key ? record : null;
+}
+
 async function applyOne(planFile, cwd, only, inPlace = false) {
   const p = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   const problems = validatePlan(p, only, cwd);
@@ -187,8 +197,20 @@ async function applyOne(planFile, cwd, only, inPlace = false) {
     // Rendered under a partial name and moved into place, so a failed render never damages the files already there.
     const partial = (f) => f && f.replace(/\.mp4$/, '.partial.mp4');
     try {
-      const made = await renderOutput(p, name, source, partial(complete), { clipsDir: path.join(dir, 'assets', 'clips'), fonts, withoutSoundsFile: partial(withoutSounds), workDir: cwd });
-      for (const f of [complete, withoutSounds]) if (f) fs.renameSync(partial(f), f);
+      // The full video's silent file is its picture: when nothing in the picture changed, only the sound is added to it.
+      const key = OUTPUTS[name].silentWithoutSounds ? pictureKey(p, name, source) : null;
+      const kept = key && complete ? samePicture(dir, key, withoutSounds) : null;
+      let made = kept;
+      if (kept) {
+        const segments = o.segments.map((s, i) => ({ ...s, start: kept.segments[i].start, end: kept.segments[i].end }));
+        made = { ...kept, segments };
+        await addSound(p, name, source, withoutSounds, partial(complete), { segments, workDir: cwd });
+        fs.renameSync(partial(complete), complete);
+      } else {
+        made = await renderOutput(p, name, source, partial(complete), { clipsDir: path.join(dir, 'assets', 'clips'), fonts, withoutSoundsFile: partial(withoutSounds), workDir: cwd });
+        fs.rmSync(path.join(dir, 'assets', PICTURE_FILE), { force: true });
+        for (const f of [complete, withoutSounds]) if (f) fs.renameSync(partial(f), f);
+      }
       // Recipe captions (the full video) have their own bundled font, whatever the team fonts.
       for (const c of OUTPUTS[name].recipeCaptions ? [] : o.captions ?? []) {
         const style = c.style ?? 'step';
@@ -199,10 +221,11 @@ async function applyOne(planFile, cwd, only, inPlace = false) {
       // The version keeps the plan as it was cut: a shaky segment may have moved to a steadier stretch of its clip.
       const cutPlan = { ...p, outputs: { ...p.outputs, [name]: { ...o, segments: made.segments } } };
       writeAssets(dir, cutPlan, name, source, cwd);
-      const shake = [
+      const shake = kept?.shake ?? [
         ...made.steadied.filter((s) => !s.steady).map((s) => `${name} segment ${s.segment} (${s.file}${s.subject ? `, ${s.subject}` : ''}): still shakes after steadying twice (shake ${s.after}, steady is ${STEADY.maxShake} or less). Use a stiller part of the clip or another shot.`),
         ...(await checkShake(cutPlan, name, source)),
       ];
+      if (key && !kept) fs.writeFileSync(path.join(dir, 'assets', PICTURE_FILE), JSON.stringify({ key, segments: made.segments, steadied: made.steadied, shake }, null, 2));
       const steadied = made.steadied.map((s) => ({ segment: s.segment, file: s.file, subject: s.subject, shakeBefore: s.before, shakeAfter: s.after, zoom: `${s.zoom}%`, steady: s.steady, ...(s.moved ? { movedTo: `${s.moved.to[0]}-${s.moved.to[1]}s (planned ${s.moved.from[0]}-${s.moved.from[1]}s)` } : {}), ...(s.rimLabels ? { rimLabels: true } : {}) }));
       if (blocker) waiting.push({ output: name, blocker });
       written.push({ output: name, version: path.basename(dir), ...(complete ? { file: unix(path.relative(cwd, complete)) } : {}), ...(withoutSounds ? { withoutSounds: unix(path.relative(cwd, withoutSounds)) } : {}), seconds: Math.round(planDuration(o.segments) * 10) / 10, captions: o.captions?.length ?? 0, music: o.music ?? null, ...(OUTPUTS[name].warnMusicLicence && o.music && bundledMusic(cwd).some((t) => t.file === o.music) ? { licence: MUSIC_LICENCE_WARNING } : {}), voiceover: o.voiceover ?? null, sfx: o.sfx?.length ?? 0, ...(steadied.length ? { steadied } : {}), ...(shake.length ? { shake } : {}) });

@@ -1,6 +1,6 @@
 # The team's published full videos
 
-Five published full videos (Air Fryer Meatballs, Air Fryer Chicken Drumsticks, Savory Shrimp Fried Rice, Chicken Florentine, Glazed Carrots) are the style reference. They run 2:00 to 2:49, 1920x1080 at 59.94 frames a second, with hard cuts only. The typical shot is 3 to 6 seconds; the longest is one continuous top take of up to 30 seconds. There are 20 to 40 shots in a video.
+Five published full videos (Air Fryer Meatballs, Air Fryer Chicken Drumsticks, Savory Shrimp Fried Rice, Chicken Florentine, Glazed Carrots) are the style reference. They run 2:00 to 2:49, 1920x1080 at 59.94 frames a second, with hard cuts only. The typical shot is 3 to 6 seconds. The prep is one top take of up to 30 seconds, jump-cut every 2 to 4 seconds, from one ingredient going in to the next. There are 20 to 40 shots in a video.
 
 ## Section order
 
@@ -8,7 +8,7 @@ Five published full videos (Air Fryer Meatballs, Air Fryer Chicken Drumsticks, S
 | --- | --- | --- | --- | --- |
 | 1 | Hero | 8 to 13s | Three or four close-ups of the finished dish; a fork or tongs touching it | side, close |
 | 2 | Preheat (when the recipe has one) | about 10s | A gloved finger sets the air fryer or oven; the display goes from the setting to the end of preheating | side, on the display |
-| 3 | Ingredients and prep | 25 to 60s | Ingredients go into the bowl or onto the board one by one; then mixing | top first, side for mixing |
+| 3 | Ingredients and prep | 25 to 60s | Ingredients go into the bowl or onto the board one by one, a jump cut to each; then mixing | top first, side for mixing |
 | 4 | Steps | 5 to 15s each | Each recipe step as one or a few real-speed shots | top and side, alternating |
 | 5 | Cook / wait | 15 to 30s | Basket or tray in, the time set, a cut to the last seconds of the countdown and "End"; the flip or toss; a doneness check | side, on the display and the basket |
 | 6 | Finish and plate | 10 to 20s | Out of the appliance, onto the plate, garnish | side and top |
@@ -16,7 +16,7 @@ Five published full videos (Air Fryer Meatballs, Air Fryer Chicken Drumsticks, S
 
 What sets it apart from the reel: every ingredient and step appears, shots run at real speed and show whole actions, waits are shown (never sped up), and the 16:9 picture is used uncropped.
 
-Ingredients usually go in during one top take, each after the other, so one shot covers several script rows. There is no separate ingredient line-up.
+Ingredients usually go in during one top take, each after the other, so one take covers several script rows; the still moments between two ingredients are cut out. There is no separate ingredient line-up.
 
 ## A sample script
 
