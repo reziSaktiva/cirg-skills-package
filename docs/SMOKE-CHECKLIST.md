@@ -1,6 +1,6 @@
 # Tier 1 smoke checklist (before each release to `main`)
 
-On the release PR, CI runs the unit tests and installs the release file into an empty folder, on Windows and macOS (`.github/workflows/test.yml`). It cannot open an agent, sign in to Notion, or call Ahrefs. This checklist covers that part by hand, on the Tier 1 agents (ADR 0024). Run it on `staging` just before merging `staging` into `main`. It takes about an hour.
+On the release PR, CI installs the release file into an empty folder and runs the doctor's tests, on Windows and macOS (`.github/workflows/test.yml`). It does not run the other tests: run `npm test` on `staging`, or the Full tests action. It cannot open an agent, sign in to Notion, or call Ahrefs. This checklist covers that part by hand, on the Tier 1 agents (ADR 0024). Run it on `staging` just before merging `staging` into `main`. It takes about an hour.
 
 ## Before you start
 
