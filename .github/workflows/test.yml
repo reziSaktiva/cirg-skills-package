@@ -1,16 +1,16 @@
 name: Test
 
 # Editors use Windows and macOS (fully supported) and sometimes Linux (best effort), ADR 0024.
-# `test`: the unit tests on Ubuntu on Node 20 (the oldest supported). They do not run on Windows or macOS in CI.
+# Runs only on a release PR (staging into main), and by hand with "Run workflow". PRs into staging get no CI.
 # `install`: the editors' real install path from a release file (ADR 0026) on Windows and macOS: npm pack, install the
 # file into an empty folder, run init, then check the skills, the cirg scripts, ffmpeg, sharp and the doctor
-# (scripts/ci-install-check.mjs).
+# (scripts/ci-install-check.mjs). Then the doctor's unit tests. The other unit tests are in full-test.yml, by hand only.
 # Skipped when a PR changes only files that are not in the package and that no test reads: ADRs and dev docs, research
 # notes, the repo's own README, CLAUDE.md and GLOSSARY.md. guides/, skills/ and templates/ ship, and test/dev-skills-sync reads
 # .agents, .claude and .cursor, so changes there still run.
 on:
   pull_request:
-    branches: [staging, main]
+    branches: [main]
     paths-ignore:
       - 'docs/**'
       - 'research_notes/**'
@@ -26,27 +26,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: test (${{ matrix.os }}, Node ${{ matrix.node }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-latest, node: 20 }
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node }}
-          cache: npm
-      # Macs use Homebrew's ffmpeg-full: the bundled Mac build and the plain Homebrew ffmpeg have no stabiliser or subtitles (ADR 0028).
-      - if: runner.os == 'macOS'
-        run: brew install ffmpeg-full
-      - run: npm ci
-      - run: npm test
-
   install:
+    if: github.event_name == 'workflow_dispatch' || (github.head_ref == 'staging' && github.event.pull_request.head.repo.full_name == github.repository)
     name: install from the release file (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -77,3 +58,7 @@ jobs:
           npx --no-install cirg init --agent claude,codex,cursor
       - name: Check the work folder
         run: node scripts/ci-install-check.mjs "$RUNNER_TEMP/work" claude,codex,cursor
+      - name: Doctor tests
+        run: |
+          npm ci
+          node --test --import ./scripts/tests-temp-dir.mjs test/doctor.test.mjs

@@ -124,7 +124,7 @@ async function frames({ args, flags, cwd }) {
         if (segs.length) {
           const partsFile = path.join(path.dirname(f), 'frames', `finished-${name}-${version}-parts.jpg`);
           entry.partsSheet = path.relative(cwd, partsFile);
-          const { parts, perRow } = await partsSheet(file, segs, partsFile, OUTPUTS[name], cut.captions ?? []);
+          const { parts, perRow } = await partsSheet(file, segs, partsFile, OUTPUTS[name], cut.captions ?? [], cut.title);
           Object.assign(entry, { parts, partsPerRow: perRow });
         }
         out.push(entry);

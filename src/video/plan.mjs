@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { audioSeconds, probe } from './ffmpeg.mjs';
-import { RECIPE_STYLE, recipeLines } from './wrap.mjs';
+import { CLOSING_SECONDS } from './closing.mjs';
+import { RECIPE_STYLE, TITLE_STYLE, recipeLines, recipeWidth, titleLine, titleLines, titleMissing } from './wrap.mjs';
 
 export const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|webm|avi)$/i;
 export const ANGLES = ['side', 'top'];
@@ -12,8 +13,9 @@ export const ANGLES = ['side', 'top'];
 // captions or checks a video reads the frame of the output it is making.
 const PORTRAIT = { width: 1080, height: 1920, fps: 30, sampleRate: 44100 };
 // The full video (ADR 0029, 0031): 16:9 at the footage's 59.94fps (`rate` is the exact fraction ffmpeg is given), 48 kHz sound, hard
-// cuts only, no logo, no voice-over or sound effects. It always has captions, the recipe's own words top-left (`recipeCaptions`,
-// drawn as RECIPE_STYLE in wrap.mjs). Its limit is 3:30; the 2 to 3 minute target is the skill's. Music replaces
+// cuts only, no voice-over or sound effects. Its logo is smaller and closer to the corner than the reel's (`logo`). It starts
+// with the opening scene (`openingScene`, ADR 0037): the plan's `title` in the title box (TITLE_STYLE in wrap.mjs) over the
+// first segment, and ends with the closing scene (`closingScene`, closing.mjs) over the last CLOSING_SECONDS. It always has captions, the recipe's own words top-left (`recipeCaptions`, drawn as RECIPE_STYLE in wrap.mjs). Its limit is 3:30; the 2 to 3 minute target is the skill's. Music replaces
 // the clips' own sound (`musicReplacesClips`), levelled to `musicLufs` (the team's examples sit at -8 to -12) and never looped;
 // without music (`music: false`) it keeps the clips' own sound, low and even. `musicMaxLufs` is the loudest the plan may ask for
 // (reel and story: -10).
@@ -21,8 +23,12 @@ const LANDSCAPE = { width: 1920, height: 1080, fps: 60000 / 1001, rate: '60000/1
 export const OUTPUTS = {
   reel: { ...PORTRAIT, maxSeconds: 100, clipSound: true },
   story: { ...PORTRAIT, maxSeconds: 30, clipSound: false },
-  full: { ...LANDSCAPE, maxSeconds: 210, clipSound: true, logo: false, hardCutsOnly: true, noVoiceover: true, noSfx: true, recipeCaptions: true, warnMusicLicence: true, musicReplacesClips: true, silentWithoutSounds: true, neverLoopMusic: true, musicLufs: -10, musicMaxLufs: -6, fadeOutSeconds: 2.5 },
+  full: { ...LANDSCAPE, maxSeconds: 210, clipSound: true, logo: { width: 226, right: 34, top: 22 }, openingScene: true, closingScene: true, hardCutsOnly: true, noVoiceover: true, noSfx: true, recipeCaptions: true, warnMusicLicence: true, musicReplacesClips: true, silentWithoutSounds: true, neverLoopMusic: true, musicLufs: -10, musicMaxLufs: -6, fadeOutSeconds: 2.5 },
 };
+/** Whole frames only, rounded down, so a part is never longer than planned and the joined video stays under its cap. */
+export const segmentFrames = (seg, frame = OUTPUTS.reel) => Math.max(1, Math.floor((seg.end - seg.start) * frame.fps + 1e-6));
+/** The length of a video cut from `segs`, in seconds: whole frames of each part. */
+export const joinedSeconds = (segs, frame) => Math.round((segs.reduce((t, s) => t + segmentFrames(s, frame), 0) / frame.fps) * 1000) / 1000;
 /** Whether a picture `area` (the part of `clip` shown) is drawn whole between side bars: a vertical clip in a landscape video, narrower than the frame. */
 export const needsSideBars = (area, clip, frame) => frame.width > frame.height && clip.height > clip.width && area.width / area.height < frame.width / frame.height - 0.01;
 /** How many pixels of the finished video one pixel of the shown area `area` covers: fitted by width, or by height when drawn whole between side bars. */
@@ -180,14 +186,57 @@ export async function buildPlan(folder, cwd, slug = recipeSlug(folder)) {
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
+/** The shortest first segment of a video with an opening scene, in seconds: time to read the title. */
+export const OPENING_SECONDS = 2;
+
+/**
+ * What stops the opening scene: no title or one too long for the box, a first segment too short to read it in, and a
+ * caption on screen with it.
+ */
+function openingSceneProblems(name, o) {
+  const problems = [];
+  if (typeof o.title !== 'string' || !o.title.trim()) problems.push(`${name}: the ${name} video needs a title (the recipe name, as approved in the script) for the box it opens with: add "title".`);
+  else {
+    const lines = titleLines(o.title.trim());
+    const missing = titleMissing(o.title.trim());
+    if (missing.length) problems.push(`${name}: the title font has no glyph for: ${missing.join(' ')}. Change that character in "title".`);
+    if (lines.length > TITLE_STYLE.maxLines) problems.push(`${name}: the title needs ${lines.length} lines, and the title box holds at most ${TITLE_STYLE.maxLines} lines. Show the editor a shorter title.`);
+    else if (lines.some((line) => titleLine(line).width > TITLE_STYLE.maxWidth)) problems.push(`${name}: a word of the title is too wide for the title box. Show the editor a different title.`);
+  }
+  const first = o.segments[0];
+  if (!num(first?.start) || !num(first?.end)) return problems; // the segment check names this
+  const cut = first.end - first.start;
+  if (cut < OPENING_SECONDS - 0.001) problems.push(`${name} segment 1: the title box is on screen for the first segment, so it must last at least ${OPENING_SECONDS}s (it lasts ${Math.round(cut * 100) / 100}s).`);
+  (o.captions ?? []).forEach((c, i) => {
+    if (num(c?.start) && c.start < cut - 0.01) problems.push(`${name} caption ${i + 1} ("${c.text}"): starts at ${c.start}s, while the title box is on screen over the first segment. It must start at ${Math.round(cut * 100) / 100}s or later.`);
+  });
+  return problems;
+}
+
+/**
+ * A video too short to hold the closing scene, or captions still on screen when it starts. The scene is timed from the end of
+ * the video as it will be joined.
+ */
+function closingSceneProblems(name, o) {
+  if (!o.segments.every((s) => num(s?.start) && num(s?.end))) return []; // the segment check names this
+  const seconds = joinedSeconds(o.segments, OUTPUTS[name]);
+  const latest = Math.floor((seconds - CLOSING_SECONDS) * 100 + 1e-6) / 100;
+  if (latest <= 0) return [`${name}: the video lasts ${Math.round(seconds * 100) / 100}s, and the closing scene takes the last ${CLOSING_SECONDS}s. Add segments to make it longer.`];
+  return (o.captions ?? []).flatMap((c, i) => (num(c?.end) && c.end > latest + 0.001
+    ? [`${name} caption ${i + 1} ("${c.text}"): ends at ${c.end}s, while the closing scene is on screen over the last ${CLOSING_SECONDS}s. It must end at ${latest}s or earlier.`]
+    : []));
+}
+
 /** What stops one full video caption: it takes only text, start and end, inside the video, on at most maxLines lines. */
 function recipeCaptionProblems(c, at, total) {
   if (typeof c?.text !== 'string' || !c.text.trim()) return [`${at}: text is empty.`];
   const problems = [];
   const extra = Object.keys(c).filter((k) => !['text', 'start', 'end'].includes(k));
   if (extra.length) problems.push(`${at}: a full video caption takes only text, start and end. Remove ${extra.map((k) => `"${k}"`).join(', ')}.`);
-  const lines = recipeLines(c.text).length;
-  if (lines > RECIPE_STYLE.maxLines) problems.push(`${at}: the text needs ${lines} lines, and a caption has at most ${RECIPE_STYLE.maxLines} lines. Split it into two captions or shorten it, and show the editor the new words.`);
+  const lines = recipeLines(c.text);
+  if (lines.length > RECIPE_STYLE.maxLines) problems.push(`${at}: the text needs ${lines.length} lines, and a caption has at most ${RECIPE_STYLE.maxLines} lines. Split it into two captions or shorten it, and show the editor the new words.`);
+  // Lines only break between words, so one very long word would run on into the logo.
+  if (lines.some((line) => recipeWidth(line) > RECIPE_STYLE.maxWidth)) problems.push(`${at}: a word is too wide for one line and would reach the logo. Break it up or change it, and show the editor the new words.`);
   if (!num(c.start) || !num(c.end) || c.start < 0 || c.end <= c.start) problems.push(`${at}: start and end must be numbers with 0 <= start < end.`);
   else if (c.end > total + 0.05) problems.push(`${at}: ends at ${c.end}s, after the video ends (${total.toFixed(1)}s).`);
   return problems;
@@ -236,6 +285,8 @@ export function validatePlan(plan, only = null, cwd = null) {
     });
     const max = OUTPUTS[name].maxSeconds; // the limit comes from the code, never from the plan file
     if (total > max + 0.05) problems.push(`${name}: total ${total.toFixed(1)}s is over the ${max}s limit.`);
+    if (OUTPUTS[name].openingScene && o.segments?.length) problems.push(...openingSceneProblems(name, o));
+    if (OUTPUTS[name].closingScene && o.segments?.length) problems.push(...closingSceneProblems(name, o));
     const recipe = OUTPUTS[name].recipeCaptions;
     if (recipe && o.segments?.length && !o.captions?.length) problems.push(`${name}: the ${name} video needs captions (the recipe's own words, from the approved script): add "captions", each with text, start and end.`);
     (o.captions ?? []).forEach((c, i) => {
