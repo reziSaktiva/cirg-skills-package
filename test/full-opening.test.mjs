@@ -16,6 +16,8 @@ const fullFile = (cwd) => path.join(versionDir(cwd), 'pasta-full.mp4');
 const silentFile = (cwd) => path.join(versionDir(cwd), 'pasta-full-wo-sounds.mp4');
 const seg = (start, end) => ({ angle: 'side', file: 's1.mp4', subject: 'food', start, end });
 const cap = (text, start, end) => ({ text, start, end });
+/** 13s more, the room for the closing scene (test/full-closing.test.mjs). */
+const TAIL = [seg(0, 4), seg(0, 4), seg(0, 4), seg(0, 1)];
 
 async function quiet(fn) {
   const log = console.log;
@@ -30,7 +32,7 @@ async function ffmpeg(args) {
   return r;
 }
 
-/** A full video of two shots (2.5s and 2s) with a title, and a caption on the second. */
+/** A full video of two shots (2.5s and 2s) and the closing scene's room, with a title, and a caption on the second shot. */
 async function fixture() {
   const cwd = tmp();
   const dir = path.join(cwd, 'footage/Pasta/side');
@@ -38,7 +40,7 @@ async function fixture() {
   await ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=c=0x404040:size=640x360:rate=30:duration=4', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', path.join(dir, 's1.mp4')]);
   await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
   const plan = JSON.parse(fs.readFileSync(planPath(cwd), 'utf8'));
-  Object.assign(plan.outputs.full, { music: false, title: 'Beef Stir Fry', segments: [seg(0, 2.5), seg(0, 2)], captions: [cap('Mix.', 2.5, 4)] });
+  Object.assign(plan.outputs.full, { music: false, title: 'Beef Stir Fry', segments: [seg(0, 2.5), seg(0, 2), ...TAIL], captions: [cap('Mix.', 2.5, 4)] });
   return { cwd, plan };
 }
 
@@ -167,13 +169,13 @@ test('the title box appears 0.25s in and goes at the first cut', async () => {
 
 test('the logo is top right in its measured size and place from the first frame to the last, and the video is no longer', async () => {
   const { cwd } = await shortName();
-  for (const n of [0, 150, 267]) {
+  for (const n of [0, 150, 1043]) {
     const mark = logo(await frame(fullFile(cwd), n));
     near(mark.left, 1660, 5, `left at frame ${n}`);
     near(mark.right, 1885, 5, `right at frame ${n}`);
     near(mark.top, 22, 5, `top at frame ${n}`);
   }
-  near((await probe(fullFile(cwd))).duration, 4.5, 0.1, 'duration');
+  near((await probe(fullFile(cwd))).duration, 17.42, 0.1, 'duration');
 });
 
 test('the video without sounds shows the same title box and logo', async () => {
@@ -199,7 +201,8 @@ test('the parts sheet shows the title box and names the title', async () => {
   const r = await quiet(() => video({ args: ['frames', planPath(cwd)], flags: { rendered: true }, cwd }));
   assert.equal(r.code, 0, r.out);
   const entry = JSON.parse(r.out)[0].clips.find((c) => /full/.test(c.clip));
-  assert.deepEqual(entry.parts.map((p) => p.title ?? null), ['Beef Stir Fry', null]);
+  assert.deepEqual(entry.parts.map((p) => p.title ?? null).slice(0, 2), ['Beef Stir Fry', null]);
+  assert.equal(entry.parts.filter((p) => p.title).length, 1);
   const { data } = await (await import('sharp')).default(path.join(cwd, entry.partsSheet)).extract({ left: 160, top: 108, width: 160, height: 54 }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const tile = [];
   for (let i = 0; i < data.length; i += 3) if (data[i] > 235 && data[i + 1] > 205 && data[i + 1] < 240 && data[i + 2] > 230) tile.push(i);

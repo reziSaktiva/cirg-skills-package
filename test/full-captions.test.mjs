@@ -9,13 +9,16 @@ import { recipeLines } from '../src/video/wrap.mjs';
 
 // Captions on the full video (ADR 0031, ticket 133), tested through `cirg video` on small generated clips. The clips are a
 // flat dark grey, so every white pixel left of the logo in the finished video is caption text. Every fixture opens with a 2s
-// shot under the title box (test/full-opening.test.mjs), so the captions start at 2s or later.
+// shot under the title box (test/full-opening.test.mjs), so the captions start at 2s or later, and ends with `TAIL`, the room
+// for the closing scene (test/full-closing.test.mjs), so they are over by then.
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-fc-'));
 const planPath = (cwd) => path.join(cwd, 'projects', 'pasta', 'videos', 'cut-plan.json');
 const versionDir = (cwd) => path.join(cwd, 'output', 'pasta', 'videos', 'full', 'v-1');
 const fullFile = (cwd) => path.join(versionDir(cwd), 'pasta-full.mp4');
 const seg = (start, end) => ({ angle: 'side', file: 's1.mp4', subject: 'food', start, end });
+/** 13s more: no caption may be on screen in the last 12s. */
+const TAIL = [seg(0, 4), seg(0, 4), seg(0, 4), seg(0, 1)];
 const cap = (text, start, end, extra = {}) => ({ text, start, end, ...extra });
 
 async function quiet(fn) {
@@ -40,7 +43,7 @@ async function fixture() {
   const plan = JSON.parse(fs.readFileSync(planPath(cwd), 'utf8'));
   plan.outputs.full.music = false;
   plan.outputs.full.title = 'Pasta';
-  plan.outputs.full.segments = [seg(0, 2), seg(0, 4)];
+  plan.outputs.full.segments = [seg(0, 2), seg(0, 4), ...TAIL];
   return { cwd, plan };
 }
 
@@ -143,12 +146,12 @@ test('a long caption wraps onto three lines 94px apart; one that needs a fourth 
 
 test('captions outside the video and reel caption fields are refused, and nothing is rendered', async () => {
   const { cwd, plan } = await fixture();
-  plan.outputs.full.captions = [cap('Mix.', -0.5, 1), cap('Bake.', 5, 6.6), cap('Serve.', 3, 4, { style: 'label', prefix: 'Add' }), cap(' ', 3, 4)];
+  plan.outputs.full.captions = [cap('Mix.', -0.5, 1), cap('Bake.', 5, 30), cap('Serve.', 3, 4, { style: 'label', prefix: 'Add' }), cap(' ', 3, 4)];
   const { code, res } = await apply(cwd, plan);
   assert.equal(code, 1);
   const problems = res.problems.join(' | ');
   assert.match(problems, /full caption 1: start and end/);
-  assert.match(problems, /full caption 2: ends at 6\.6s, after the video ends/);
+  assert.match(problems, /full caption 2: ends at 30s, after the video ends/);
   assert.match(problems, /full caption 3: .*only text, start and end.*"style", "prefix"/);
   assert.match(problems, /full caption 4: text is empty/);
   assert.ok(!fs.existsSync(path.join(cwd, 'output')), 'nothing is rendered');
@@ -161,7 +164,8 @@ test('frames --rendered shows every full caption on the parts sheet, also severa
   const entry = JSON.parse(r.out)[0].clips.find((c) => /full/.test(c.clip));
   assert.deepEqual(entry.parts.flatMap((p) => p.captions ?? []), ['1 cup flour.', '2 large eggs, lightly beaten.']);
   // Two captions inside the second segment: besides each segment's middle picture (the second falls between the two), one for each.
-  assert.deepEqual(entry.parts.map((p) => p.captions?.length ?? 0), [0, 1, 0, 1]);
+  assert.deepEqual(entry.parts.slice(0, 4).map((p) => p.captions?.length ?? 0), [0, 1, 0, 1]);
+  assert.ok(entry.parts.slice(4).every((p) => !p.captions), 'nothing after them');
   assert.equal(entry.partsPerRow, 4);
   const sheet = path.join(cwd, entry.partsSheet);
   const meta = await (await import('sharp')).default(sheet).metadata();
