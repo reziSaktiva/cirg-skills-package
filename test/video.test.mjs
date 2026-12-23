@@ -700,7 +700,7 @@ test('reel and story each carry the frame they always had', async () => {
 });
 
 test('cutting reads the frame of the output being made', async () => {
-  const { segmentFrames } = await import('../src/video/render.mjs');
+  const { segmentFrames } = await import('../src/video/plan.mjs');
   assert.deepEqual(resolveCrop(null, 1920, 1080, wide), { left: 0, top: 0, width: 1920, height: 1080 });
   assert.equal(segmentFrames({ start: 0, end: 2 }, wide), 50);
   assert.equal(segmentFrames({ start: 0, end: 2 }), 60);

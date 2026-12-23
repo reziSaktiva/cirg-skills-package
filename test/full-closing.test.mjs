@@ -1,36 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
+import { probe } from '../src/video/ffmpeg.mjs';
 import video from '../src/commands/video.mjs';
+import { tmp, planPath, versionDir, fullFile, silentFile, seg, quiet, ffmpeg, apply } from '../scripts/tests-full-video.mjs';
 import { CLOSING_DIR } from '../src/video/closing.mjs';
 
 // The full video's closing scene (ADR 0037, ticket 180), tested through `cirg video` on small generated clips. The clips are
 // a flat dark grey, so every white pixel left of the logo is the card, the social names or the website, and any darker
 // pixel is the picture under the website (or an outline).
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-fz-'));
-const planPath = (cwd) => path.join(cwd, 'projects', 'pasta', 'videos', 'cut-plan.json');
-const versionDir = (cwd) => path.join(cwd, 'output', 'pasta', 'videos', 'full', 'v-1');
-const fullFile = (cwd) => path.join(versionDir(cwd), 'pasta-full.mp4');
-const silentFile = (cwd) => path.join(versionDir(cwd), 'pasta-full-wo-sounds.mp4');
-const seg = (start, end) => ({ angle: 'side', file: 's1.mp4', subject: 'food', start, end });
 const cap = (text, start, end) => ({ text, start, end });
-
-async function quiet(fn) {
-  const log = console.log;
-  let out = '';
-  console.log = (s) => { out += s; };
-  try { return { code: await fn(), out }; } finally { console.log = log; }
-}
-
-async function ffmpeg(args) {
-  const r = await runFfmpeg(args);
-  assert.equal(r.code, 0, r.stderr);
-  return r;
-}
 
 /**
  * A full video of 895 frames at 59.94fps (14.93s): the closing scene starts 2.93s in. Its only caption is over before that.
@@ -45,12 +26,6 @@ async function fixture() {
   Object.assign(plan.outputs.full, { music: false, title: 'Beef Stir Fry', segments: [seg(0, 2), seg(0, 4), seg(0, 4), seg(0, 4), seg(0, 1)], captions: [cap('Mix.', 2, 2.9)] });
   return { cwd, plan };
 }
-
-const apply = async (cwd, plan, flags = {}) => {
-  fs.writeFileSync(planPath(cwd), JSON.stringify(plan));
-  const r = await quiet(() => video({ args: ['apply', planPath(cwd)], flags: { only: 'full', ...flags }, cwd }));
-  return { code: r.code, res: JSON.parse(r.out)[0] };
-};
 
 test('a caption that overlaps the last 12s is refused by name, with the time it must end by', async () => {
   const { cwd, plan } = await fixture();
@@ -197,7 +172,7 @@ test('changing only the music keeps the picture; a changed closing picture file 
     assert.equal(fs.statSync(part).mtimeMs, before, 'only the sound was added');
     const sharp = (await import('sharp')).default;
     await sharp({ create: { width: 288, height: 294, channels: 4, background: '#FF0000' } }).png().toFile(path.join(pictures, 'card.png'));
-    const { code, res } = await apply(cwd, plan, { 'in-place': true });
+    const { code, res } = await apply(cwd, plan, { only: 'full', 'in-place': true });
     assert.equal(code, 0, JSON.stringify(res));
     assert.notEqual(fs.statSync(part).mtimeMs, before);
     const again = await frame(silentFile(cwd), 266);
@@ -205,4 +180,15 @@ test('changing only the music keeps the picture; a changed closing picture file 
   } finally {
     delete process.env.CIRG_CLOSING_DIR;
   }
+});
+
+test('a video too short for the closing scene is refused with its length, never a negative time', async () => {
+  const { cwd, plan } = await fixture();
+  plan.outputs.full.segments = [seg(0, 2), seg(0, 4)];
+  const { code, res } = await apply(cwd, plan);
+  assert.equal(code, 1, JSON.stringify(res));
+  const problems = res.problems.join(' | ');
+  assert.match(problems, /full: the video lasts 5\.97s, and the closing scene takes the last 12s.*longer/);
+  assert.doesNotMatch(problems, /-\d|full caption/);
+  assert.ok(!fs.existsSync(path.join(cwd, 'output')), 'nothing is rendered');
 });

@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { audioSeconds, probe } from './ffmpeg.mjs';
-import { RECIPE_STYLE, TITLE_STYLE, recipeLines, recipeWidth, titleLine, titleLines } from './wrap.mjs';
+import { CLOSING_SECONDS } from './closing.mjs';
+import { RECIPE_STYLE, TITLE_STYLE, recipeLines, recipeWidth, titleLine, titleLines, titleMissing } from './wrap.mjs';
 
 export const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|webm|avi)$/i;
 export const ANGLES = ['side', 'top'];
@@ -197,8 +198,8 @@ function openingSceneProblems(name, o) {
   if (typeof o.title !== 'string' || !o.title.trim()) problems.push(`${name}: the ${name} video needs a title (the recipe name, as approved in the script) for the box it opens with: add "title".`);
   else {
     const lines = titleLines(o.title.trim());
-    const missing = titleLine(o.title.toUpperCase().replace(/\s+/g, ' ')).missing;
-    if (missing.length) problems.push(`${name}: the title font has no glyph for: ${[...new Set(missing)].join(' ')}. Change that character in "title".`);
+    const missing = titleMissing(o.title.trim());
+    if (missing.length) problems.push(`${name}: the title font has no glyph for: ${missing.join(' ')}. Change that character in "title".`);
     if (lines.length > TITLE_STYLE.maxLines) problems.push(`${name}: the title needs ${lines.length} lines, and the title box holds at most ${TITLE_STYLE.maxLines} lines. Show the editor a shorter title.`);
     else if (lines.some((line) => titleLine(line).width > TITLE_STYLE.maxWidth)) problems.push(`${name}: a word of the title is too wide for the title box. Show the editor a different title.`);
   }
@@ -212,13 +213,15 @@ function openingSceneProblems(name, o) {
   return problems;
 }
 
-/** How long before the end the closing scene starts, in seconds. No caption may be on screen in it. */
-export const CLOSING_SECONDS = 12;
-
-/** Captions still on screen when the closing scene starts. The scene is timed from the end of the video as it will be joined. */
+/**
+ * A video too short to hold the closing scene, or captions still on screen when it starts. The scene is timed from the end of
+ * the video as it will be joined.
+ */
 function closingSceneProblems(name, o) {
   if (!o.segments.every((s) => num(s?.start) && num(s?.end))) return []; // the segment check names this
-  const latest = Math.floor((joinedSeconds(o.segments, OUTPUTS[name]) - CLOSING_SECONDS) * 100 + 1e-6) / 100;
+  const seconds = joinedSeconds(o.segments, OUTPUTS[name]);
+  const latest = Math.floor((seconds - CLOSING_SECONDS) * 100 + 1e-6) / 100;
+  if (latest <= 0) return [`${name}: the video lasts ${Math.round(seconds * 100) / 100}s, and the closing scene takes the last ${CLOSING_SECONDS}s. Add segments to make it longer.`];
   return (o.captions ?? []).flatMap((c, i) => (num(c?.end) && c.end > latest + 0.001
     ? [`${name} caption ${i + 1} ("${c.text}"): ends at ${c.end}s, while the closing scene is on screen over the last ${CLOSING_SECONDS}s. It must end at ${latest}s or earlier.`]
     : []));

@@ -8,7 +8,7 @@ import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, 
 import { renderCaption, renderClock } from './captions.mjs';
 import { renderLogo } from './logo.mjs';
 import { renderTitle } from './title.mjs';
-import { closingAt, closingFiles, closingFilters, darkeningFilters, CLOSING } from './closing.mjs';
+import { closingAt, closingFiles, closingFilters, darkeningFilters, wholeBeforeEnd } from './closing.mjs';
 import { RECIPE_STYLE, TITLE_STYLE } from './wrap.mjs';
 import { STEADY, detectMotion, needsSteadying, shakeOf, steadiestStart, steadySettings, transformFilter } from './steady.mjs';
 
@@ -39,8 +39,6 @@ export function sideBarsFilter(frame) {
     `[sb_b]scale=${frame.width}:${frame.height}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos[sb_fg]`,
     `[sb_bg][sb_fg]overlay=(W-w)/2:(H-h)/2`].join(';');
 }
-
-export { segmentFrames };
 
 // The team's look, on every part: a little more contrast and colour and a light sharpen, so the food reads clearly.
 // The brightness part is automatic: gammaFor() lifts a dim part and tones down a bright one, within these bounds, so
@@ -539,11 +537,11 @@ export async function partsSheet(videoFile, segments, outFile, frame = OUTPUTS.r
     const at = Math.min(first - 1, Math.round(((c.start + c.end) / 2) * frame.fps));
     picks.push({ frame: at, subject: shots.find((s) => at >= s.from && at < s.to)?.subject ?? null });
   }
-  // A version with a title has the scenes: one with none was made before them.
-  const closes = frame.closingScene && Boolean(title);
-  if (closes) {
-    for (const part of Object.values(CLOSING)) {
-      const before = part.to ? (part.from + part.to) / 2 : 0.5;
+  // A version with a title was made with the scenes; one with none was made before them and has no closing scene to show.
+  const madeWithScenes = Boolean(title);
+  const showsClosing = frame.closingScene && madeWithScenes;
+  if (showsClosing) {
+    for (const before of wholeBeforeEnd()) {
       const at = Math.max(0, Math.min(first - 1, Math.round(first - before * frame.fps)));
       picks.push({ frame: at, subject: shots.find((s) => at >= s.from && at < s.to)?.subject ?? null });
     }
@@ -562,7 +560,7 @@ export async function partsSheet(videoFile, segments, outFile, frame = OUTPUTS.r
       const t = p.frame / frame.fps;
       const shown = captionsToRead.filter((c) => t >= c.start && t <= c.end).map((c) => c.text);
       const titled = frame.openingScene && title && t >= TITLE_STYLE.start && p.frame < shots[0].to;
-      const closing = closes ? closingAt(t, first / frame.fps)[0] : null;
+      const closing = showsClosing ? closingAt(t, first / frame.fps)[0] : null;
       return { tile, at: Math.round(t * 100) / 100, subject: p.subject, ...(titled ? { title } : {}), ...(closing ? { closing } : {}), ...(shown.length ? { captions: shown } : {}) };
     }),
   };

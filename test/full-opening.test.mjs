@@ -1,36 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
+import { probe } from '../src/video/ffmpeg.mjs';
 import video from '../src/commands/video.mjs';
+import { tmp, planPath, versionDir, fullFile, silentFile, seg, TAIL, quiet, ffmpeg, apply } from '../scripts/tests-full-video.mjs';
 
 // The full video's opening scene and logo (ADR 0037, ticket 179), tested through `cirg video` on small generated clips. The
 // clips are a flat dark grey, so every pink pixel is the title box and every bright or orange pixel is text or the logo.
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-fo-'));
-const planPath = (cwd) => path.join(cwd, 'projects', 'pasta', 'videos', 'cut-plan.json');
-const versionDir = (cwd) => path.join(cwd, 'output', 'pasta', 'videos', 'full', 'v-1');
-const fullFile = (cwd) => path.join(versionDir(cwd), 'pasta-full.mp4');
-const silentFile = (cwd) => path.join(versionDir(cwd), 'pasta-full-wo-sounds.mp4');
-const seg = (start, end) => ({ angle: 'side', file: 's1.mp4', subject: 'food', start, end });
 const cap = (text, start, end) => ({ text, start, end });
-/** 13s more, the room for the closing scene (test/full-closing.test.mjs). */
-const TAIL = [seg(0, 4), seg(0, 4), seg(0, 4), seg(0, 1)];
-
-async function quiet(fn) {
-  const log = console.log;
-  let out = '';
-  console.log = (s) => { out += s; };
-  try { return { code: await fn(), out }; } finally { console.log = log; }
-}
-
-async function ffmpeg(args) {
-  const r = await runFfmpeg(args);
-  assert.equal(r.code, 0, r.stderr);
-  return r;
-}
 
 /** A full video of two shots (2.5s and 2s) and the closing scene's room, with a title, and a caption on the second shot. */
 async function fixture() {
@@ -43,12 +22,6 @@ async function fixture() {
   Object.assign(plan.outputs.full, { music: false, title: 'Beef Stir Fry', segments: [seg(0, 2.5), seg(0, 2), ...TAIL], captions: [cap('Mix.', 2.5, 4)] });
   return { cwd, plan };
 }
-
-const apply = async (cwd, plan) => {
-  fs.writeFileSync(planPath(cwd), JSON.stringify(plan));
-  const r = await quiet(() => video({ args: ['apply', planPath(cwd)], flags: { only: 'full' }, cwd }));
-  return { code: r.code, res: JSON.parse(r.out)[0] };
-};
 
 /** Applies a plan that must be refused: the problems as one string, and nothing rendered. */
 async function refused(cwd, plan) {
@@ -245,4 +218,10 @@ test("the reel keeps its own logo where it was, and gets no title box", async ()
   near(mark.left, 784, 5, 'left');
   near(mark.right, 1013, 5, 'right');
   near(mark.top, 61, 5, 'top');
+});
+
+test('a title with a character the title font lacks is refused, naming it once', async () => {
+  const { cwd, plan } = await fixture();
+  plan.outputs.full.title = 'Beef 🥩 Stir 🥩 Fry';
+  assert.match(await refused(cwd, plan), /full: the title font has no glyph for: 🥩\. Change that character/u);
 });
