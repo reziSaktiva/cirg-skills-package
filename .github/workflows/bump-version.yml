@@ -14,7 +14,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
   pull-requests: write
 
 jobs:
@@ -57,5 +56,3 @@ jobs:
           git commit -am "chore: bump version to $NEXT"
           git push --force origin "$BRANCH"
           gh pr create --base staging --head "$BRANCH" --title "chore: bump version to $NEXT" --body "Version bump for the release PR #${{ github.event.pull_request.number }} (staging into main). Merge this into staging, then the release PR picks it up."
-          # Pushes and PRs made with GITHUB_TOKEN don't start other workflows, so run the tests on the new commit.
-          gh workflow run test.yml --ref "$BRANCH"

@@ -1,7 +1,8 @@
 name: Test
 
 # Editors use Windows and macOS (fully supported) and sometimes Linux (best effort), ADR 0024.
-# `test`: the unit tests on Ubuntu on Node 20 (the oldest supported). They do not run on Windows or macOS in CI.
+# Runs only on a release PR (staging into main), and by hand with "Run workflow". PRs into staging get no CI.
+# `test`: the unit tests on Windows and macOS on Node 24 (what setup installs).
 # `install`: the editors' real install path from a release file (ADR 0026) on Windows and macOS: npm pack, install the
 # file into an empty folder, run init, then check the skills, the cirg scripts, ffmpeg, sharp and the doctor
 # (scripts/ci-install-check.mjs).
@@ -10,7 +11,7 @@ name: Test
 # .agents, .claude and .cursor, so changes there still run.
 on:
   pull_request:
-    branches: [staging, main]
+    branches: [main]
     paths-ignore:
       - 'docs/**'
       - 'research_notes/**'
@@ -27,12 +28,15 @@ concurrency:
 
 jobs:
   test:
+    # Only the release PR, not another branch (or a fork's staging) aimed at main.
+    if: github.event_name == 'workflow_dispatch' || (github.head_ref == 'staging' && github.event.pull_request.head.repo.full_name == github.repository)
     name: test (${{ matrix.os }}, Node ${{ matrix.node }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, node: 20 }
+          - { os: windows-latest, node: 24 }
+          - { os: macos-latest, node: 24 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -47,6 +51,7 @@ jobs:
       - run: npm test
 
   install:
+    if: github.event_name == 'workflow_dispatch' || (github.head_ref == 'staging' && github.event.pull_request.head.repo.full_name == github.repository)
     name: install from the release file (${{ matrix.os }})
     strategy:
       fail-fast: false
