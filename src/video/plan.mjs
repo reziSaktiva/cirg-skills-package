@@ -14,7 +14,7 @@ const PORTRAIT = { width: 1080, height: 1920, fps: 30, sampleRate: 44100 };
 // The full video (ADR 0029, 0031): 16:9 at the footage's 59.94fps (`rate` is the exact fraction ffmpeg is given), 48 kHz sound, hard
 // cuts only, no voice-over or sound effects. Its logo is smaller and closer to the corner than the reel's (`logo`). It starts
 // with the opening scene (`openingScene`, ADR 0037): the plan's `title` in the title box (TITLE_STYLE in wrap.mjs) over the
-// first segment. It always has captions, the recipe's own words top-left (`recipeCaptions`, drawn as RECIPE_STYLE in wrap.mjs). Its limit is 3:30; the 2 to 3 minute target is the skill's. Music replaces
+// first segment, and ends with the closing scene (`closingScene`, closing.mjs) over the last CLOSING_SECONDS. It always has captions, the recipe's own words top-left (`recipeCaptions`, drawn as RECIPE_STYLE in wrap.mjs). Its limit is 3:30; the 2 to 3 minute target is the skill's. Music replaces
 // the clips' own sound (`musicReplacesClips`), levelled to `musicLufs` (the team's examples sit at -8 to -12) and never looped;
 // without music (`music: false`) it keeps the clips' own sound, low and even. `musicMaxLufs` is the loudest the plan may ask for
 // (reel and story: -10).
@@ -22,8 +22,12 @@ const LANDSCAPE = { width: 1920, height: 1080, fps: 60000 / 1001, rate: '60000/1
 export const OUTPUTS = {
   reel: { ...PORTRAIT, maxSeconds: 100, clipSound: true },
   story: { ...PORTRAIT, maxSeconds: 30, clipSound: false },
-  full: { ...LANDSCAPE, maxSeconds: 210, clipSound: true, logo: { width: 226, right: 34, top: 22 }, openingScene: true, hardCutsOnly: true, noVoiceover: true, noSfx: true, recipeCaptions: true, warnMusicLicence: true, musicReplacesClips: true, silentWithoutSounds: true, neverLoopMusic: true, musicLufs: -10, musicMaxLufs: -6, fadeOutSeconds: 2.5 },
+  full: { ...LANDSCAPE, maxSeconds: 210, clipSound: true, logo: { width: 226, right: 34, top: 22 }, openingScene: true, closingScene: true, hardCutsOnly: true, noVoiceover: true, noSfx: true, recipeCaptions: true, warnMusicLicence: true, musicReplacesClips: true, silentWithoutSounds: true, neverLoopMusic: true, musicLufs: -10, musicMaxLufs: -6, fadeOutSeconds: 2.5 },
 };
+/** Whole frames only, rounded down, so a part is never longer than planned and the joined video stays under its cap. */
+export const segmentFrames = (seg, frame = OUTPUTS.reel) => Math.max(1, Math.floor((seg.end - seg.start) * frame.fps + 1e-6));
+/** The length of a video cut from `segs`, in seconds: whole frames of each part. */
+export const joinedSeconds = (segs, frame) => Math.round((segs.reduce((t, s) => t + segmentFrames(s, frame), 0) / frame.fps) * 1000) / 1000;
 /** Whether a picture `area` (the part of `clip` shown) is drawn whole between side bars: a vertical clip in a landscape video, narrower than the frame. */
 export const needsSideBars = (area, clip, frame) => frame.width > frame.height && clip.height > clip.width && area.width / area.height < frame.width / frame.height - 0.01;
 /** How many pixels of the finished video one pixel of the shown area `area` covers: fitted by width, or by height when drawn whole between side bars. */
@@ -208,6 +212,18 @@ function openingSceneProblems(name, o) {
   return problems;
 }
 
+/** How long before the end the closing scene starts, in seconds. No caption may be on screen in it. */
+export const CLOSING_SECONDS = 12;
+
+/** Captions still on screen when the closing scene starts. The scene is timed from the end of the video as it will be joined. */
+function closingSceneProblems(name, o) {
+  if (!o.segments.every((s) => num(s?.start) && num(s?.end))) return []; // the segment check names this
+  const latest = Math.floor((joinedSeconds(o.segments, OUTPUTS[name]) - CLOSING_SECONDS) * 100 + 1e-6) / 100;
+  return (o.captions ?? []).flatMap((c, i) => (num(c?.end) && c.end > latest + 0.001
+    ? [`${name} caption ${i + 1} ("${c.text}"): ends at ${c.end}s, while the closing scene is on screen over the last ${CLOSING_SECONDS}s. It must end at ${latest}s or earlier.`]
+    : []));
+}
+
 /** What stops one full video caption: it takes only text, start and end, inside the video, on at most maxLines lines. */
 function recipeCaptionProblems(c, at, total) {
   if (typeof c?.text !== 'string' || !c.text.trim()) return [`${at}: text is empty.`];
@@ -267,6 +283,7 @@ export function validatePlan(plan, only = null, cwd = null) {
     const max = OUTPUTS[name].maxSeconds; // the limit comes from the code, never from the plan file
     if (total > max + 0.05) problems.push(`${name}: total ${total.toFixed(1)}s is over the ${max}s limit.`);
     if (OUTPUTS[name].openingScene && o.segments?.length) problems.push(...openingSceneProblems(name, o));
+    if (OUTPUTS[name].closingScene && o.segments?.length) problems.push(...closingSceneProblems(name, o));
     const recipe = OUTPUTS[name].recipeCaptions;
     if (recipe && o.segments?.length && !o.captions?.length) problems.push(`${name}: the ${name} video needs captions (the recipe's own words, from the approved script): add "captions", each with text, start and end.`);
     (o.captions ?? []).forEach((c, i) => {

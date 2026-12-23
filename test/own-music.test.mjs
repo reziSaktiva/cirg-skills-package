@@ -26,19 +26,20 @@ async function ffmpeg(args) {
 
 const track = (file, seconds) => ffmpeg(['-y', '-f', 'lavfi', '-i', `sine=frequency=1000:duration=${seconds}`, '-c:a', 'aac', file]);
 
-/** A 3s full video and a 2s reel, and the editor's track in music/ of the work folder. */
+/** A 17s full video and a 2s reel, and the editor's track in music/ of the work folder. */
 async function fixture(trackName = 'mine.m4a') {
   const cwd = tmp();
   fs.mkdirSync(path.join(cwd, 'footage/Pasta/side'), { recursive: true });
   await ffmpeg(['-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=30:duration=2', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', path.join(cwd, 'footage/Pasta/side/s1.mp4')]);
   await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
   fs.mkdirSync(path.join(cwd, 'music'));
-  await track(path.join(cwd, 'music', trackName), 4);
+  await track(path.join(cwd, 'music', trackName), 20);
   const plan = JSON.parse(fs.readFileSync(planPath(cwd), 'utf8'));
   const segments = [{ angle: 'side', file: 's1.mp4', subject: 'food', start: 0, end: 2 }];
   plan.outputs.reel.segments = segments;
   // The full video opens with 2s under its title box, so its caption needs a second shot.
-  plan.outputs.full.segments = [...segments, { ...segments[0], end: 1 }];
+  // The 14s after them are the room for the closing scene.
+  plan.outputs.full.segments = [...segments, { ...segments[0], end: 1 }, ...Array(7).fill(segments[0])];
   plan.outputs.full.title = 'Pasta';
   plan.outputs.full.captions = [{ text: 'Mix.', start: 2, end: 2.9 }];
   plan.outputs.full.music = plan.outputs.reel.music = trackName;
