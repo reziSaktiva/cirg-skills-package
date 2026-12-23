@@ -22,9 +22,17 @@ export const CLOSING_MOTION = { pop: 0.3, popFrom: 0.2, slide: 0.5, socialFade: 
 
 export const closingFile = (part) => path.join(closingDir(), CLOSING[part].file);
 export const closingFiles = () => Object.keys(CLOSING).map(closingFile);
+/** How long before the end the closing scene starts, in seconds: when its first part, the card, comes on. */
+export const CLOSING_SECONDS = CLOSING.card.from;
 
 /** The parts on screen `t` seconds into a video of `seconds`. */
 export const closingAt = (t, seconds) => Object.keys(CLOSING).filter((k) => t >= seconds - CLOSING[k].from - 1e-6 && (CLOSING[k].to === 0 || t < seconds - CLOSING[k].to));
+
+/**
+ * How long before the end each part is whole on screen, in seconds, for the parts sheet: the middle of its time, or near
+ * the end for a part that stays to the end (`to: 0`), when the picture under it has darkened.
+ */
+export const wholeBeforeEnd = () => Object.values(CLOSING).map(({ from, to }) => (to ? (from + to) / 2 : 0.5));
 
 const startOf = (seconds, before) => (seconds - before).toFixed(4);
 
@@ -51,7 +59,7 @@ export function closingFilters({ v, seconds, rate, addInput }) {
   const at = (before) => startOf(seconds, before);
   const { card, social, website } = CLOSING;
   const graph = [];
-  const picture = (part, seconds_) => addInput(['-loop', '1', '-framerate', rate, '-t', String(seconds_), '-i', closingFile(part)]);
+  const picture = (part, length) => addInput(['-loop', '1', '-framerate', rate, '-t', String(length), '-i', closingFile(part)]);
   const during = (p) => `enable='gte(t,${at(p.from)})*lt(t,${at(p.to)})'`;
 
   const cardLength = card.from - card.to;

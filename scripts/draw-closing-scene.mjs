@@ -9,8 +9,11 @@ import { CLOSING, CLOSING_DIR } from '../src/video/closing.mjs';
 
 const FONT = 'Khula';
 
+/** The font size at which `text` is `width` px wide. */
+const sizeFor = (text, weight, width) => (100 * width) / measureText({ family: FONT, weight, text, size: 100 });
+
 /** `text` with its left end at x (or centred on it), sized so that it is `width` px wide. */
-function words(text, { weight = 700, width, x, y, anchor = 'start', size = (100 * width) / measureText({ family: FONT, weight, text, size: 100 }) }) {
+function words(text, { weight = 700, width, x, y, anchor = 'start', size = sizeFor(text, weight, width) }) {
   return textPath({ family: FONT, weight, text, size, x, y, anchor }).d;
 }
 /** White words with a black outline: readable on light and on dark food. */
@@ -30,8 +33,9 @@ const share = '<path fill="#FFFFFF" d="M1 -13L17 0L1 12V5C-7 4 -12 7 -16 13C-16 
 function card() {
   const { left, top, width, height } = CLOSING.card;
   // The longest label sets the size of all four.
-  const size = (100 * 166) / measureText({ family: FONT, weight: 800, text: 'Get notified', size: 100 });
-  const cap = loadFont(FONT, 800).tables.os2.sCapHeight * (size / loadFont(FONT, 800).unitsPerEm);
+  const size = sizeFor('Get notified', 800, 166);
+  const font = loadFont(FONT, 800);
+  const cap = font.tables.os2.sCapHeight * (size / font.unitsPerEm);
   const rows = [['Like', '#3B89FB', thumb, 49], ['Subscribe', '#FB3C3E', play, 113], ['Get notified', '#FDA338', bell, 178], ['Share', '#222222', share, 244]];
   return `<rect x="${left}" y="${top}" width="${width}" height="${height}" rx="14" fill="#FFFFFF"/>` + rows.map(([text, color, icon, cy]) =>
     `<g transform="translate(${left + 46} ${top + cy})"><circle r="27" fill="${color}"/>${icon}</g>`

@@ -122,3 +122,5 @@ export function titleLine(text) {
 
 /** The title as drawn: in capitals, wrapped into its lines. */
 export const titleLines = (title) => title.toUpperCase().split('\n').flatMap((para) => balance((line) => titleLine(line).width, para, TITLE_STYLE.maxWidth));
+/** The characters of the title the title font has no glyph for, each once. */
+export const titleMissing = (title) => [...new Set(titleLines(title).flatMap((line) => titleLine(line).missing))];

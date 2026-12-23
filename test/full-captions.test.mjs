@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { runFfmpeg, probe } from '../src/video/ffmpeg.mjs';
+import { probe } from '../src/video/ffmpeg.mjs';
 import video from '../src/commands/video.mjs';
+import { tmp, planPath, fullFile, seg, TAIL, quiet, ffmpeg, apply } from '../scripts/tests-full-video.mjs';
 import { recipeLines } from '../src/video/wrap.mjs';
 
 // Captions on the full video (ADR 0031, ticket 133), tested through `cirg video` on small generated clips. The clips are a
@@ -12,27 +12,7 @@ import { recipeLines } from '../src/video/wrap.mjs';
 // shot under the title box (test/full-opening.test.mjs), so the captions start at 2s or later, and ends with `TAIL`, the room
 // for the closing scene (test/full-closing.test.mjs), so they are over by then.
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-fc-'));
-const planPath = (cwd) => path.join(cwd, 'projects', 'pasta', 'videos', 'cut-plan.json');
-const versionDir = (cwd) => path.join(cwd, 'output', 'pasta', 'videos', 'full', 'v-1');
-const fullFile = (cwd) => path.join(versionDir(cwd), 'pasta-full.mp4');
-const seg = (start, end) => ({ angle: 'side', file: 's1.mp4', subject: 'food', start, end });
-/** 13s more: no caption may be on screen in the last 12s. */
-const TAIL = [seg(0, 4), seg(0, 4), seg(0, 4), seg(0, 1)];
 const cap = (text, start, end, extra = {}) => ({ text, start, end, ...extra });
-
-async function quiet(fn) {
-  const log = console.log;
-  let out = '';
-  console.log = (s) => { out += s; };
-  try { return { code: await fn(), out }; } finally { console.log = log; }
-}
-
-async function ffmpeg(args) {
-  const r = await runFfmpeg(args);
-  assert.equal(r.code, 0, r.stderr);
-  return r;
-}
 
 async function fixture() {
   const cwd = tmp();
@@ -46,12 +26,6 @@ async function fixture() {
   plan.outputs.full.segments = [seg(0, 2), seg(0, 4), ...TAIL];
   return { cwd, plan };
 }
-
-const apply = async (cwd, plan) => {
-  fs.writeFileSync(planPath(cwd), JSON.stringify(plan));
-  const r = await quiet(() => video({ args: ['apply', planPath(cwd)], flags: { only: 'full' }, cwd }));
-  return { code: r.code, res: JSON.parse(r.out)[0] };
-};
 
 /** The white pixels of the frame at `at` seconds: how many, the box around them, and the brightest pixel top-left. The logo (from x 1660) is not counted. */
 async function white(file, at) {
