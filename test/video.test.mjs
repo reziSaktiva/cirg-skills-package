@@ -732,10 +732,11 @@ async function fullFixture() {
   await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
   const planFile = planPath(cwd, 'pasta');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  plan.outputs.full.title = 'Pasta';
   plan.outputs.full.captions = [...CAPTION];
   return { cwd, planFile, plan };
 }
-const CAPTION = [{ text: 'Mix.', start: 0, end: 1 }]; // a full video always has captions (test/full-captions.test.mjs)
+const CAPTION = [{ text: 'Mix.', start: 2, end: 3 }]; // a full video always has captions, after its first segment (test/full-captions.test.mjs)
 const seg = (angle, file, start, end, extra = {}) => ({ angle, file, subject: 'food', start, end, ...extra });
 const save = (f, p) => fs.writeFileSync(f, JSON.stringify(p));
 
@@ -792,7 +793,7 @@ test('the reel and story still come out 1080x1920 at 30fps and 44.1 kHz, next to
   plan.outputs.story.music = listMusic()[0];
   plan.outputs.story.voiceover = false;
   plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
-  plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 2)];
+  plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 2), seg('side', 's1.mp4', 0, 1)];
   save(planFile, plan);
   const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
   assert.equal(r.code, 0, r.out);
@@ -845,7 +846,7 @@ test('--only refuses unknown outputs and names full; the usage names it too', as
 test('whole-frame cutting at 59.94fps never makes the full video longer than its plan', async () => {
   const { cwd, planFile, plan } = await fullFixture();
   plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
-  plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 1.01), seg('top', 't1.mp4', 0.3, 1.31), seg('side', 's1.mp4', 1, 2.0155)];
+  plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 2.01), seg('top', 't1.mp4', 0.3, 1.31), seg('side', 's1.mp4', 1, 2.0155)];
   save(planFile, plan);
   const r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
   assert.equal(r.code, 0, r.out);
@@ -858,7 +859,8 @@ test('the full video\'s clip sound is as low and even as a reel without music', 
   const { cwd, planFile, plan } = await fullFixture();
   plan.outputs.reel.segments = [seg('side', 's1.mp4', 0, 3)];
   plan.outputs.reel.music = false;
-  plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 3)];
+  plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 3), seg('side', 's1.mp4', 0, 1)];
+  plan.outputs.full.captions = [{ text: 'Mix.', start: 3, end: 4 }];
   plan.outputs.full.music = false; // the clip sound only: no music question, and nothing is mixed in
   save(planFile, plan);
   const r = await quiet(() => video({ args: ['apply', planFile], flags: {}, cwd }));
@@ -874,7 +876,7 @@ test('the full video\'s clip sound is as low and even as a reel without music', 
 // Vertical clips in the full video: shown whole over blurred side bars, never a thin cropped strip.
 async function sharpness(file, x0, x1) {
   const raw = path.join(path.dirname(file), `px-${x0}.gray`);
-  const r = await runFfmpeg(['-y', '-ss', '0.5', '-i', file, '-frames:v', '1', '-vf', 'format=gray', '-f', 'rawvideo', raw]);
+  const r = await runFfmpeg(['-y', '-ss', '2.5', '-i', file, '-frames:v', '1', '-vf', 'format=gray', '-f', 'rawvideo', raw]);
   assert.equal(r.code, 0, r.stderr);
   const px = fs.readFileSync(raw);
   const W = 1920;
@@ -890,7 +892,8 @@ async function verticalFull(extra = {}) {
   const planFile = planPath(cwd, 'pasta');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
-  plan.outputs.full.segments = [seg('side', 'v1.mp4', 0, 2, extra)];
+  plan.outputs.full.segments = [seg('side', 'v1.mp4', 0, 2, extra), seg('side', 'v1.mp4', 0, 1, extra)];
+  plan.outputs.full.title = 'Pasta';
   plan.outputs.full.captions = [...CAPTION];
   save(planFile, plan);
   const r = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
@@ -934,6 +937,7 @@ async function wobbleFixture() {
   await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
   const planFile = planPath(cwd, 'pasta');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  plan.outputs.full.title = 'Pasta';
   plan.outputs.full.captions = [...CAPTION];
   return { cwd, planFile, plan };
 }
@@ -941,7 +945,7 @@ async function wobbleFixture() {
 test('full: a shaky shot is steadied and listed, a tripod shot is left, "steady": false keeps it as filmed', async () => {
   const { cwd, planFile, plan } = await wobbleFixture();
   plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
-  plan.outputs.full.segments = [seg('side', 'a.mp4', 0.5, 2), seg('side', 'b.mp4', 0, 1.5)];
+  plan.outputs.full.segments = [seg('side', 'a.mp4', 0.5, 2.5), seg('side', 'b.mp4', 0, 1.5)];
   save(planFile, plan);
   let ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
   assert.equal(ap.code, 0, ap.out);
@@ -960,7 +964,7 @@ test('full: parts are graded in the render, and frames --rendered makes a parts 
   const { cwd, planFile, plan } = await fullFixture();
   plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = [seg('side', 's1.mp4', 0, 2), seg('top', 't1.mp4', 1, 3.5)];
-  plan.outputs.full.captions = [{ text: 'Mix.', start: 0, end: 4.4 }]; // on both parts' middle pictures: no picture of its own
+  plan.outputs.full.captions = [{ text: 'Mix.', start: 2, end: 4.4 }]; // on the second part's middle picture: no picture of its own
   save(planFile, plan);
   const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
   assert.equal(ap.code, 0, ap.out);
@@ -983,7 +987,7 @@ test('full: a part is graded like the reel, at 1920x1080 and 59.94fps', () => {
 
 // Review fixes for the full video.
 test('full: sound effects are a plan problem, not silently dropped', () => {
-  const plan = { clips: [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1920, height: 1080 }], outputs: { full: { segments: [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 5 }], captions: [{ text: 'Step 1', start: 0, end: 2 }], sfx: [{ file: listSfx()[0], at: 1 }] } } };
+  const plan = { clips: [{ angle: 'top', file: 'a.mp4', duration: 10, width: 1920, height: 1080 }], outputs: { full: { segments: [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 2 }, { angle: 'top', file: 'a.mp4', subject: 'food', start: 2, end: 5 }], title: 'Pasta', captions: [{ text: 'Step 1', start: 2, end: 4 }], sfx: [{ file: listSfx()[0], at: 1 }] } } };
   const problems = validatePlan(plan);
   assert.ok(problems.some((p) => /full: .*no sound effects/.test(p)), problems.join('\n'));
   plan.outputs.full.sfx = [];
@@ -1010,6 +1014,7 @@ async function joltFixture(w, h, name) {
   await quiet(() => video({ args: ['plan', 'f/r'], flags: {}, cwd }));
   const planFile = planPath(cwd, 'r');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  plan.outputs.full.title = 'Pasta';
   plan.outputs.full.captions = [...CAPTION];
   return { cwd, planFile, plan, name };
 }
@@ -1018,8 +1023,8 @@ test('full: apply warns when a cut jolts, as it does for the reel', async () => 
   const { cwd, planFile, plan } = await joltFixture(1280, 720);
   plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = [
-    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 0, end: 1, crop: { left: 0, top: 0, width: 1216, height: 684 } },
-    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 1, end: 2, crop: { left: 60, top: 30, width: 1216, height: 684 } },
+    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 0, end: 2, crop: { left: 0, top: 0, width: 1216, height: 684 } },
+    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 2, end: 3, crop: { left: 60, top: 30, width: 1216, height: 684 } },
   ];
   save(planFile, plan);
   const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
@@ -1034,8 +1039,8 @@ test('full: the jolt size for a vertical clip drawn whole is measured on screen,
   // Both parts are drawn whole between side bars: 1080px tall for 568 source pixels, so 30 source pixels are about 57px.
   plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
   plan.outputs.full.segments = [
-    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 0, end: 1, crop: { left: 0, top: 0, width: 320, height: 568 } },
-    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 1, end: 2, crop: { left: 30, top: 0, width: 320, height: 568 } },
+    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 0, end: 2, crop: { left: 0, top: 0, width: 320, height: 568 } },
+    { angle: 'side', file: 'a.mp4', subject: 'pattern', start: 2, end: 3, crop: { left: 30, top: 0, width: 320, height: 568 } },
   ];
   save(planFile, plan);
   const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
@@ -1058,7 +1063,8 @@ test('full: a vertical clip drawn whole reports its shake at the size it is show
     const planFile = planPath(cwd, 'pasta');
     const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
     plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
-    plan.outputs.full.segments = [seg('side', 'a.mp4', 0.5, 2)];
+    plan.outputs.full.segments = [seg('side', 'a.mp4', 0.5, 2.5), seg('side', 'a.mp4', 0, 1)];
+    plan.outputs.full.title = 'Pasta';
     plan.outputs.full.captions = [...CAPTION];
     save(planFile, plan);
     const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'full' }, cwd }));
@@ -1181,8 +1187,9 @@ test('a story whose voice-over is a file is complete; the full video has the sam
   assert.equal(vo.code, 0, vo.stderr);
   plan.outputs.story.voiceover = 'voiceover.m4a';
   plan.outputs.full.music = false; // the clips' own sound: these tests are about the picture (music has its own tests, test/full-music.test.mjs)
-  plan.outputs.full.segments = [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 2 }];
-  plan.outputs.full.captions = [{ text: 'Mix.', start: 0, end: 1 }];
+  plan.outputs.full.segments = [{ angle: 'top', file: 'a.mp4', subject: 'food', start: 0, end: 2 }, { angle: 'top', file: 'a.mp4', subject: 'food', start: 2, end: 3 }];
+  plan.outputs.full.title = 'Toast';
+  plan.outputs.full.captions = [{ text: 'Mix.', start: 2, end: 3 }];
   save();
   const ap = await quiet(() => video({ args: ['apply', planFile], flags: { only: 'story,full' }, cwd }));
   assert.equal(ap.code, 0, ap.out);

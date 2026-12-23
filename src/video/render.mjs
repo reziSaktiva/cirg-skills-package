@@ -7,7 +7,8 @@ import { loudness, probe, runFfmpeg } from './ffmpeg.mjs';
 import { CLIP_SOUND_LUFS, DEFAULT_MUSIC_LUFS, VOICE_LUFS, VOICEOVER_MUSIC_LUFS, musicPath, SFX_DIR, OUTPUTS, SWIPE_SECONDS, keepsSound, rateOf, needsSideBars, screenScale } from './plan.mjs';
 import { renderCaption, renderClock } from './captions.mjs';
 import { renderLogo } from './logo.mjs';
-import { RECIPE_STYLE } from './wrap.mjs';
+import { renderTitle } from './title.mjs';
+import { RECIPE_STYLE, TITLE_STYLE } from './wrap.mjs';
 import { STEADY, detectMotion, needsSteadying, shakeOf, steadiestStart, steadySettings, transformFilter } from './steady.mjs';
 
 // The team's end card: the website starts this much larger and eases down to its size, as in their reel.
@@ -300,7 +301,7 @@ export async function buildAudio(plan, name, sourceRoot, tmp, seconds, workDir =
 }
 
 /**
- * Writes one finished file from the joined parts: draws the logo and captions, adds the sound track the output `o` asks for,
+ * Writes one finished file from the joined parts: draws the logo, the title box and the captions, adds the sound track the output `o` asks for,
  * and checks the result against the frame (length and size). `job`: { plan, name, sourceRoot, tmp, seconds, joined, frame }.
  */
 async function finishVideo({ plan, name, sourceRoot, tmp, seconds, joined, frame, fonts, workDir }, outFile, o) {
@@ -310,12 +311,19 @@ async function finishVideo({ plan, name, sourceRoot, tmp, seconds, joined, frame
   const graph = [];
   let v = '0:v';
   let inputs = 1;
-  if (frame.logo !== false) {
-    const logo = await renderLogo(frame);
-    fs.writeFileSync(path.join(tmp, 'logo.png'), logo.png);
-    args.push('-i', path.join(tmp, 'logo.png'));
-    graph.push(`[${v}][${inputs}:v]overlay=${logo.left}:${logo.top}[logo]`);
-    v = 'logo';
+  const logo = await renderLogo(frame);
+  fs.writeFileSync(path.join(tmp, 'logo.png'), logo.png);
+  args.push('-i', path.join(tmp, 'logo.png'));
+  graph.push(`[${v}][${inputs}:v]overlay=${logo.left}:${logo.top}[logo]`);
+  v = 'logo';
+  inputs++;
+  if (frame.openingScene) {
+    // The title box comes in shortly after the start and goes at the first cut, counted in frames so none of it is left over.
+    const title = await renderTitle(o.title, frame);
+    fs.writeFileSync(path.join(tmp, 'title.png'), title.png);
+    args.push('-i', path.join(tmp, 'title.png'));
+    graph.push(`[${v}][${inputs}:v]overlay=${title.left}:${title.top}:enable='gte(t,${TITLE_STYLE.start})*lt(n,${segmentFrames(o.segments[0], frame)})'[title]`);
+    v = 'title';
     inputs++;
   }
   for (const [i, c] of captions.entries()) {
@@ -357,9 +365,7 @@ async function finishVideo({ plan, name, sourceRoot, tmp, seconds, joined, frame
     inputs++;
   }
   if (audio) args.push('-i', audio);
-  // Nothing is drawn on the picture (no logo, no captions): the joined parts are used as they are.
-  if (graph.length) args.push('-filter_complex', graph.join(';'), '-map', `[${v}]`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', rateOf(frame));
-  else args.push('-map', '0:v', '-c:v', 'copy');
+  args.push('-filter_complex', graph.join(';'), '-map', `[${v}]`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', rateOf(frame));
   if (audio) args.push('-map', `${inputs}:a`, '-c:a', 'copy', '-shortest');
   args.push('-t', String(seconds), '-movflags', '+faststart', outFile);
   const f = await runFfmpeg(args);
@@ -384,8 +390,8 @@ async function checkFinished(outFile, name, frame) {
 const joinedSeconds = (segs, frame) => Math.round((segs.reduce((t, s) => t + segmentFrames(s, frame), 0) / frame.fps) * 1000) / 1000;
 
 /**
- * Everything the picture of an output is made from: its parts (not their sound), its captions, the footage files and
- * this package's version. Two equal keys give the same picture, so it need not be rendered again.
+ * Everything the picture of an output is made from: its parts (not their sound), its captions and title, the footage files
+ * and this package's version. Two equal keys give the same picture, so it need not be rendered again.
  */
 export function pictureKey(plan, name, sourceRoot) {
   const o = plan.outputs[name];
@@ -394,7 +400,7 @@ export function pictureKey(plan, name, sourceRoot) {
     const { size, mtimeMs } = fs.statSync(path.join(sourceRoot, f));
     return [f, size, mtimeMs, plan.clips.find((c) => path.join(c.angle, c.file) === f)];
   });
-  return createHash('sha256').update(JSON.stringify([ownVersion(), name, segments, o.captions ?? [], footage])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([ownVersion(), name, segments, o.captions ?? [], o.title ?? null, footage])).digest('hex');
 }
 
 /**
@@ -504,9 +510,10 @@ const fullyShown = (c, t) => t >= c.start + RECIPE_STYLE.fadeIn && t <= c.end - 
  * One picture from the middle of each segment of a finished video, 6 per row, so every part can be checked against its
  * subject (the normal sheet's picture every 2s skips the short ones). On the full video (`captions`: its captions) a
  * caption that none of these pictures shows gets a picture of its own, from its middle, and each picture names the
- * captions on it; its tiles are wider, 4 per row, so the words can be read. Returns { parts (in tile order), perRow }.
+ * captions on it; its tiles are wider, 4 per row, so the words can be read. With a `title`, the first segment's picture shows
+ * the title box (its middle is always inside the box's time) and names it. Returns { parts (in tile order), perRow }.
  */
-export async function partsSheet(videoFile, segments, outFile, frame = OUTPUTS.reel, captions = []) {
+export async function partsSheet(videoFile, segments, outFile, frame = OUTPUTS.reel, captions = [], title = null) {
   let first = 0;
   const shots = segments.map((s, i) => {
     const n = segmentFrames(s, frame);
@@ -535,7 +542,8 @@ export async function partsSheet(videoFile, segments, outFile, frame = OUTPUTS.r
     parts: parts.map((p, tile) => {
       const t = p.frame / frame.fps;
       const shown = captionsToRead.filter((c) => t >= c.start && t <= c.end).map((c) => c.text);
-      return { tile, at: Math.round(t * 100) / 100, subject: p.subject, ...(shown.length ? { captions: shown } : {}) };
+      const titled = frame.openingScene && title && t >= TITLE_STYLE.start && p.frame < shots[0].to;
+      return { tile, at: Math.round(t * 100) / 100, subject: p.subject, ...(titled ? { title } : {}), ...(shown.length ? { captions: shown } : {}) };
     }),
   };
 }
