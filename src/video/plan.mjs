@@ -72,7 +72,14 @@ export const RIM_MARGIN = 200;
 /** Seconds a clock icon (the team's time-skip mark over a wait) may stay on screen. */
 export const CLOCK_SECONDS = { min: 0.5, max: 3 };
 
-export const listMusic = () => (fs.existsSync(musicDir()) ? fs.readdirSync(musicDir()).filter((f) => MUSIC_EXT.test(f)).sort(natural) : []);
+/** The editor's own tracks: music/ in the work folder, outside the package, so an update never removes them. */
+export const OWN_MUSIC_DIR = 'music';
+const tracksIn = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => MUSIC_EXT.test(f)) : []);
+const isOwn = (cwd, file) => cwd != null && tracksIn(path.join(cwd, OWN_MUSIC_DIR)).includes(file);
+/** Every track a plan may name: the music folder's and, with a work folder `cwd`, the editor's own. */
+export const listMusic = (cwd = null) => [...new Set([...tracksIn(musicDir()), ...(cwd == null ? [] : tracksIn(path.join(cwd, OWN_MUSIC_DIR)))])].sort(natural);
+/** The file a track name stands for. The editor's own track wins over a bundled one of the same name. */
+export const musicPath = (cwd, file) => path.join(isOwn(cwd, file) ? path.join(cwd, OWN_MUSIC_DIR) : musicDir(), file);
 
 /** The licence warning for the bundled tracks: nobody has recorded whether their licence covers YouTube (ADR 0031). Passed on word for word. */
 export const MUSIC_LICENCE_WARNING = "The bundled tracks' licence for YouTube is not recorded. Check it before publishing.";
@@ -81,11 +88,11 @@ export const MUSIC_LICENCE_WARNING = "The bundled tracks' licence for YouTube is
  * The tracks the music folder's README table lists, in table order: `{ file, title, note }` (`note`: season notes such as
  * "Christmas / winter only"). These are the bundled tracks; any other track in the folder is one the editor added.
  */
-export function bundledMusic() {
+export function bundledMusic(cwd = null) {
   const readme = path.join(musicDir(), 'README.md');
   if (!fs.existsSync(readme)) return [];
   const rows = [...fs.readFileSync(readme, 'utf8').matchAll(/^\|\s*`([^`|]+)`\s*\|([^|]*)\|[^|]*\|([^|]*)\|\s*$/gm)];
-  return rows.map((m) => ({ file: m[1], title: m[2].trim(), note: m[3].trim() })).filter((t) => listMusic().includes(t.file));
+  return rows.map((m) => ({ file: m[1], title: m[2].trim(), note: m[3].trim() })).filter((t) => listMusic().includes(t.file) && !isOwn(cwd, t.file));
 }
 /** Seconds as m:ss. */
 export const clock = (seconds) => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, '0')}`;
@@ -95,8 +102,8 @@ export const coversVideo = (trackSeconds, videoSeconds) => trackSeconds != null 
  * The music question for a full video of `videoSeconds`: the bundled tracks at least that long, each with its length and
  * season note (the agent offers up to three in season), and the licence warning. `tracks` is empty when none is long enough.
  */
-export function musicChoices(videoSeconds) {
-  const tracks = bundledMusic()
+export function musicChoices(videoSeconds, cwd = null) {
+  const tracks = bundledMusic(cwd)
     .map((t) => ({ ...t, seconds: audioSeconds(path.join(musicDir(), t.file)) }))
     .filter((t) => coversVideo(t.seconds, videoSeconds))
     .map((t) => ({ file: t.file, title: t.title, length: clock(t.seconds), seconds: t.seconds, note: t.note }));
@@ -187,7 +194,7 @@ function recipeCaptionProblems(c, at, total) {
 }
 
 /** Problems that stop a render, as plain sentences. `only` limits which outputs are checked. */
-export function validatePlan(plan, only = null) {
+export function validatePlan(plan, only = null, cwd = null) {
   const problems = [];
   if (!plan.outputs || typeof plan.outputs !== 'object') return ['The plan has no outputs section (reel, story and full with their segments). Put it back or plan again with --force.'];
   for (const [name, o] of Object.entries(plan.outputs)) {
@@ -272,10 +279,10 @@ export function validatePlan(plan, only = null) {
       if (name === 'story') problems.push(`${name}: music false (no music, the clips' own sound instead) is only for the reel and the full video. Leave music out or null for no music.`);
     } else if (o.music !== undefined && o.music !== null) {
       const max = frame.musicMaxLufs ?? -10;
-      if (typeof o.music !== 'string' || !listMusic().includes(o.music)) problems.push(`${name}: music "${o.music}" is not in skills/cirg-create-short-videos/assets/music/. See the README there for the list.`);
+      if (typeof o.music !== 'string' || !listMusic(cwd).includes(o.music)) problems.push(`${name}: music "${o.music}" is not in ${OWN_MUSIC_DIR}/ in the work folder (the editor's own tracks) or among the bundled tracks (skills/cirg-create-short-videos/assets/music/README.md).`);
       else if (frame.neverLoopMusic && total > 0) {
         // A track is never looped under the full video: a hard loop seam under minutes of video is audible (ADR 0031).
-        const length = audioSeconds(path.join(musicDir(), o.music));
+        const length = audioSeconds(musicPath(cwd, o.music));
         if (length == null) problems.push(`${name}: music "${o.music}" could not be read, so its length is unknown. Use another track.`);
         else if (!coversVideo(length, total)) problems.push(`${name}: music "${o.music}" is ${length.toFixed(1)}s, shorter than the video (${total.toFixed(1)}s). A track is never looped under the ${name} video: pick a longer track or shorten the video.`);
       }
