@@ -262,6 +262,51 @@ test('choosing the music later completes the same version; a version with an old
   assert.equal(next.res.written[0].version, 'v-2', 'an old finished version is never overwritten');
 });
 
+/** A checksum of the picture's packets: equal only when the picture was not encoded again. */
+async function pictureSum(file) {
+  const out = path.join(tmp(), 'picture.md5');
+  await ffmpeg(['-i', file, '-map', '0:v', '-c', 'copy', '-f', 'md5', out]);
+  return fs.readFileSync(out, 'utf8');
+}
+const made = (file) => fs.statSync(file).mtimeMs;
+const cutParts = (cwd) => path.join(path.dirname(fullFile(cwd)), 'assets', 'clips', 'part-001.mp4');
+
+test('choosing the music later adds it to the picture already rendered: no clip is cut again', async () => {
+  const music = await musicFolder();
+  const { cwd, plan } = await fixture();
+  const first = await withMusicFolder(music, () => apply(cwd, plan));
+  const before = [made(silentFile(cwd)), made(cutParts(cwd))];
+  plan.outputs.full.music = 'long-a.m4a';
+  const { code, res } = await withMusicFolder(music, () => apply(cwd, plan));
+  assert.equal(code, 0, JSON.stringify(res));
+  assert.deepEqual([made(silentFile(cwd)), made(cutParts(cwd))], before, 'neither the silent video nor the parts are made again');
+  assert.match(res.written[0].withoutSounds, /pasta-full-wo-sounds\.mp4$/);
+  assert.equal(res.written[0].seconds, first.res.written[0].seconds);
+  assert.equal(await pictureSum(fullFile(cwd)), await pictureSum(silentFile(cwd)));
+  const info = await probe(fullFile(cwd));
+  assert.ok(info.hasAudio && info.duration > 7.9 && info.duration < 8.1, `duration ${info.duration}`);
+});
+
+test('a picture changed between the two applies is rendered again', async () => {
+  const music = await musicFolder();
+  for (const change of [
+    (plan) => { plan.outputs.full.captions[0].text = 'Stir.'; },
+    (plan) => { plan.outputs.full.segments[1].start = 0.5; },
+    (plan, cwd) => fs.utimesSync(path.join(cwd, 'footage/Pasta/side/s1.mp4'), new Date(), new Date(Date.now() + 5000)),
+    (plan, cwd) => fs.utimesSync(silentFile(cwd), new Date(), new Date(Date.now() + 5000)), // saved over by the editor
+    (plan, cwd) => fs.writeFileSync(path.join(path.dirname(fullFile(cwd)), 'assets', 'picture.json'), '{"key":'), // cut off
+  ]) {
+    const { cwd, plan } = await fixture();
+    await withMusicFolder(music, () => apply(cwd, plan));
+    const before = made(cutParts(cwd));
+    change(plan, cwd);
+    plan.outputs.full.music = 'long-a.m4a';
+    const { code, res } = await withMusicFolder(music, () => apply(cwd, plan));
+    assert.equal(code, 0, JSON.stringify(res));
+    assert.notEqual(made(cutParts(cwd)), before, String(change));
+  }
+});
+
 test('a peaky track still comes out at about -10 LUFS on the full video, under full scale', async () => {
   const music = await musicFolder();
   // A quiet tone with short loud clicks: there is little room between its loudness and its peaks.
