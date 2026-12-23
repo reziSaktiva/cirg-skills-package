@@ -58,8 +58,9 @@ async function fixture({ secs = 8 } = {}) {
   }
   await quiet(() => video({ args: ['plan', 'footage/Pasta'], flags: {}, cwd }));
   const plan = JSON.parse(fs.readFileSync(planPath(cwd), 'utf8'));
-  plan.outputs.full.segments = secs === 8 ? [seg('side', 's1.mp4', 0, 4), seg('top', 't1.mp4', 0, 4)] : [seg('side', 's1.mp4', 0, secs)];
-  plan.outputs.full.captions = [{ text: 'Mix.', start: 0, end: 1 }]; // a full video always has captions
+  plan.outputs.full.title = 'Pasta';
+  plan.outputs.full.segments = secs === 8 ? [seg('side', 's1.mp4', 0, 4), seg('top', 't1.mp4', 0, 4)] : [seg('side', 's1.mp4', 0, 2), seg('side', 's1.mp4', 2, secs)];
+  plan.outputs.full.captions = [{ text: 'Mix.', start: secs / 2, end: secs / 2 + 1 }]; // a full video always has captions, after its first segment
   return { cwd, plan };
 }
 
