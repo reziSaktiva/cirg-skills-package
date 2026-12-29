@@ -8,7 +8,7 @@ import { draftFile, placementFile, previewPageFile, previewSnapshotFile, unix } 
 import { articleSlug } from '../posts/live-article.mjs';
 import { readRecord, writeRecord } from '../wp/record.mjs';
 import { EVERY_STATUS, editLink, restClient } from '../wp/rest.mjs';
-import { findSpots } from '../wp/spots.mjs';
+import { findImageBlock, findSpots } from '../wp/spots.mjs';
 import { PURPOSE_NAMES, ROLE_NAMES } from './roles.mjs';
 
 const FEATURED_PLACE = 'Featured image and recipe card photo';
@@ -82,6 +82,8 @@ function addCardPhoto(html, figure) {
   const at = card.index + card[0].length;
   return `${html.slice(0, at)}\n${figure}${html.slice(at)}`;
 }
+
+export const goneWarning = (role) => `The ${PURPOSE_NAMES[role]} image in the article was removed or swapped on WordPress, so it is left alone.`;
 
 const list = (title, names) => `<h3>${title}</h3>\n${names.length ? `<ul>\n${names.map((n) => `<li>${escape(n)}</li>`).join('\n')}\n</ul>` : '<p>None.</p>'}`;
 
@@ -158,18 +160,27 @@ export async function previewArticle({ cwd, recipe, postId, user, password, late
     placements.push({ ...at, role: found.role, version: found.version, file: unix(path.relative(cwd, found.file)), alt });
   };
 
-  // A featured image the editor set on WordPress themselves stays, unless the plan says to replace it.
-  const own = post.featured_media && post.featured_media !== record.places?.featured?.mediaId && !plan.featured?.replace ? post.featured_media : null;
+  // A featured image the editor set or removed on WordPress stays so, unless the plan says to replace it.
+  const ours = record.places?.featured;
+  const replace = plan.featured?.replace;
+  const own = post.featured_media && post.featured_media !== ours?.mediaId && !replace ? post.featured_media : null;
+  const removed = !post.featured_media && ours && !replace;
   const found = plan.featured?.image ? resolve(plan.featured.image) : null;
   const alt = plan.featured?.alt || featuredAlt;
   let featured = '';
-  if (own) {
+  // Only a place that does not have this version yet is sent.
+  const placeCard = () => found && record.places?.card?.version !== found.version && place(CARD_PLACE, found, alt, { place: 'card', ...(replace && { replace }) });
+  if (removed) {
+    warnings.push('The featured image was removed on WordPress, so it stays off.');
+    placeCard();
+  } else if (own) {
     featured = figure(escape((await rest(`media/${own}?context=edit`)).source_url), '');
     warnings.push('The post already has a featured image set on WordPress, so it stays.');
-    if (found) place(CARD_PLACE, found, alt, { place: 'card' });
+    placeCard();
   } else if (found) {
     featured = figure(src(found.file), alt);
-    place(FEATURED_PLACE, found, alt, { place: 'featured' });
+    if (post.featured_media && post.featured_media === ours?.mediaId && ours.version === found.version) placeCard();
+    else place(FEATURED_PLACE, found, alt, { place: 'featured', ...(replace && { replace }) });
   } else empty.push(FEATURED_PLACE);
 
   const figures = plan.spots.map((entry, i) => {
@@ -190,8 +201,22 @@ export async function previewArticle({ cwd, recipe, postId, user, password, late
     : spots.reduceRight((html, s, i) => html.slice(0, s.start) + (figures[i] || `<p class="empty">Empty photo spot: ${escape(s.what)}</p>`) + html.slice(s.end), raw);
   if (found) body = addCardPhoto(body, figure(src(found.file), alt));
 
-  // An image the skill already put in the article is not unused.
-  for (const s of record.places?.spots ?? []) for (const i of s.images) if (raw.includes(`wp-image-${i.mediaId}"`)) used.add(i.role);
+  // An image the skill already put in the article is not unused. A newer version of it replaces it there.
+  for (const s of record.places?.spots ?? []) {
+    for (const i of s.images) {
+      const inPost = findImageBlock(raw, i.mediaId);
+      if (inPost) used.add(i.role);
+      const file = latest(i.role);
+      if (!file || Number(path.basename(path.dirname(file)).slice(2)) <= i.version) continue;
+      if (!inPost) {
+        warnings.push(goneWarning(i.role));
+        continue;
+      }
+      place(s.what, resolve(i.role), i.alt, { place: 'replace', mediaId: i.mediaId });
+      body = body.replace(new RegExp(`<img\\b[^>]*\\bwp-image-${i.mediaId}(?!\\d)[^>]*>`), (tag) =>
+        `<img src="${src(file)}" alt="${/\salt="([^"]*)"/.exec(tag)?.[1] ?? ''}">`);
+    }
+  }
   const unused = ARTICLE_IMAGES.filter((r) => !used.has(r) && latest(r)).map((r) => PURPOSE_NAMES[r]);
   write(pageFile, page({ title, featured, body, empty, unused, warnings }));
   write(path.join(cwd, previewSnapshotFile(recipe)), JSON.stringify({ postId: post.id, featuredOnSite: post.featured_media || 0, spots: spots.map((s) => s.what), placements }, null, 2));
