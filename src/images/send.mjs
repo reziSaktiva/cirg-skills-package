@@ -11,8 +11,8 @@ import { previewPageFile, previewSnapshotFile, unix } from '../paths.mjs';
 import { articleSlug } from '../posts/live-article.mjs';
 import { readRecord, writeRecord } from '../wp/record.mjs';
 import { editLink, restClient, uploadMedia } from '../wp/rest.mjs';
-import { findSpots } from '../wp/spots.mjs';
-import { escape, readJson, refusal } from './article.mjs';
+import { findImageBlock, findSpots, swapImage } from '../wp/spots.mjs';
+import { escape, goneWarning, readJson, refusal } from './article.mjs';
 import { PURPOSE_NAMES } from './roles.mjs';
 import { stepPhotoName } from './steps.mjs';
 
@@ -77,8 +77,21 @@ export async function sendArticle({ cwd, recipe, user, password }) {
   const set = (p) => ({ role: p.role, ...(p.photo ? { photo: p.photo } : { version: p.version }), file: p.file, mediaId: uploaded.get(p).mediaId, url: uploaded.get(p).url, alt: p.alt });
   const note = (p, place) => added.push({ place, image: nameOf(p), ...(p.version && { version: p.version }) });
 
-  // A spot is filled only when all its images are on the site; otherwise it stays, to be tried again.
+  // A newer version takes the place of the old one, only where the old one is still in the post.
   let content = post.content.raw;
+  const replaced = [];
+  for (const p of snapshot.placements.filter((x) => x.place === 'replace' && uploaded.has(x))) {
+    const block = findImageBlock(content, p.mediaId);
+    if (!block) {
+      warnings.push(goneWarning(p.role));
+      continue;
+    }
+    content = swapImage(content, block, p.mediaId, uploaded.get(p));
+    const spot = places.spots?.find((s) => s.images.some((i) => i.mediaId === p.mediaId));
+    replaced.push({ p, spot });
+  }
+
+  // A spot is filled only when all its images are on the site; otherwise it stays, to be tried again.
   const filled = [];
   for (let i = spots.length - 1; i >= 0; i--) {
     const images = snapshot.placements.filter((p) => p.place === 'spot' && p.spot === i + 1);
@@ -89,17 +102,21 @@ export async function sendArticle({ cwd, recipe, user, password }) {
   }
 
   const featured = snapshot.placements.find((p) => p.place === 'featured' && uploaded.has(p));
-  // A featured image the editor set on WordPress since the preview stays.
-  const theirs = post.featured_media && post.featured_media !== snapshot.featuredOnSite && post.featured_media !== places.featured?.mediaId;
-  if (featured && theirs) warnings.push('A featured image was set on WordPress since the preview, so it stays.');
+  // A featured image the editor set or removed on WordPress since the preview stays so.
+  const theirs = post.featured_media !== snapshot.featuredOnSite && post.featured_media !== places.featured?.mediaId;
+  if (featured && theirs) warnings.push(`A featured image was ${post.featured_media ? 'set' : 'removed'} on WordPress since the preview, so it stays ${post.featured_media ? '' : 'off'}`.trim() + '.');
   const update = {
-    ...(filled.length && { content }),
+    ...((filled.length || replaced.length) && { content }),
     ...(featured && !theirs && { featured_media: uploaded.get(featured).mediaId }),
   };
   if (Object.keys(update).length) await rest(`posts/${post.id}`, { method: 'POST', json: update });
   if (update.featured_media) {
     places.featured = set(featured);
     note(featured, 'Featured image');
+  }
+  for (const { p, spot } of replaced) {
+    spot.images = spot.images.map((i) => (i.mediaId === p.mediaId ? set(p) : i));
+    note(p, spot.what);
   }
   if (filled.length) {
     places.spots = [...(places.spots ?? []).filter((s) => !filled.some((f) => f.what === s.what)), ...filled.map((f) => ({ what: f.what, images: f.images.map(set) }))];
@@ -113,7 +130,8 @@ export async function sendArticle({ cwd, recipe, user, password }) {
     try {
       if (!id) throw new Error('no recipe card');
       const now = (await rest(`wprm_recipe/${id}?context=edit`)).featured_media;
-      if (now && now !== places.card?.mediaId && now !== uploaded.get(card).mediaId) warnings.push('The recipe card already has its own photo, so it stays.');
+      if (!now && places.card && !card.replace) warnings.push('The recipe card photo was removed on WordPress, so it stays off.');
+      else if (now && now !== places.card?.mediaId && now !== uploaded.get(card).mediaId) warnings.push('The recipe card already has its own photo, so it stays.');
       else {
         await rest(`wprm_recipe/${id}`, { method: 'POST', json: { featured_media: uploaded.get(card).mediaId } });
         places.card = set(card);
