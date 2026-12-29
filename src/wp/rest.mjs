@@ -11,6 +11,9 @@ const PHOTO_TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'imag
 
 export const editLink = (id) => `${WP_URL}/wp-admin/post.php?post=${id}&action=edit`;
 
+/** The title of a post read through REST, with or without context=edit. */
+export const postTitle = (post) => post.title.raw ?? post.title.rendered;
+
 /** -> rest(route, {method, json, headers, body}); throws a plain sentence, with `status` when the site answered. */
 export function restClient(user, password) {
   const auth = basicAuth(user, password);

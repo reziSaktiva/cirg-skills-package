@@ -6,43 +6,40 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 
-import { appendRows } from '../commands/log.mjs';
-import { previewPageFile, previewSnapshotFile, unix } from '../paths.mjs';
+import { escapeHtml } from '../html.mjs';
+import { readJsonOrNull } from '../json.mjs';
+import { previewSnapshotFile } from '../paths.mjs';
 import { articleSlug } from '../posts/live-article.mjs';
 import { readRecord, writeRecord } from '../wp/record.mjs';
 import { editLink, restClient, uploadMedia } from '../wp/rest.mjs';
 import { findImageBlock, findSpots, swapImage } from '../wp/spots.mjs';
-import { escape, goneWarning, readJson, refusal } from './article.mjs';
-import { PURPOSE_NAMES } from './roles.mjs';
-import { stepPhotoName } from './steps.mjs';
+import { CARD_BY_HAND, cardStays, goneWarning, imageName, logRun, readCard, recordEntry, recordUpdate, recoverUpdate, refusal, spotMarks } from './draft.mjs';
 
 const UPLOAD_QUALITY = 82;
 const FILE_NAMES = { featured: 'featured-image', ingredient: 'ingredients', 'instagram-post': 'instagram-post' };
-const CARD_BLOCK = /<!-- wp:wp-recipe-maker\/recipe \{"id":(\d+)/;
 const NEW_PREVIEW = 'so nothing was changed. Make a new preview and check it again.';
 
-const nameOf = (p) => (p.photo ? stepPhotoName(p.photo) : PURPOSE_NAMES[p.role] ?? path.basename(p.file));
-
 const imageBlock = ({ mediaId, url, large }, size, alt) => `<!-- wp:image {"id":${mediaId},"sizeSlug":"${size}","linkDestination":"none"} -->
-<figure class="wp-block-image size-${size}"><img src="${size === 'large' ? large ?? url : url}" alt="${escape(alt)}" class="wp-image-${mediaId}"/></figure>
+<figure class="wp-block-image size-${size}"><img src="${size === 'large' ? large ?? url : url}" alt="${escapeHtml(alt)}" class="wp-image-${mediaId}"/></figure>
 <!-- /wp:image -->`;
 
 export async function sendArticle({ cwd, recipe, user, password }) {
-  const snapshot = readJson(path.join(cwd, previewSnapshotFile(recipe)));
+  const snapshot = readJsonOrNull(path.join(cwd, previewSnapshotFile(recipe)));
   const record = readRecord(cwd, recipe);
   if (!snapshot?.placements || record?.postId !== snapshot.postId) throw new Error('There is no preview of this article to send. Make the preview first.');
   if (!snapshot.placements.length) throw new Error('The preview places no image, so there is nothing to add to the draft.');
   const rest = restClient(user, password);
 
   // The post as it is now; anything but the draft of the preview stops the run.
-  const readDraft = async () => {
+  const readCheckedPost = async () => {
     const post = await rest(`posts/${record.postId}?context=edit`);
+    recoverUpdate(cwd, recipe, record, post);
     if (post.status !== 'draft') throw refusal(post);
     const spots = findSpots(post.content.raw);
-    if (JSON.stringify(spots.map((s) => s.what)) !== JSON.stringify(snapshot.spots)) throw new Error(`The photo spots in the article changed since the preview, ${NEW_PREVIEW}`);
+    if (JSON.stringify(spotMarks(spots)) !== JSON.stringify(snapshot.spots)) throw new Error(`The photo spots in the article changed since the preview, ${NEW_PREVIEW}`);
     return { post, spots };
   };
-  await readDraft();
+  await readCheckedPost();
 
   // Every upload finishes before the post is touched, and each is recorded at once so trying again reuses it.
   const slug = articleSlug(cwd, recipe);
@@ -53,7 +50,16 @@ export async function sendArticle({ cwd, recipe, user, password }) {
     const source = fs.readFileSync(file);
     const hash = crypto.createHash('sha1').update(source).digest('hex');
     const known = record.uploads.find((u) => u.hash === hash);
-    if (known) return known;
+    if (known) {
+      // Only while it is still in the Media library; one deleted there is uploaded again.
+      try {
+        await rest(`media/${known.mediaId}?context=edit`);
+        return known;
+      } catch (e) {
+        if (e.status !== 404) throw e;
+        record.uploads = record.uploads.filter((u) => u !== known);
+      }
+    }
     const data = await sharp(source).rotate().jpeg({ quality: UPLOAD_QUALITY, mozjpeg: true }).toBuffer();
     const media = await uploadMedia(rest, { data, name: `${slug}-${p.name ?? FILE_NAMES[p.role]}`, alt: p.alt });
     const done = { file: p.file, hash, mediaId: media.id, url: media.url, ...(media.large && { large: media.large }) };
@@ -66,16 +72,14 @@ export async function sendArticle({ cwd, recipe, user, password }) {
     try {
       uploaded.set(p, await upload(p));
     } catch (e) {
-      failed.push({ image: nameOf(p), why: e.message });
+      failed.push({ image: imageName(p), why: e.message });
     }
   }
 
-  const { post, spots } = await readDraft(); // again: the uploads take a while
+  const { post, spots } = await readCheckedPost(); // again: the uploads take a while
   const warnings = [];
-  const added = [];
   const places = record.places ?? {};
-  const set = (p) => ({ role: p.role, ...(p.photo ? { photo: p.photo } : { version: p.version }), file: p.file, mediaId: uploaded.get(p).mediaId, url: uploaded.get(p).url, alt: p.alt });
-  const note = (p, place) => added.push({ place, image: nameOf(p), ...(p.version && { version: p.version }) });
+  const entry = (p) => recordEntry(p, uploaded.get(p));
 
   // A newer version takes the place of the old one, only where the old one is still in the post.
   let content = post.content.raw;
@@ -83,12 +87,13 @@ export async function sendArticle({ cwd, recipe, user, password }) {
   for (const p of snapshot.placements.filter((x) => x.place === 'replace' && uploaded.has(x))) {
     const block = findImageBlock(content, p.mediaId);
     if (!block) {
+      if (findImageBlock(content, uploaded.get(p).mediaId)) continue; // already replaced, by a run whose answer was lost
       warnings.push(goneWarning(p.role));
       continue;
     }
     content = swapImage(content, block, p.mediaId, uploaded.get(p));
     const spot = places.spots?.find((s) => s.images.some((i) => i.mediaId === p.mediaId));
-    replaced.push({ p, spot });
+    replaced.push({ what: spot.what, from: p.mediaId, entry: entry(p) });
   }
 
   // A spot is filled only when all its images are on the site; otherwise it stays, to be tried again.
@@ -103,60 +108,54 @@ export async function sendArticle({ cwd, recipe, user, password }) {
 
   const featured = snapshot.placements.find((p) => p.place === 'featured' && uploaded.has(p));
   // A featured image the editor set or removed on WordPress since the preview stays so.
-  const theirs = post.featured_media !== snapshot.featuredOnSite && post.featured_media !== places.featured?.mediaId;
-  if (featured && theirs) warnings.push(`A featured image was ${post.featured_media ? 'set' : 'removed'} on WordPress since the preview, so it stays ${post.featured_media ? '' : 'off'}`.trim() + '.');
+  const editorChangedFeatured = post.featured_media !== snapshot.featuredOnSite && post.featured_media !== places.featured?.mediaId;
+  if (featured && editorChangedFeatured) warnings.push(`A featured image was ${post.featured_media ? 'set' : 'removed'} on WordPress since the preview, so it stays ${post.featured_media ? '' : 'off'}`.trim() + '.');
   const update = {
     ...((filled.length || replaced.length) && { content }),
-    ...(featured && !theirs && { featured_media: uploaded.get(featured).mediaId }),
+    ...(featured && !editorChangedFeatured && { featured_media: uploaded.get(featured).mediaId }),
   };
-  if (Object.keys(update).length) await rest(`posts/${post.id}`, { method: 'POST', json: update });
-  if (update.featured_media) {
-    places.featured = set(featured);
-    note(featured, 'Featured image');
-  }
-  for (const { p, spot } of replaced) {
-    spot.images = spot.images.map((i) => (i.mediaId === p.mediaId ? set(p) : i));
-    note(p, spot.what);
-  }
-  if (filled.length) {
-    places.spots = [...(places.spots ?? []).filter((s) => !filled.some((f) => f.what === s.what)), ...filled.map((f) => ({ what: f.what, images: f.images.map(set) }))];
-    for (const f of filled) for (const p of f.images) note(p, f.what);
-  }
-
-  const card = snapshot.placements.find((p) => (p.place === 'featured' || p.place === 'card') && uploaded.has(p));
-  if (card) {
-    const byHand = `Add the recipe card photo by hand: in the draft, edit the recipe card and choose the ${PURPOSE_NAMES.featured} image from the Media library.`;
-    const id = Number(CARD_BLOCK.exec(post.content.raw)?.[1] ?? record.recipeId);
-    try {
-      if (!id) throw new Error('no recipe card');
-      const now = (await rest(`wprm_recipe/${id}?context=edit`)).featured_media;
-      if (!now && places.card && !card.replace) warnings.push('The recipe card photo was removed on WordPress, so it stays off.');
-      else if (now && now !== places.card?.mediaId && now !== uploaded.get(card).mediaId) warnings.push('The recipe card already has its own photo, so it stays.');
-      else {
-        await rest(`wprm_recipe/${id}`, { method: 'POST', json: { featured_media: uploaded.get(card).mediaId } });
-        places.card = set(card);
-        if (card.place === 'card') note(card, 'Recipe card photo');
-      }
-    } catch {
-      warnings.push(byHand);
-    }
-  }
-
   const empty = spots.filter((_, i) => !filled.some((f) => f.i === i)).map((s) => s.what);
-  const done = Object.keys(update).length || added.length;
-  const status = !done ? 'failed' : failed.length ? 'partly done' : 'done';
-  record.places = places;
-  if (done) record.sent = { at: new Date().toISOString(), empty };
-  writeRecord(cwd, recipe, record);
-
-  const notes = [
+  const notesNow = () => [
     failed.length ? `Not uploaded: ${failed.map((f) => f.image).join(', ')}.` : '',
     empty.length ? `Photo spots still empty: ${empty.join(', ')}.` : '',
     ...warnings,
   ].filter(Boolean).join(' ');
-  appendRows(cwd, 'draft-recipe', [{
-    title: post.title.raw ?? post.title.rendered, status, 'path results': unix(previewPageFile(recipe)),
-    'draft-recipe': editLink(post.id), notes: `${done ? 'Images added to the draft.' : 'No image was added to the draft.'} ${notes}`.trim(),
-  }]);
+  const intent = {
+    ...(update.featured_media && { featured: entry(featured) }),
+    replaced,
+    spots: filled.map((f) => ({ what: f.what, images: f.images.map(entry) })),
+  };
+  // The intent is recorded first: if the answer is lost, the next run finds in the post what arrived.
+  if (Object.keys(update).length) {
+    record.pending = { ...intent, empty, failed: failed.length, notes: notesNow() };
+    writeRecord(cwd, recipe, record);
+    await rest(`posts/${post.id}`, { method: 'POST', json: update });
+    delete record.pending;
+  }
+  const added = recordUpdate(cwd, recipe, places, intent);
+  const card = snapshot.placements.find((p) => (p.place === 'featured' || p.place === 'card') && uploaded.has(p));
+  if (card) {
+    try {
+      const { id, photo } = await readCard(rest, post, record);
+      const stays = cardStays(photo, places.card, card.replace, uploaded.get(card).mediaId);
+      if (stays) warnings.push(stays);
+      else {
+        await rest(`wprm_recipe/${id}`, { method: 'POST', json: { featured_media: uploaded.get(card).mediaId } });
+        places.card = entry(card);
+        if (card.place === 'card') added.push({ place: 'Recipe card photo', image: imageName(card), version: card.version });
+      }
+    } catch {
+      warnings.push(CARD_BY_HAND);
+    }
+  }
+
+  // An image or card left alone is not a failure: only an upload that failed is.
+  const done = Object.keys(update).length || added.length;
+  const status = !failed.length ? 'done' : done ? 'partly done' : 'failed';
+  record.places = places;
+  if (done) record.sent = { at: new Date().toISOString(), empty };
+  writeRecord(cwd, recipe, record);
+
+  logRun(cwd, recipe, post, status, `${done ? 'Images added to the draft.' : 'No image was added to the draft.'} ${notesNow()}`.trim());
   return { status, editUrl: editLink(post.id), added, empty, failed, warnings };
 }

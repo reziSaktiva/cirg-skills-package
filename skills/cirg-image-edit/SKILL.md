@@ -108,7 +108,7 @@ Fix a single image by editing its `crop` and running `apply <plan> --only=<role>
 
 Open `output/<recipe>/images/contact-sheet.jpg` and check that nothing important is cut off. Show it to the editor (one contact sheet per recipe in a bulk run). Then ask one question: "Happy with these?" with the options "Yes, they are good" (Recommended) and "I want to change something".
 
-On the second, go to "Changing an image". When they are happy, go to Step 5, then Step 5b, then Step 6.
+On the second, go to "Changing an image". When they are happy, whether at once or after changes, always go on to Step 5, then Step 5b, then Step 6: a change before the approval never skips them.
 
 ## Step 5. Report
 
@@ -169,7 +169,10 @@ If the editor named a change but not its new value ("change the title"), ask for
 | move or resize the crop of one image | that role's `crop` | `apply <plan> --only=<role>` |
 | fix or add an ingredient label | `outputs.ingredient.labels` | `apply <plan> --only=ingredient` |
 
-After rendering, open the changed image, check it, tell the editor which images got a new version (the `version` and `file` in the output; the old version is kept), and ask "Happy with it now?" ("Yes" / "Change something else"). The other images stay as they were. On yes, first offer the replacement (below), then run Step 6 for the postable images that got a new version, unless this conversation already asked it.
+After rendering, open the changed image, check it, tell the editor which images got a new version (the `version` and `file` in the output; the old version is kept), and ask "Happy with it now?" ("Yes" / "Change something else"). The other images stay as they were. On yes:
+
+- **The editor had not yet approved the images** (the change came from "Happy with these?" in Step 4): this yes is that approval. Go on to Step 5, Step 5b (the question about setting the images in the article) and Step 6, as after a first yes.
+- **The images were approved before:** offer the replacement (below) when the changed image is already in the article; when the recipe has an article draft and its images were not set yet, ask the Step 5b question unless this conversation already asked it. Then run Step 6 for the postable images that got a new version, unless this conversation already asked it.
 
 ### An image already in the article
 

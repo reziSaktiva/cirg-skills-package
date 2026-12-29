@@ -33,7 +33,7 @@ export const thePost = (over = {}) => {
 };
 
 // `posts` is what the site holds; updates change them. `failUpload` names the file names the Media library refuses.
-export function fakeSite({ posts = [thePost()], status, failUpload = [], cardPhoto = 0, refuseCard = false, onUpload } = {}) {
+export function fakeSite({ posts = [thePost()], status, failUpload = [], cardPhoto = 0, refuseCard = false, onUpload, loseUpdate = 0, deletedMedia = [] } = {}) {
   const calls = [];
   const uploads = [];
   const card = { id: 24258, featured_media: cardPhoto };
@@ -75,6 +75,7 @@ export function fakeSite({ posts = [thePost()], status, failUpload = [], cardPho
       const sent = JSON.parse(opts.body);
       if (sent.content !== undefined) p.content = { raw: sent.content, rendered: rendered(sent.content) };
       if (sent.featured_media !== undefined) p.featured_media = sent.featured_media;
+      if (loseUpdate-- > 0) throw new TypeError('fetch failed'); // applied, but the answer never arrives
       return json(p);
     }
     if (route === 'wprm_recipe/24258') {
@@ -85,6 +86,7 @@ export function fakeSite({ posts = [thePost()], status, failUpload = [], cardPho
       return json(card);
     }
     const media = /^media\/(\d+)$/.exec(route);
+    if (method === 'GET' && media && deletedMedia.includes(Number(media[1]))) return json({ message: 'Invalid post ID.' }, 404);
     if (method === 'GET' && media) return json({ id: Number(media[1]), source_url: 'https://wp.cookitrealgood.com/wp-content/uploads/own.jpg' });
     return json({ message: `unexpected ${method} ${route}` }, 404);
   };

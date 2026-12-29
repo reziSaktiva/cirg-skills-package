@@ -5,7 +5,7 @@ import { createRoundupDraft } from '../roundup/create.mjs';
 import { findForRoundup } from '../roundup/find.mjs';
 import { readForRoundup } from '../roundup/read.mjs';
 import { validateRoundup, checkRecipeIds } from '../roundup/validate.mjs';
-import { readDraft, linkIndex, tagIndex, wpLogin } from './draft-files.mjs';
+import { readDraft, linkIndex, tagIndex, restLogin } from './draft-files.mjs';
 
 const USAGE = 'Usage: cirg roundup find <search words or recipe links...> (one search per argument; quote a phrase) | read <post links...> | validate <roundup.json> | create-draft <roundup.json>';
 
@@ -22,8 +22,7 @@ export default async function roundup({ args, cwd }) {
       console.log(JSON.stringify({ ok: !errors.length, errors, warnings }, null, 2));
       return errors.length ? 1 : 0;
     }
-    const { user, password } = wpLogin(cwd);
-    const result = await createRoundupDraft({ article, cwd, user, password: password.replace(/\s+/g, ' ') });
+    const result = await createRoundupDraft({ article, cwd, ...restLogin(cwd) });
     result.warnings = [...warnings, ...result.warnings];
     console.log(JSON.stringify(result, null, 2));
     return 0;

@@ -29,7 +29,7 @@ Base `https://wp.cookitrealgood.com/wp-json/wp/v2`, Basic auth.
 | Fill the spots and set the featured image | `POST posts/<id>` with `{"content": "<whole content.raw with spots replaced>", "featured_media": <media id>}` |
 | Set the card photo | `POST wprm_recipe/<recipe id>` with `{"featured_media": <media id>}`. The recipe id is in the card block of the content. |
 
-A filled spot replaces the whole placeholder paragraph block with the image block, several joined by a blank line:
+A filled spot replaces the photo spot's whole paragraph block with the image block, several joined by a blank line:
 
 ```html
 <!-- wp:image {"id":24678,"sizeSlug":"large","linkDestination":"none"} -->

@@ -93,5 +93,10 @@ export const SKILL_OPTIONAL_SERVICES = {
   'cirg-create-roundup-draft': ['notion', 'wp'], // recipes are read from the public API; WordPress is only for the draft
 };
 
+// Optional services a job connects only when the editor first wants that step, so the keys form does not ask for them up front.
+export const SERVICES_OFFERED_LATER = {
+  'cirg-image-edit': ['wp'], // offered when the editor says yes to setting the images in the article
+};
+
 // What to tell an editor when a credential is missing or rejected. The agent opens a local form (cirg-setup skill).
 export const connectHint = (name) => `Say "connect ${name}" and your agent will open a form to connect it (cirg-setup skill).`;
