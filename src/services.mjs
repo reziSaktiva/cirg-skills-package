@@ -88,6 +88,7 @@ export const SKILL_SERVICES = {
 // Services a skill can use but does not need to start. A missing one never blocks the skill; it only limits one step.
 // Recipe draft: WordPress is only needed to send the draft to the site, Notion only to look up keywords.
 export const SKILL_OPTIONAL_SERVICES = {
+  'cirg-image-edit': ['wp'], // images are made without it; only the preview of the article reads the site
   'cirg-create-recipe-draft': ['notion', 'wp'],
   'cirg-create-roundup-draft': ['notion', 'wp'], // recipes are read from the public API; WordPress is only for the draft
 };

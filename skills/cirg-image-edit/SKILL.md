@@ -1,6 +1,6 @@
 ---
 name: cirg-image-edit
-description: Turn an editor's recipe photos into the eight branded Cook It Real Good images (Pinterest pin, Pinterest hidden, Instagram story, Instagram post, Facebook cover, TikTok cover, blog featured, ingredient), for one recipe, a whole folder of recipes, some images only, or changes to images already made. Use when an editor sends a folder of photos and asks for the social and website images, or asks to change one of them.
+description: Turn an editor's recipe photos into the eight branded Cook It Real Good images (Pinterest pin, Pinterest hidden, Instagram story, Instagram post, Facebook cover, TikTok cover, blog featured, ingredient), for one recipe, a whole folder of recipes, some images only, or changes to images already made. Use when an editor sends a folder of photos and asks for the social and website images, asks to change one of them, or asks to see the recipe's article with its images in place.
 ---
 
 # CIRG Image Edit
@@ -45,8 +45,12 @@ You may ask only these:
 5. **A plan that already exists:** "Change the images I already made" (Recommended) or "Start over". Never start over without this answer.
 6. **After rendering, one check:** "Happy with these?" (Step 4).
 7. **When changing an image:** the new value the editor did not give (for example "What should the new title be?"), the menu questions under "Changing an image", and "Happy with it now?".
+8. **The images in the article** (Step 5b): "Do you want to set these images in the article?"
+9. **A draft found by its slug** (Step 5b): "Is this the article?"
+10. **No article on WordPress yet** (Step 5b): "Create the draft first?"
+11. **The preview** (Step 5b): "Anything to change in the preview?"
 
-Nothing else beyond these seven. In particular do not ask which mode to use, which photo suits which image, or how many seconds the video takes. In a bulk run ask the missing titles and categories together, one clickable question per recipe (or the tool's multi-question form, up to four recipes at a time), and ask "Happy with these?" once for all recipes.
+Nothing else beyond these eleven. In particular do not ask which mode to use, which photo suits which image, or how many seconds the video takes. In a bulk run ask the missing titles and categories together, one clickable question per recipe (or the tool's multi-question form, up to four recipes at a time), and ask "Happy with these?" once for all recipes.
 
 ## Step 0. Choose the mode yourself
 
@@ -103,7 +107,7 @@ Fix a single image by editing its `crop` and running `apply <plan> --only=<role>
 
 Open `output/<recipe>/images/contact-sheet.jpg` and check that nothing important is cut off. Show it to the editor (one contact sheet per recipe in a bulk run). Then ask one question: "Happy with these?" with the options "Yes, they are good" (Recommended) and "I want to change something".
 
-On the second, go to "Changing an image". When they are happy, go to Step 5, then Step 6.
+On the second, go to "Changing an image". When they are happy, go to Step 5, then Step 5b, then Step 6.
 
 ## Step 5. Report
 
@@ -117,6 +121,24 @@ Tell the editor where the images are (`output/<recipe>/images/`, one folder per 
 In a bulk run, a short list per recipe.
 
 Then log it, once per recipe: `npm run cirg:log -- images projects/<recipe>`. It adds one row per image (made, made with a note, or not made) by itself; do not type rows. After "Changing an image", run it again with only the images you re-rendered: `npm run cirg:log -- images projects/<recipe> --only=<role>,<role>` (role names from the plan file), and only if the result changed. Never show the editor the command or its output; at most say "I added this to your log".
+
+## Step 5b. Offer to set the images in the article
+
+Right after Step 5 and before the posting offer, and only for a recipe that has an article draft (`projects/<recipe>/draft/draft.json`, or `projects/<recipe>/draft/wordpress.json`); otherwise say nothing about it and go to Step 6. Ask "Do you want to set these images in the article?" ("Yes, show me" / "Not now"), once for all recipes of a bulk run. The editor can also ask for this later, in any words; then start here. After "Not now", go to Step 6.
+
+For now this shows the article as a preview on the editor's computer only. Putting the images into the WordPress draft is not available yet: never offer to send, upload or add them, and never do it another way. Say the editor can add them on WordPress by hand.
+
+Do one recipe at a time. Run `npm run cirg:images -- preview <recipe>`. It reads the post as it is on WordPress now and writes nothing there. WordPress is an optional account: a message that says to say "connect wp" means the login is missing or rejected; tell the editor in one sentence, offer to connect it (`cirg-setup` skill), then run the command again. The images are made either way.
+
+The result's `status`:
+
+- `confirm`: the draft was found by its slug only. Name its title and edit link and ask "Is this the article?" ("Yes, that is it" / "No"). On yes, run the command again with `--post=<postId>`. On no, stop here.
+- `no-post`: the article is not on WordPress yet. Ask "Create the draft first?" ("Yes, create it" / "Not now"). On yes, follow Step 8 of `cirg-create-recipe-draft` (its own approval and its own yes), then run the preview again.
+- `ready`: open the page in `preview` for the editor (in your browser pane, or give the file's full path). In plain words, name the photo spots still empty (`empty`), the images not used (`unused`) and anything in `warnings`.
+
+A refusal ("... is published, not a draft ...") is final: tell the editor that sentence and go to Step 6.
+
+After the preview, ask "Anything to change in the preview?" ("It looks right" / "Change something"). The editor may ask to move, swap or remove a photo in their own words. Edit `projects/<recipe>/draft/placement.json` (never show it): each entry in `spots` has the spot's text (`what`) and its `images` in order, each `{"image": "instagram-post" | "ingredient" | "featured", "alt": "..."}` (`alt` is optional). Move an entry between spots to move it; empty the list to remove it. `featured` is the featured image and the card photo; set it to `null` to remove it. A featured image the editor set on WordPress stays unless they ask to replace it; then add `"replace": true` to `featured`. Run the preview command again, show it and ask again.
 
 ## Step 6. Offer posting
 
