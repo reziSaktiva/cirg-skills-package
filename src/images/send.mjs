@@ -14,13 +14,14 @@ import { editLink, restClient, uploadMedia } from '../wp/rest.mjs';
 import { findImageBlock, findSpots, swapImage } from '../wp/spots.mjs';
 import { escape, goneWarning, readJson, refusal } from './article.mjs';
 import { PURPOSE_NAMES } from './roles.mjs';
+import { stepPhotoName } from './steps.mjs';
 
 const UPLOAD_QUALITY = 82;
 const FILE_NAMES = { featured: 'featured-image', ingredient: 'ingredients', 'instagram-post': 'instagram-post' };
 const CARD_BLOCK = /<!-- wp:wp-recipe-maker\/recipe \{"id":(\d+)/;
 const NEW_PREVIEW = 'so nothing was changed. Make a new preview and check it again.';
 
-const nameOf = (p) => PURPOSE_NAMES[p.role] ?? path.basename(p.file);
+const nameOf = (p) => (p.photo ? stepPhotoName(p.photo) : PURPOSE_NAMES[p.role] ?? path.basename(p.file));
 
 const imageBlock = ({ mediaId, url, large }, size, alt) => `<!-- wp:image {"id":${mediaId},"sizeSlug":"${size}","linkDestination":"none"} -->
 <figure class="wp-block-image size-${size}"><img src="${size === 'large' ? large ?? url : url}" alt="${escape(alt)}" class="wp-image-${mediaId}"/></figure>
@@ -54,7 +55,7 @@ export async function sendArticle({ cwd, recipe, user, password }) {
     const known = record.uploads.find((u) => u.hash === hash);
     if (known) return known;
     const data = await sharp(source).rotate().jpeg({ quality: UPLOAD_QUALITY, mozjpeg: true }).toBuffer();
-    const media = await uploadMedia(rest, { data, name: `${slug}-${FILE_NAMES[p.role]}`, alt: p.alt });
+    const media = await uploadMedia(rest, { data, name: `${slug}-${p.name ?? FILE_NAMES[p.role]}`, alt: p.alt });
     const done = { file: p.file, hash, mediaId: media.id, url: media.url, ...(media.large && { large: media.large }) };
     record.uploads.push(done);
     writeRecord(cwd, recipe, record);
@@ -73,8 +74,8 @@ export async function sendArticle({ cwd, recipe, user, password }) {
   const warnings = [];
   const added = [];
   const places = record.places ?? {};
-  const set = (p) => ({ role: p.role, version: p.version, file: p.file, mediaId: uploaded.get(p).mediaId, url: uploaded.get(p).url, alt: p.alt });
-  const note = (p, place) => added.push({ place, image: nameOf(p), version: p.version });
+  const set = (p) => ({ role: p.role, ...(p.photo ? { photo: p.photo } : { version: p.version }), file: p.file, mediaId: uploaded.get(p).mediaId, url: uploaded.get(p).url, alt: p.alt });
+  const note = (p, place) => added.push({ place, image: nameOf(p), ...(p.version && { version: p.version }) });
 
   // A newer version takes the place of the old one, only where the old one is still in the post.
   let content = post.content.raw;

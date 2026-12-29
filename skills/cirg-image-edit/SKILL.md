@@ -49,8 +49,9 @@ You may ask only these:
 9. **A draft found by its slug** (Step 5b): "Is this the article?"
 10. **No article on WordPress yet** (Step 5b): "Create the draft first?"
 11. **The preview** (Step 5b): "Add these images to the draft?"
+12. **Step photos that are missing** (Step 5b): "I'll add them now" or "Continue without them".
 
-Nothing else beyond these eleven. In particular do not ask which mode to use, which photo suits which image, or how many seconds the video takes. In a bulk run ask the missing titles and categories together, one clickable question per recipe (or the tool's multi-question form, up to four recipes at a time), and ask "Happy with these?" once for all recipes.
+Nothing else beyond these twelve. In particular do not ask which mode to use, which photo suits which image, or how many seconds the video takes. In a bulk run ask the missing titles and categories together, one clickable question per recipe (or the tool's multi-question form, up to four recipes at a time), and ask "Happy with these?" once for all recipes.
 
 ## Step 0. Choose the mode yourself
 
@@ -132,11 +133,18 @@ The result's `status`:
 
 - `confirm`: the draft was found by its slug only. Name its title and edit link and ask "Is this the article?" ("Yes, that is it" / "No"). On yes, run the command again with `--post=<postId>`. On no, stop here.
 - `no-post`: the article is not on WordPress yet. Ask "Create the draft first?" ("Yes, create it" / "Not now"). On yes, follow Step 8 of `cirg-create-recipe-draft` (its own approval and its own yes), then run the preview again.
-- `ready`: open the page in `preview` for the editor (in your browser pane, or give the file's full path). In plain words, name the photo spots still empty (`empty`), the images not used (`unused`) and anything in `warnings`.
+- `ready`: match the step photos first (below), then open the page in `preview` for the editor (in your browser pane, or give the file's full path). In plain words, name the photo spots still empty (`empty`), the images not used (`unused`) and anything in `warnings`.
+
+**Step photos** are the editor's own photos of the steps, in `footage/<recipe>/steps/` (`stepFolder`). They get no text and are not on the contact sheet. The preview resizes them and lists them in `stepPhotos`, but you decide where each one goes:
+
+1. Look at every photo in `stepPhotos` and match it to the step it shows, by what is in the picture, never by its file name. A step is a spot whose `what` is in `missingSteps` or already has step photos.
+2. In `placement.json` put each in that spot's `images` as `{"image": "step", "file": "<photo>", "alt": "..."}`, with your own alt text for each, saying what it shows. Several photos of one step go in filename order. A photo that fits no step stays out; never force it into one.
+3. Run the preview again. It names the photos left out (`unused`); tell the editor which.
+4. If `missingSteps` is not empty, name those steps in plain words and ask: "I'll add them now" or "Continue without them". On the first, give the folder's path, wait for them to say it is done, then preview and match again. On the second, go on; those spots stay in the draft. Missing photos never stop anything, and do not ask again about the same ones unless the editor adds photos.
 
 A refusal ("... is published, not a draft ...") is final: tell the editor that sentence and go to Step 6.
 
-After the preview, ask "Add these images to the draft?" ("Yes, add them to the draft" / "Change something" / "Not now"). After "Not now", go on without sending; nothing is left on the site. On "Change something" the editor may ask to move, swap or remove a photo in their own words. Edit `projects/<recipe>/draft/placement.json` (never show it): each entry in `spots` has the spot's text (`what`) and its `images` in order, each `{"image": "instagram-post" | "ingredient" | "featured", "alt": "..."}` (`alt` is optional). Move an entry between spots to move it; empty the list to remove it. `featured` is the featured image and the card photo; set it to `null` to remove it. A featured image the editor set on WordPress stays unless they ask to replace it; then add `"replace": true` to `featured`. Run the preview command again, show it and ask again.
+After the preview, ask "Add these images to the draft?" ("Yes, add them to the draft" / "Change something" / "Not now"). After "Not now", go on without sending; nothing is left on the site. On "Change something" the editor may ask to move, swap or remove a photo in their own words. Edit `projects/<recipe>/draft/placement.json` (never show it): each entry in `spots` has the spot's text (`what`) and its `images` in order, each `{"image": "instagram-post" | "ingredient" | "featured", "alt": "..."}` or, for a step photo, `{"image": "step", "file": "<photo>", "alt": "..."}` (`alt` is optional). Move an entry between spots to move it; empty the list to remove it. `featured` is the featured image and the card photo; set it to `null` to remove it. A featured image the editor set on WordPress stays unless they ask to replace it; then add `"replace": true` to `featured`. Run the preview command again, show it and ask again.
 
 On "Yes, add them to the draft", run `npm run cirg:images -- send <recipe>`. Run it only after that yes, to the preview as it is now: after any change, preview and ask again. It uploads lighter copies, fills the photo spots, sets the featured image and the card photo, and adds the log row itself (do not log it again). Then, in plain words, give the edit link (`editUrl`; they need to be signed in) and what is still to do: the spots still empty (`empty`), each image in `failed` and why, everything in `warnings`, and that they check it with Preview and publish when they are ready.
 

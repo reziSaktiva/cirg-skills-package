@@ -7,4 +7,4 @@
 - `output/<recipe>/article/preview.html`: the recipe's WordPress draft with these images in place, to look at in a browser. Nothing is sent to the site to make it; the images are added to the draft only after your yes.
 - `projects/<recipe>/images/crop-plan.json`: the agent's choices (which photo, where to crop, title). It changes when you ask for an edit.
 
-To make them, put your photos in `footage/<recipe>/` and ask your AI agent: "make the images for this recipe". Your original photos are never changed. Nothing is posted on its own: once you approve the work, your agent can offer to make drafts in Buffer (if you chose the posts job), and nothing is scheduled until you say yes.
+To make them, put your photos in `footage/<recipe>/` (photos of the cooking steps, for the article, go in `footage/<recipe>/steps/`) and ask your AI agent: "make the images for this recipe". Your original photos are never changed. Nothing is posted on its own: once you approve the work, your agent can offer to make drafts in Buffer (if you chose the posts job), and nothing is scheduled until you say yes.

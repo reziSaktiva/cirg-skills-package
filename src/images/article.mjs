@@ -10,6 +10,7 @@ import { readRecord, writeRecord } from '../wp/record.mjs';
 import { EVERY_STATUS, editLink, restClient } from '../wp/rest.mjs';
 import { findImageBlock, findSpots } from '../wp/spots.mjs';
 import { PURPOSE_NAMES, ROLE_NAMES } from './roles.mjs';
+import { prepareSteps, stepPhotoName, stepSpots } from './steps.mjs';
 
 const FEATURED_PLACE = 'Featured image and recipe card photo';
 const CARD_PLACE = 'Recipe card photo';
@@ -143,6 +144,10 @@ export async function previewArticle({ cwd, recipe, postId, user, password, late
   const warnings = [];
   const placements = [];
   const used = new Set();
+  const steps = await prepareSteps(cwd, recipe);
+  warnings.push(...steps.warnings);
+  const usedPhotos = new Set();
+  const numbered = stepSpots(spots);
 
   // -> the newest version of one planned image, or null (and why, in the warnings).
   const resolve = (name) => {
@@ -184,7 +189,21 @@ export async function previewArticle({ cwd, recipe, postId, user, password, late
   } else empty.push(FEATURED_PLACE);
 
   const figures = plan.spots.map((entry, i) => {
+    const number = numbered.indexOf(spots[i]) + 1 || i + 1;
+    let nth = 0;
     const html = (entry.images ?? []).flatMap((item) => {
+      if (item.image === 'step') {
+        const file = steps.photos.get(item.file);
+        if (!file) {
+          if (!steps.warnings.some((w) => w.includes(` ${item.file} `))) warnings.push(`The step photo ${item.file} is not in the steps folder.`);
+          return [];
+        }
+        const text = item.alt || spots[i].alt;
+        usedPhotos.add(item.file);
+        placed.push({ place: spots[i].what, image: stepPhotoName(item.file) });
+        placements.push({ place: 'spot', spot: i + 1, role: 'step', photo: item.file, name: `step-${number}-${++nth}`, file: unix(path.relative(cwd, file)), alt: text });
+        return [figure(src(file), text)];
+      }
       const image = resolve(item.image);
       if (!image) return [];
       const text = item.alt || spots[i].alt;
@@ -202,10 +221,18 @@ export async function previewArticle({ cwd, recipe, postId, user, password, late
   if (found) body = addCardPhoto(body, figure(src(found.file), alt));
 
   // An image the skill already put in the article is not unused. A newer version of it replaces it there.
+  const filledBefore = new Set(); // spot texts the skill filled with step photos that are still in the article
   for (const s of record.places?.spots ?? []) {
     for (const i of s.images) {
       const inPost = findImageBlock(raw, i.mediaId);
       if (inPost) used.add(i.role);
+      if (i.photo) { // a step photo has no versions
+        if (inPost) {
+          usedPhotos.add(i.photo);
+          filledBefore.add(s.what);
+        }
+        continue;
+      }
       const file = latest(i.role);
       if (!file || Number(path.basename(path.dirname(file)).slice(2)) <= i.version) continue;
       if (!inPost) {
@@ -217,11 +244,16 @@ export async function previewArticle({ cwd, recipe, postId, user, password, late
         `<img src="${src(file)}" alt="${/\salt="([^"]*)"/.exec(tag)?.[1] ?? ''}">`);
     }
   }
-  const unused = ARTICLE_IMAGES.filter((r) => !used.has(r) && latest(r)).map((r) => PURPOSE_NAMES[r]);
+  const unused = [
+    ...ARTICLE_IMAGES.filter((r) => !used.has(r) && latest(r)).map((r) => PURPOSE_NAMES[r]),
+    ...[...steps.photos.keys()].filter((p) => !usedPhotos.has(p)).map(stepPhotoName),
+  ];
+  const missingSteps = numbered.filter((s) => !filledBefore.has(s.what) && !placements.some((p) => p.spot === spots.indexOf(s) + 1)).map((s) => s.what);
   write(pageFile, page({ title, featured, body, empty, unused, warnings }));
   write(path.join(cwd, previewSnapshotFile(recipe)), JSON.stringify({ postId: post.id, featuredOnSite: post.featured_media || 0, spots: spots.map((s) => s.what), placements }, null, 2));
   return {
     status: 'ready', preview: unix(previewPageFile(recipe)), plan: unix(placementFile(recipe)), editUrl: editLink(post.id),
     placed, empty, unused, warnings,
+    stepFolder: steps.folder, stepPhotos: [...steps.photos].map(([photo, file]) => ({ photo, file: unix(path.relative(cwd, file)) })), missingSteps,
   };
 }
