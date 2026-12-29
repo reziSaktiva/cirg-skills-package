@@ -17,8 +17,8 @@ const ARTICLE_IMAGES = ['featured', 'instagram-post', 'ingredient']; // the imag
 const INGREDIENTS = /ingredient|you.?ll need|you need/i;
 const STATES = { publish: 'published', future: 'scheduled', pending: 'waiting for review', private: 'private', trash: 'in the trash' };
 
-const escape = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const readJson = (file) => {
+export const escape = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const readJson = (file) => {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
 };
 const write = (file, text) => {
@@ -26,7 +26,7 @@ const write = (file, text) => {
   fs.writeFileSync(file, text);
 };
 
-const refusal = (post) => new Error(`The post "${post.title.raw ?? post.title.rendered}" on the website is ${STATES[post.status] ?? post.status}, not a draft, so its images are not set from here.`);
+export const refusal = (post) => new Error(`The post "${post.title.raw ?? post.title.rendered}" on the website is ${STATES[post.status] ?? post.status}, not a draft, so its images are not set from here.`);
 
 // The post by its record, or the one the editor confirmed. With neither, the slug only finds candidates to confirm.
 async function findPost(rest, { cwd, recipe, postId }) {
@@ -190,9 +190,11 @@ export async function previewArticle({ cwd, recipe, postId, user, password, late
     : spots.reduceRight((html, s, i) => html.slice(0, s.start) + (figures[i] || `<p class="empty">Empty photo spot: ${escape(s.what)}</p>`) + html.slice(s.end), raw);
   if (found) body = addCardPhoto(body, figure(src(found.file), alt));
 
+  // An image the skill already put in the article is not unused.
+  for (const s of record.places?.spots ?? []) for (const i of s.images) if (raw.includes(`wp-image-${i.mediaId}"`)) used.add(i.role);
   const unused = ARTICLE_IMAGES.filter((r) => !used.has(r) && latest(r)).map((r) => PURPOSE_NAMES[r]);
   write(pageFile, page({ title, featured, body, empty, unused, warnings }));
-  write(path.join(cwd, previewSnapshotFile(recipe)), JSON.stringify({ postId: post.id, spots: spots.map((s) => s.what), placements }, null, 2));
+  write(path.join(cwd, previewSnapshotFile(recipe)), JSON.stringify({ postId: post.id, featuredOnSite: post.featured_media || 0, spots: spots.map((s) => s.what), placements }, null, 2));
   return {
     status: 'ready', preview: unix(previewPageFile(recipe)), plan: unix(placementFile(recipe)), editUrl: editLink(post.id),
     placed, empty, unused, warnings,

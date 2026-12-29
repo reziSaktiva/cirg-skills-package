@@ -32,15 +32,18 @@ export function restClient(user, password) {
   };
 }
 
-/** Puts one photo file in the Media library -> {id, url}. The file name on the site is `name` plus the file's extension. */
-export async function uploadMedia(rest, { file, name = path.basename(file, path.extname(file)), alt }) {
-  const ext = path.extname(file).toLowerCase();
+/**
+ * Puts one photo in the Media library -> {id, url, large}: the `file` as it is, or `data` (a JPEG made in memory). The file name
+ * on the site is `name` plus the extension. `large` is the site's 1024px copy, when it made one.
+ */
+export async function uploadMedia(rest, { file, data, name = path.basename(file, path.extname(file)), alt }) {
+  const ext = data ? '.jpg' : path.extname(file).toLowerCase();
   if (!PHOTO_TYPES[ext]) throw new Error('only jpg, png, webp and gif photos can be uploaded');
   const safe = name.replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'photo';
   const media = await rest(`media?alt_text=${encodeURIComponent(alt)}`, {
     method: 'POST',
     headers: { 'Content-Type': PHOTO_TYPES[ext], 'Content-Disposition': `attachment; filename="${safe}${ext}"` },
-    body: fs.readFileSync(file),
+    body: data ?? fs.readFileSync(file),
   });
-  return { id: media.id, url: media.source_url };
+  return { id: media.id, url: media.source_url, large: media.media_details?.sizes?.large?.source_url };
 }
