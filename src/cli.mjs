@@ -21,6 +21,7 @@ Usage:
                                           Make the 8 branded images from recipe photos
   cirg images preview <recipe> [--post=<id>]
                                           Show the recipe's WordPress draft with its finished images, as a page on this computer (reads the site, sends nothing)
+  cirg images send <recipe>               Add the images of the last preview to the WordPress draft (only after the editor's yes)
   cirg video plan <folder> | frames [plan] [--rendered] | apply [plan] [--only=reel,story]
                                           Cut raw side and top clips into a reel and a story
   cirg posts plan <recipe> [--outputs=..] [--versions=..] [--found=<file>] [--captions=<file>] [--again=<target>]

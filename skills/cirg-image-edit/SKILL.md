@@ -1,6 +1,6 @@
 ---
 name: cirg-image-edit
-description: Turn an editor's recipe photos into the eight branded Cook It Real Good images (Pinterest pin, Pinterest hidden, Instagram story, Instagram post, Facebook cover, TikTok cover, blog featured, ingredient), for one recipe, a whole folder of recipes, some images only, or changes to images already made. Use when an editor sends a folder of photos and asks for the social and website images, asks to change one of them, or asks to see the recipe's article with its images in place.
+description: Turn an editor's recipe photos into the eight branded Cook It Real Good images (Pinterest pin, Pinterest hidden, Instagram story, Instagram post, Facebook cover, TikTok cover, blog featured, ingredient), for one recipe, a whole folder of recipes, some images only, or changes to images already made. Use when an editor sends a folder of photos and asks for the social and website images, asks to change one of them, or asks to see the recipe's article with its images in place or to add them to its WordPress draft.
 ---
 
 # CIRG Image Edit
@@ -48,7 +48,7 @@ You may ask only these:
 8. **The images in the article** (Step 5b): "Do you want to set these images in the article?"
 9. **A draft found by its slug** (Step 5b): "Is this the article?"
 10. **No article on WordPress yet** (Step 5b): "Create the draft first?"
-11. **The preview** (Step 5b): "Anything to change in the preview?"
+11. **The preview** (Step 5b): "Add these images to the draft?"
 
 Nothing else beyond these eleven. In particular do not ask which mode to use, which photo suits which image, or how many seconds the video takes. In a bulk run ask the missing titles and categories together, one clickable question per recipe (or the tool's multi-question form, up to four recipes at a time), and ask "Happy with these?" once for all recipes.
 
@@ -126,9 +126,7 @@ Then log it, once per recipe: `npm run cirg:log -- images projects/<recipe>`. It
 
 Right after Step 5 and before the posting offer, and only for a recipe that has an article draft (`projects/<recipe>/draft/draft.json`, or `projects/<recipe>/draft/wordpress.json`); otherwise say nothing about it and go to Step 6. Ask "Do you want to set these images in the article?" ("Yes, show me" / "Not now"), once for all recipes of a bulk run. The editor can also ask for this later, in any words; then start here. After "Not now", go to Step 6.
 
-For now this shows the article as a preview on the editor's computer only. Putting the images into the WordPress draft is not available yet: never offer to send, upload or add them, and never do it another way. Say the editor can add them on WordPress by hand.
-
-Do one recipe at a time. Run `npm run cirg:images -- preview <recipe>`. It reads the post as it is on WordPress now and writes nothing there. WordPress is an optional account: a message that says to say "connect wp" means the login is missing or rejected; tell the editor in one sentence, offer to connect it (`cirg-setup` skill), then run the command again. The images are made either way.
+The editor first sees the article as a preview on their own computer; nothing is uploaded or changed on WordPress before their yes to that preview. Do one recipe at a time, each with its own preview and yes. Run `npm run cirg:images -- preview <recipe>`. It reads the post as it is on WordPress now and writes nothing there. WordPress is an optional account: a message that says to say "connect wp" means the login is missing or rejected; tell the editor in one sentence, offer to connect it (`cirg-setup` skill), then run the command again. The images are made either way.
 
 The result's `status`:
 
@@ -138,7 +136,11 @@ The result's `status`:
 
 A refusal ("... is published, not a draft ...") is final: tell the editor that sentence and go to Step 6.
 
-After the preview, ask "Anything to change in the preview?" ("It looks right" / "Change something"). The editor may ask to move, swap or remove a photo in their own words. Edit `projects/<recipe>/draft/placement.json` (never show it): each entry in `spots` has the spot's text (`what`) and its `images` in order, each `{"image": "instagram-post" | "ingredient" | "featured", "alt": "..."}` (`alt` is optional). Move an entry between spots to move it; empty the list to remove it. `featured` is the featured image and the card photo; set it to `null` to remove it. A featured image the editor set on WordPress stays unless they ask to replace it; then add `"replace": true` to `featured`. Run the preview command again, show it and ask again.
+After the preview, ask "Add these images to the draft?" ("Yes, add them to the draft" / "Change something" / "Not now"). After "Not now", go on without sending; nothing is left on the site. On "Change something" the editor may ask to move, swap or remove a photo in their own words. Edit `projects/<recipe>/draft/placement.json` (never show it): each entry in `spots` has the spot's text (`what`) and its `images` in order, each `{"image": "instagram-post" | "ingredient" | "featured", "alt": "..."}` (`alt` is optional). Move an entry between spots to move it; empty the list to remove it. `featured` is the featured image and the card photo; set it to `null` to remove it. A featured image the editor set on WordPress stays unless they ask to replace it; then add `"replace": true` to `featured`. Run the preview command again, show it and ask again.
+
+On "Yes, add them to the draft", run `npm run cirg:images -- send <recipe>`. Run it only after that yes, to the preview as it is now: after any change, preview and ask again. It uploads lighter copies, fills the photo spots, sets the featured image and the card photo, and adds the log row itself (do not log it again). Then, in plain words, give the edit link (`editUrl`; they need to be signed in) and what is still to do: the spots still empty (`empty`), each image in `failed` and why, everything in `warnings`, and that they check it with Preview and publish when they are ready.
+
+If something in `failed` can be tried again ("try again" in any words), run the preview, show it, ask, and send again: images already uploaded are not uploaded twice. If `send` says the photo spots changed since the preview, run the preview again and ask again. Never add or upload an image to WordPress another way, and never change the post's status.
 
 ## Step 6. Offer posting
 

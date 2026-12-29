@@ -6,6 +6,7 @@ import { contactSheet, renderRole } from '../images/render.mjs';
 import { analyzePhoto, assignRoles } from '../images/auto.mjs';
 import { FOOTAGE, PROJECTS, dropVersion, latestVersion, newVersion, outputPath, projectPath } from '../paths.mjs';
 import { previewArticle } from '../images/article.mjs';
+import { sendArticle } from '../images/send.mjs';
 import { wpLogin } from './draft-files.mjs';
 
 // Plans and the render report are working files: projects/<recipe>/images/. Finished images are versioned:
@@ -187,15 +188,28 @@ async function apply({ args, flags, cwd }) {
   return results.every((r) => r.ok) ? 0 : 1;
 }
 
+const login = (cwd) => {
+  const { user, password } = wpLogin(cwd);
+  return { user, password: password.replace(/\s+/g, ' ') };
+};
+
 // The recipe's article on WordPress with its finished images in place, as a local page. It reads the site and never writes to it.
 async function preview({ args, flags, cwd }) {
   const recipe = args[0] && path.basename(args[0]);
   if (!recipe) throw new Error('Usage: cirg images preview <recipe> [--post=<id>]');
   if (flags.post !== undefined && !/^\d+$/.test(flags.post)) throw new Error('Use --post=<number> (with an equals sign).');
-  const { user, password } = wpLogin(cwd);
-  const result = await previewArticle({ cwd, recipe, postId: flags.post && Number(flags.post), user, password: password.replace(/\s+/g, ' '), latest: (role) => latestImage(cwd, recipe, role) });
+  const result = await previewArticle({ cwd, recipe, postId: flags.post && Number(flags.post), ...login(cwd), latest: (role) => latestImage(cwd, recipe, role) });
   console.log(JSON.stringify(result, null, 2));
   return 0;
+}
+
+// The images of the approved preview into the WordPress draft. Run it only after the editor's yes.
+async function send({ args, cwd }) {
+  const recipe = args[0] && path.basename(args[0]);
+  if (!recipe) throw new Error('Usage: cirg images send <recipe>');
+  const result = await sendArticle({ cwd, recipe, ...login(cwd) });
+  console.log(JSON.stringify(result, null, 2));
+  return result.status === 'done' ? 0 : 1;
 }
 
 export default async function images(ctx) {
@@ -205,5 +219,6 @@ export default async function images(ctx) {
   if (sub === 'auto') return auto(rest);
   if (sub === 'apply') return apply(rest);
   if (sub === 'preview') return preview(rest);
-  throw new Error('Usage: cirg images plan [photo-folder] | cirg images auto [photo-folder] | cirg images apply [plan.json|folder] [--only=role,role] | cirg images preview <recipe> [--post=<id>]   (photo folder defaults to footage/)');
+  if (sub === 'send') return send(rest);
+  throw new Error('Usage: cirg images plan [photo-folder] | cirg images auto [photo-folder] | cirg images apply [plan.json|folder] [--only=role,role] | cirg images preview <recipe> [--post=<id>] | cirg images send <recipe>   (photo folder defaults to footage/)');
 }
