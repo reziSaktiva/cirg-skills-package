@@ -38,6 +38,8 @@ Sizes come from `skills/cirg-image-edit/references/formats.md`.
 
 Put each recipe's photos in its own folder in `footage/`, named after the focus keyword: `footage/air-fryer-garlic-bread/`. Several recipes: one folder each, side by side in `footage/`. Then say "make the images for this recipe" (or give another folder if your photos are elsewhere). That is all it needs: it picks the photos and makes everything, then shows you one sheet with all the images and asks if you are happy.
 
+**Step photos** (for the article): put your photos of the cooking steps in a `steps` folder inside the recipe's folder, `footage/<recipe>/steps/`. When the images go into the article draft, the agent matches each photo to its step, resizes it to 1920x1080 without text and shows you the preview. Name them in the order they were taken, so several photos of one step stay in order.
+
 Each image goes to its own folder, `output/<recipe>/images/<image>/v-1/`, with the photo, crop and text that made it in `assets/`. When you ask for a change, only the changed image gets a new version (`v-2`, `v-3`, ...) and the old one is kept. `output/<recipe>/images/contact-sheet.jpg` shows the newest of all eight side by side. Your photos in `footage/` are never changed.
 
 ## Making only some images, or changing one
