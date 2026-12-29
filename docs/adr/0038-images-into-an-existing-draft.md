@@ -1,6 +1,6 @@
 # 0038. The image skill fills an existing WordPress draft, after a local preview
 
-Status: accepted, built. The block editor and Preview check below is still open.
+Status: accepted, built
 
 Putting images into the draft was step 5 of the **recipe workflow**, done by hand (ADR 0032). `cirg-image-edit` now does it for recipe articles, once the editor is happy with the images. It is the first time a skill changes a post that already exists on the site.
 
@@ -16,7 +16,7 @@ Tested on one unpublished draft titled "CIRG TEST", made with the create-draft a
 
 - **Updating the content is safe.** `content.raw` read back byte for byte as it was sent. Outside the filled photo spots nothing changed: text, the empty spot, the FAQ block, the reusable block reference and the recipe card block. The recipe card's data and the reusable block itself were unchanged, and the post stayed a draft.
 - **The card photo can be set** without changing the card's other fields, by setting the recipe's own featured image. `image_id` and `image_url` follow it; so do the unset pin image and video thumbnail, which fall back to it.
-- **Not yet checked:** that the block editor accepts the image blocks without "unexpected content", and Preview. Both need a browser login, so the owner checks them. The rendered content returned by REST shows the images, the FAQ and the card.
+- **The block editor and Preview are fine.** The owner checked the test draft in both on 2026-12-29: no problems. That draft was filled by the live test’s own requests, so the finished commands still have their run on the smoke checklist.
 
 ### Requests that work
 
