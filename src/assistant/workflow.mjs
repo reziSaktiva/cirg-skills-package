@@ -6,6 +6,7 @@ import { ROLE_NAMES } from '../images/roles.mjs';
 import { OUTPUTS } from '../posts/outputs.mjs';
 import { recipePosts } from '../posts/history.mjs';
 import { draftFile, logFile, outputPath, versions } from '../paths.mjs';
+import { readRecord } from '../wp/record.mjs';
 
 export const SKILL = {
   draft: 'cirg-create-recipe-draft', images: 'cirg-image-edit', post: 'cirg-schedule-posts',
@@ -28,6 +29,14 @@ function draftState(cwd, recipe) {
   return null;
 }
 
+/** Step 5 is done once the record says images were set (ADR 0038); until then the editor may add them by hand, so it blocks nothing. */
+function articleImages(cwd, recipe) {
+  const sent = readRecord(cwd, recipe)?.sent;
+  if (!sent) return { status: 'by hand', detail: 'no images set in the draft by the image step; they can also be added by hand' };
+  const empty = sent.empty ?? [];
+  return { status: 'done', detail: empty.length ? `images set in the draft; photo spots still empty: ${empty.join(', ')}` : 'images set in the draft' };
+}
+
 /** A post counts as posted once it is scheduled or sent; a bare draft in Buffer still waits for scheduling. */
 const isPosted = (p) => p.status === 'scheduled' || p.status === 'sent';
 const stateOf = (p) => (p.status === 'scheduled' ? `scheduled${p.scheduledAt ? ` for ${p.scheduledAt}` : ''}` : p.status === 'sent' ? 'sent' : 'waiting as a draft');
@@ -48,7 +57,7 @@ function postsOf(cwd, recipe, ids, recorded) {
 
 /**
  * -> { steps: [{ n, name, status, detail, skill }], next: { n, name, skill, say } | null }
- * `skill` on a step is the skill that does it (null for steps done by hand or not tracked).
+ * `skill` on a step is the skill that does it (null for steps no skill does or tracks).
  */
 export function readSteps(cwd, recipe) {
   const recorded = recipePosts(cwd, recipe);
@@ -65,7 +74,7 @@ export function readSteps(cwd, recipe) {
     { n: 2, name: 'The final recipe, cooked and tested', status: 'by hand', detail: 'the team cooks and tests it', skill: null },
     { n: 3, name: 'The article draft', status: flag(draft), detail: draft ?? 'no draft yet', skill: SKILL.draft },
     { n: 4, name: 'Edit the images', status: flag(imagesDone), detail: imagesDone ? `all ${ROLE_NAMES.length} images made` : `${made.length} of ${ROLE_NAMES.length} images made`, skill: SKILL.images },
-    { n: 5, name: 'Put the images into the draft', status: 'by hand', detail: 'done by hand for now', skill: null },
+    { n: 5, name: 'Put the images into the draft', ...articleImages(cwd, recipe), skill: SKILL.images },
     { n: 6, name: 'Post the images', status: flag(imagePosts.done), detail: imagePosts.detail, skill: SKILL.post },
     { n: 7, name: 'Short video, then post it', status: flag(shortPosts.done), detail: shortPosts.detail, skill: SKILL.short },
     { n: 8, name: 'Full video, then post it', status: flag(fullPosts.done), detail: fullPosts.detail, skill: SKILL.full },
