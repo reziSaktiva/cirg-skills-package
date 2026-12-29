@@ -45,7 +45,7 @@ You may ask only these:
 5. **A plan that already exists:** "Change the images I already made" (Recommended) or "Start over". Never start over without this answer.
 6. **After rendering, one check:** "Happy with these?" (Step 4).
 7. **When changing an image:** the new value the editor did not give (for example "What should the new title be?"), the menu questions under "Changing an image", and "Happy with it now?".
-8. **The images in the article** (Step 5b): "Do you want to set these images in the article?"
+8. **The images in the article** (Step 5b): "Do you want to set these images in the article?", or after a change to an image already there, "Replace it in the article draft?"
 9. **A draft found by its slug** (Step 5b): "Is this the article?"
 10. **No article on WordPress yet** (Step 5b): "Create the draft first?"
 11. **The preview** (Step 5b): "Add these images to the draft?"
@@ -161,4 +161,8 @@ If the editor named a change but not its new value ("change the title"), ask for
 | move or resize the crop of one image | that role's `crop` | `apply <plan> --only=<role>` |
 | fix or add an ingredient label | `outputs.ingredient.labels` | `apply <plan> --only=ingredient` |
 
-After rendering, open the changed image, check it, tell the editor which images got a new version (the `version` and `file` in the output; the old version is kept), and ask "Happy with it now?" ("Yes" / "Change something else"). The other images stay as they were. On yes, run Step 6 for the postable images that got a new version, unless this conversation already asked it.
+After rendering, open the changed image, check it, tell the editor which images got a new version (the `version` and `file` in the output; the old version is kept), and ask "Happy with it now?" ("Yes" / "Change something else"). The other images stay as they were. On yes, first offer the replacement (below), then run Step 6 for the postable images that got a new version, unless this conversation already asked it.
+
+### An image already in the article
+
+Offer this only when the changed image is in the draft: `projects/<recipe>/draft/wordpress.json` lists its role name under `places` (`featured`, `card` or a spot's `images`). Say nothing for any other image. Ask "Replace it in the article draft?" ("Yes, show me" / "Not now"), once for all changed images of a recipe. On yes, follow Step 5b from the preview: the same preview, the same "Add these images to the draft?" and the same `send`. The preview shows the article with the new version. Only an image the skill put there and that is still in the post is replaced; one the editor removed or swapped on WordPress is left alone, and `warnings` says so: tell them. The old file stays in the Media library. When `placed` in the preview is empty there is nothing to send: say why from `warnings` and do not ask.
