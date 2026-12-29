@@ -20,6 +20,12 @@ const reference = (cwd, name, parse) => {
 export const linkIndex = (cwd) => reference(cwd, 'links.md', parseLinkIndex);
 export const tagIndex = (cwd) => reference(cwd, 'tags.md', parseTagIndex);
 
+// The sign-in for core REST: an application password is shown with spaces, which are sent as single ones.
+export function restLogin(cwd) {
+  const { user, password } = wpLogin(cwd);
+  return { user, password: password.replace(/\s+/g, ' ') };
+}
+
 // The editor's WordPress sign-in from .env.
 export function wpLogin(cwd) {
   const env = loadEnv(cwd);

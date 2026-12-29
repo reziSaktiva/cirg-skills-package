@@ -168,7 +168,7 @@ Then, in plain words:
 Then the lists that have items: **Please check** (recipe problems, the story note when generated, guessed cuisine, a keyword that came from a guess, each warning from the result in one plain sentence), **Ideas I added**, **Still missing** (storage, nutrition, any `[SOURCE NEEDED]`). Do not show word or link counts. If a WordPress draft was created, end with:
 
 > "Your turn:
-> 1. Each yellow line that starts with [IMAGE: is a photo spot. Add your photo there and delete the yellow line.
+> 1. Each yellow line that starts with [IMAGE: is a photo spot. Add your photo there and delete the yellow line. Or ask your agent to make the images for this recipe: it can add the photos to the draft for you, after showing you a preview.
 > 2. Read the whole draft and the Please check list above.
 > 3. Check the recipe card at the very bottom against your document.
 > 4. When you are happy, press Publish at the top right. Nothing goes live until you do."

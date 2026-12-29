@@ -1,40 +1,14 @@
 // An approved roundup.json becomes a draft on the site through core REST (ADR 0035): a WP Recipe Maker List, then the post that
 // embeds it. Only new items are created, always as drafts; nothing that exists is changed or deleted.
-import fs from 'node:fs';
 import path from 'node:path';
 
 import { WP_URL } from '../services.mjs';
+import { escapeHtml } from '../html.mjs';
 import { decode } from '../references/fetch.mjs';
-import { createWp, basicAuth, unreachable, REJECTED } from '../wp/client.mjs';
+import { createWp } from '../wp/client.mjs';
+import { EVERY_STATUS, editLink, restClient, uploadMedia } from '../wp/rest.mjs';
 import { setSeo } from '../wp/create.mjs';
 import { LIST_TOKEN } from './validate.mjs';
-
-const API = `${WP_URL}/wp-json/wp/v2`;
-const EVERY_STATUS = 'publish,future,draft,pending,private';
-const PHOTO_TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' };
-
-const editLink = (id) => `${WP_URL}/wp-admin/post.php?post=${id}&action=edit`;
-const escape = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-function restClient(user, password) {
-  const auth = basicAuth(user, password);
-  return async (route, { method = 'GET', json, headers = {}, body } = {}) => {
-    let res;
-    try {
-      res = await fetch(`${API}/${route}`, {
-        method,
-        headers: { Authorization: auth, Accept: 'application/json', ...(json && { 'Content-Type': 'application/json' }), ...headers },
-        body: json ? JSON.stringify(json) : body,
-      });
-    } catch (e) {
-      throw new Error(unreachable(e));
-    }
-    if (res.status === 401) throw new Error(REJECTED);
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data) throw new Error(`The website refused (HTTP ${res.status}): ${data?.message ?? 'no readable answer'}`);
-    return data;
-  };
-}
 
 // Core REST takes category and tag IDs, not names. A name the site does not have is never created.
 async function termIds(rest, kind, names = []) {
@@ -54,15 +28,7 @@ async function uploadPhotos(rest, items, cwd, warnings) {
   for (const [i, it] of items.entries()) {
     if (!it.image || /^https?:\/\//i.test(it.image)) continue;
     try {
-      const ext = path.extname(it.image).toLowerCase();
-      if (!PHOTO_TYPES[ext]) throw new Error('only jpg, png, webp and gif photos can be uploaded');
-      const name = path.basename(it.image, path.extname(it.image)).replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'photo';
-      const media = await rest(`media?alt_text=${encodeURIComponent(it.name)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': PHOTO_TYPES[ext], 'Content-Disposition': `attachment; filename="${name}${ext}"` },
-        body: fs.readFileSync(path.resolve(cwd, it.image)),
-      });
-      photos.set(i, { id: media.id, url: media.source_url });
+      photos.set(i, await uploadMedia(rest, { file: path.resolve(cwd, it.image), alt: it.name }));
     } catch (e) {
       warnings.push(`The photo for "${it.name}" (${it.image}) was not uploaded: ${e.message}. Add it to the List entry yourself.`);
     }
@@ -79,7 +45,7 @@ const listItem = (it, i, photo) => {
     data: {
       type: it.source, id: ours ? it.recipeId : 0, link: ours ? '' : it.link, nofollow: '', newtab: '1',
       image: photo?.id ?? 0, image_url: photo?.url ?? '', credit: ours ? '' : it.credit,
-      name: it.name, button: '', summary: `<p>${escape(it.summary.trim())}</p>`,
+      name: it.name, button: '', summary: `<p>${escapeHtml(it.summary.trim())}</p>`,
     },
   };
 };

@@ -27,8 +27,17 @@ export const KEYWORD_INDEX = path.join(OUTPUT, 'keywords-research.md');
 /** The log of a skill: logs/<skill>/log.md under the work folder. */
 export const logFile = (cwd, skill) => path.join(cwd, 'logs', skill, 'log.md');
 export const draftFile = (recipe) => projectPath(recipe, 'draft', 'draft.json');
+/** The recipe's WordPress post, and for each place the image version and Media library item set in it (ADR 0038). */
+export const postRecordFile = (recipe) => projectPath(recipe, 'draft', 'wordpress.json');
+/** The agent's placement plan, which image goes in which photo spot; and what the last preview was built from. */
+export const placementFile = (recipe) => projectPath(recipe, 'draft', 'placement.json');
+export const previewSnapshotFile = (recipe) => projectPath(recipe, 'draft', 'preview.json');
+export const previewPageFile = (recipe) => outputPath(recipe, 'article', 'preview.html');
 
 const VERSION = /^v-(\d+)$/;
+
+/** The number of a version folder (".../v-3" -> 3). */
+export const versionNumber = (versionDir) => Number(VERSION.exec(path.basename(versionDir))?.[1]);
 
 /** The version numbers in a type folder (output/<recipe>/images/<type>), smallest first. */
 export function versions(typeDir) {

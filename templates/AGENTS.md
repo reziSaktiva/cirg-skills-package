@@ -24,7 +24,7 @@ Skills are in the folder your tool reads: `.claude/skills` for Claude Code, `.ag
 - "do keyword research" -> `cirg-keyword-research`
 - "draft a post for this recipe" -> `cirg-create-recipe-draft`
 - "make a recipe roundup about <theme>" -> `cirg-create-roundup-draft`
-- "make the images for this folder" -> `cirg-image-edit`
+- "make the images for this folder" or "set the images in the article" -> `cirg-image-edit`
 - "make the reel and story" -> `cirg-create-short-videos`
 - "make the full video" or "the YouTube video" -> `cirg-create-full-videos`
 - "post these to social media", "schedule the reel" or "connect buffer" -> `cirg-schedule-posts`
