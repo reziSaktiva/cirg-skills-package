@@ -1,8 +1,8 @@
 # 0038. The image skill fills an existing WordPress draft, after a local preview
 
-Status: accepted, not built
+Status: accepted, built. The block editor and Preview check below is still open.
 
-Putting images into the draft was step 5 of the **recipe workflow**, done by hand (ADR 0032). `cirg-image-edit` will do it for recipe articles, once the editor is happy with the images. It is the first time a skill changes a post that already exists on the site.
+Putting images into the draft was step 5 of the **recipe workflow**, done by hand (ADR 0032). `cirg-image-edit` now does it for recipe articles, once the editor is happy with the images. It is the first time a skill changes a post that already exists on the site.
 
 - **Only a draft, only the photo spots.** The CLI reads the post's current content from WordPress and replaces only the **photo spots** still in it, so text the editor changed there stays. A published or scheduled post is never changed. An image is replaced later only if the skill added it. Nothing is deleted from the Media library.
 - **Preview first.** The article is shown with its images as a page on the editor's computer, with the empty spots and unused photos listed. Nothing is uploaded before the editor's yes.

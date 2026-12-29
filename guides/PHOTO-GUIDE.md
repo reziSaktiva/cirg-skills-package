@@ -38,7 +38,9 @@ Sizes come from `skills/cirg-image-edit/references/formats.md`.
 
 Put each recipe's photos in its own folder in `footage/`, named after the focus keyword: `footage/air-fryer-garlic-bread/`. Several recipes: one folder each, side by side in `footage/`. Then say "make the images for this recipe" (or give another folder if your photos are elsewhere). That is all it needs: it picks the photos and makes everything, then shows you one sheet with all the images and asks if you are happy.
 
-**Step photos** (for the article): put your photos of the cooking steps in a `steps` folder inside the recipe's folder, `footage/<recipe>/steps/`. When the images go into the article draft, the agent matches each photo to its step, resizes it to 1920x1080 without text and shows you the preview. Name them in the order they were taken, so several photos of one step stay in order.
+**Step photos** (for the article): put your photos of the cooking steps in a `steps` folder inside the recipe's folder, `footage/<recipe>/steps/`. When the images go into the article draft, the agent matches each photo to its step, resizes it to 1920x1080 without text and shows you the preview. Name them in the order they were taken, so several photos of one step stay in order. A photo that fits no step is left out and named.
+
+**Setting the images in the article:** after you approve the images, say yes to "Do you want to set these images in the article?" (or ask later, "set the images in the article"). You see the article with its photos on your computer first, can move, swap or remove any of them in your own words, and only your yes adds them to the WordPress draft. Details in `START-HERE.md`.
 
 Each image goes to its own folder, `output/<recipe>/images/<image>/v-1/`, with the photo, crop and text that made it in `assets/`. When you ask for a change, only the changed image gets a new version (`v-2`, `v-3`, ...) and the old one is kept. `output/<recipe>/images/contact-sheet.jpg` shows the newest of all eight side by side. Your photos in `footage/` are never changed.
 
@@ -58,4 +60,4 @@ Your earlier choices are kept, so a change never starts the whole recipe over. I
 
 ## If the agent asks you questions
 
-It only asks for what it cannot find: the folder, a missing title or category, or the ingredient list. It asks one question at a time; click an answer or say it in your own words. After the images are made it asks one question, "Happy with these?". If not, say which image and what to change.
+It only asks for what it cannot find: the folder, a missing title or category, or the ingredient list. It asks one question at a time; click an answer or say it in your own words. After the images are made it asks "Happy with these?". If not, say which image and what to change. If the recipe has an article draft, it then offers to set the images in the article.
