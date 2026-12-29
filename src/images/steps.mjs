@@ -11,12 +11,21 @@ import { JPEG_QUALITY, uprightSize } from './render.mjs';
 const WIDTH = 1920;
 const HEIGHT = 1080;
 const SMALL_LIMIT = 0.75; // as for the branded images: much smaller than the output looks soft
-const HOW_TO = /how to|method|instructions|directions/i;
+const HOW_TO = /how to(?!\s+(?:serve|store|freeze|reheat))|method|instructions|directions/i; // the method, not "HOW TO SERVE"
 
 export const stepPhotoName = (photo) => `Step photo ${photo}`;
 
-/** The photo spots that are steps of the method, in order: a step's number is its place in this list. */
+/** Of the photo spots or places, those that are steps of the method, in order. */
 export const stepSpots = (spots) => spots.filter((s) => HOW_TO.test(s.heading));
+
+/**
+ * The name a spot's step photos are uploaded under, from its real position among the article's photo places (filled or not):
+ * "step-2" for the second step, "photo-5" for a spot that is no step, so it never takes a step's name.
+ */
+export function spotName(places, spot) {
+  const step = stepSpots(places).findIndex((p) => p.start === spot.start);
+  return step === -1 ? `photo-${places.findIndex((p) => p.start === spot.start) + 1}` : `step-${step + 1}`;
+}
 
 // The footage folder the images were made from, else the one named after the recipe.
 function stepsFolder(cwd, recipe) {

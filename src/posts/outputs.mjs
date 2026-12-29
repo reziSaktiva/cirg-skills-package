@@ -6,7 +6,7 @@
 // "story" here is the video; the 1080x1920 story image role is never posted.
 import fs from 'node:fs';
 import path from 'node:path';
-import { outputPath, latestVersion, versions, unix, findCompleteVideo } from '../paths.mjs';
+import { outputPath, latestVersion, versions, unix, findCompleteVideo, versionNumber } from '../paths.mjs';
 
 export const OUTPUTS = {
   reel: { kind: 'video', folder: 'videos', ext: 'mp4', label: 'reel' },
@@ -34,6 +34,6 @@ export function findOutput(cwd, recipe, id, wanted) {
   const file = o.kind === 'video' ? findCompleteVideo(dir, recipe, id) : path.join(dir, `${id}.${o.ext}`);
   if (!file || !fs.existsSync(file)) return null;
   const name = path.basename(file);
-  const number = Number(path.basename(dir).slice(2));
+  const number = versionNumber(dir);
   return { id, ...o, version: `v-${number}`, number, dir, file, rel: unix(path.relative(cwd, file)), name, bytes: fs.statSync(file).size };
 }

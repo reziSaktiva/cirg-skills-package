@@ -111,12 +111,13 @@ test('replace: a featured image or card photo the editor changed or removed on W
     site.posts[0].featured_media = theirs;
     site.card.featured_media = theirs;
     await photo(cwd, 'featured', 2);
-    await preview(cwd, site);
-    const r = await send(cwd, site);
+    const p = await preview(cwd, site);
+    assert.deepEqual(p.placed, []);
+    assert.match(p.warnings.join('\n'), /recipe card (already has its own photo|photo was removed)/);
+    await assert.rejects(() => send(cwd, site), /places no image/);
     assert.equal(site.posts[0].featured_media, theirs);
     assert.equal(site.card.featured_media, theirs);
-    assert.deepEqual(contentWrites(newWrites()), []);
-    assert.match(r.warnings.join('\n'), /recipe card (already has its own photo|photo was removed)/);
+    assert.deepEqual(newWrites(), []);
   }
 });
 

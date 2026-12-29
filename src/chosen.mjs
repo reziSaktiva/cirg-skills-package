@@ -3,7 +3,7 @@
 //   agents: the agents `cirg init` set up (rules file and Ahrefs MCP config).
 import fs from 'node:fs';
 import path from 'node:path';
-import { SKILL_SERVICES, SKILL_OPTIONAL_SERVICES } from './services.mjs';
+import { SKILL_SERVICES, SKILL_OPTIONAL_SERVICES, SERVICES_OFFERED_LATER } from './services.mjs';
 import { readJsonFile } from './json.mjs';
 
 export const CONFIG_FILE = 'cirg.json';
@@ -58,8 +58,8 @@ export function readAgents(cwd) {
   return list.length ? list : null;
 }
 
-// Every service the chosen skills need or can use, in registry order.
+// Every service the chosen skills need or can use up front, in registry order.
 export function servicesFor(skills, { optional = true } = {}) {
-  const set = new Set(skills.flatMap((s) => [...(SKILL_SERVICES[s] ?? []), ...(optional ? SKILL_OPTIONAL_SERVICES[s] ?? [] : [])]));
+  const set = new Set(skills.flatMap((s) => [...(SKILL_SERVICES[s] ?? []), ...(optional ? (SKILL_OPTIONAL_SERVICES[s] ?? []).filter((n) => !SERVICES_OFFERED_LATER[s]?.includes(n)) : [])]));
   return [...set];
 }

@@ -36,6 +36,9 @@ export const previewPageFile = (recipe) => outputPath(recipe, 'article', 'previe
 
 const VERSION = /^v-(\d+)$/;
 
+/** The number of a version folder (".../v-3" -> 3). */
+export const versionNumber = (versionDir) => Number(VERSION.exec(path.basename(versionDir))?.[1]);
+
 /** The version numbers in a type folder (output/<recipe>/images/<type>), smallest first. */
 export function versions(typeDir) {
   if (!fs.existsSync(typeDir)) return [];

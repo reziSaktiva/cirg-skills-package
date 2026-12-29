@@ -3,13 +3,12 @@
 import path from 'node:path';
 
 import { WP_URL } from '../services.mjs';
+import { escapeHtml } from '../html.mjs';
 import { decode } from '../references/fetch.mjs';
 import { createWp } from '../wp/client.mjs';
 import { EVERY_STATUS, editLink, restClient, uploadMedia } from '../wp/rest.mjs';
 import { setSeo } from '../wp/create.mjs';
 import { LIST_TOKEN } from './validate.mjs';
-
-const escape = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // Core REST takes category and tag IDs, not names. A name the site does not have is never created.
 async function termIds(rest, kind, names = []) {
@@ -46,7 +45,7 @@ const listItem = (it, i, photo) => {
     data: {
       type: it.source, id: ours ? it.recipeId : 0, link: ours ? '' : it.link, nofollow: '', newtab: '1',
       image: photo?.id ?? 0, image_url: photo?.url ?? '', credit: ours ? '' : it.credit,
-      name: it.name, button: '', summary: `<p>${escape(it.summary.trim())}</p>`,
+      name: it.name, button: '', summary: `<p>${escapeHtml(it.summary.trim())}</p>`,
     },
   };
 };
