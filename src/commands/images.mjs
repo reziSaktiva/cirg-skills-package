@@ -5,6 +5,8 @@ import { ROLES, ROLE_NAMES } from '../images/roles.mjs';
 import { contactSheet, renderRole } from '../images/render.mjs';
 import { analyzePhoto, assignRoles } from '../images/auto.mjs';
 import { FOOTAGE, PROJECTS, dropVersion, latestVersion, newVersion, outputPath, projectPath } from '../paths.mjs';
+import { previewArticle } from '../images/article.mjs';
+import { wpLogin } from './draft-files.mjs';
 
 // Plans and the render report are working files: projects/<recipe>/images/. Finished images are versioned:
 // output/<recipe>/images/<type>/v-N/<type>.jpg with the photo, crop and text that made it in v-N/assets/.
@@ -185,11 +187,23 @@ async function apply({ args, flags, cwd }) {
   return results.every((r) => r.ok) ? 0 : 1;
 }
 
+// The recipe's article on WordPress with its finished images in place, as a local page. It reads the site and never writes to it.
+async function preview({ args, flags, cwd }) {
+  const recipe = args[0] && path.basename(args[0]);
+  if (!recipe) throw new Error('Usage: cirg images preview <recipe> [--post=<id>]');
+  if (flags.post !== undefined && !/^\d+$/.test(flags.post)) throw new Error('Use --post=<number> (with an equals sign).');
+  const { user, password } = wpLogin(cwd);
+  const result = await previewArticle({ cwd, recipe, postId: flags.post && Number(flags.post), user, password: password.replace(/\s+/g, ' '), latest: (role) => latestImage(cwd, recipe, role) });
+  console.log(JSON.stringify(result, null, 2));
+  return 0;
+}
+
 export default async function images(ctx) {
   const sub = ctx.args[0];
   const rest = { ...ctx, args: ctx.args.slice(1) };
   if (sub === 'plan') return plan(rest);
   if (sub === 'auto') return auto(rest);
   if (sub === 'apply') return apply(rest);
-  throw new Error('Usage: cirg images plan [photo-folder] | cirg images auto [photo-folder] | cirg images apply [plan.json|folder] [--only=role,role]   (photo folder defaults to footage/)');
+  if (sub === 'preview') return preview(rest);
+  throw new Error('Usage: cirg images plan [photo-folder] | cirg images auto [photo-folder] | cirg images apply [plan.json|folder] [--only=role,role] | cirg images preview <recipe> [--post=<id>]   (photo folder defaults to footage/)');
 }
