@@ -4,11 +4,11 @@ The knowledge behind how a CIRG recipe article is made in WordPress. Each part b
 
 | Part | Where it lives | Status |
 | --- | --- | --- |
-| SEO / Ahrefs | `recipe-post-template.md` section 4 (SEO pattern); keyword numbers come from the `cirg-keyword-research` skill. | In place |
-| Research from the legacy 50 recipe articles | Today: the 10 latest published posts in `reference/articles/`. | **Pending.** A 50-article study is a separate task. Use the 10 until it lands. |
-| Knowledge to create a recipe | `recipe-post-template.md` sections 2, 3 and 6 (structure, domain facts, body versus recipe card). | In place |
-| Rules for external and internal linking | `recipe-post-template.md` and this skill's Step 4. Internal links only from `reference/links.md`; external only from pages actually read. | In place |
-| Deliver an experience more naturally | Template section 1 (voice) and the skill's Step 3. Generated experience must be plain, concrete and editable by the editor. | In place |
-| Use related and focus keywords in the article | `keyword-usage.md` | In place (draft rules to review) |
+| SEO / Ahrefs | `../../cirg-copywriting/references/seo.md`; keyword numbers come from the `cirg-keyword-research` skill. | In place |
+| Research from the legacy 50 recipe articles | Today: the newest posts in `reference/articles/` for layout, and the five voice posts in `reference/voice/`. | **Pending.** A 50-article study is a separate task. Use these until it lands. |
+| Knowledge to create a recipe | `recipe-post-template.md` sections 1, 2 and 4 (structure, domain facts, body versus recipe card). | In place |
+| Rules for external and internal linking | `../../cirg-copywriting/references/seo.md` and this skill's Step 4. Internal links only from `reference/links.md`; external only from pages actually read. | In place |
+| Tell the editor's kitchen story naturally | `../../cirg-copywriting/references/voice.md` | In place |
+| Use related and focus keywords in the article | `../../cirg-copywriting/references/seo.md` | In place |
 
 Result: the pattern for creating an article in WordPress, followed in `SKILL.md`.

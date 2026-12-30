@@ -26,6 +26,7 @@ test('ready when project files and credentials are in place (offline)', async ()
   installAgentFiles(d, ['claude']);
   fs.writeFileSync(path.join(d, '.gitignore'), '.env\n');
   fs.mkdirSync(path.join(d, 'reference/articles'), { recursive: true });
+  fs.mkdirSync(path.join(d, 'reference/voice'));
   fs.writeFileSync(path.join(d, 'reference/articles/a.md'), 'x');
   fs.writeFileSync(path.join(d, 'reference/tags.md'), 'x');
   const env = { NOTION_TOKEN: 't', NOTION_KEYWORDS_DB: 'd', AHREFS_MCP_KEY: 'k', WP_USER: 'u', WP_APP_PASSWORD: 'a', ELEVENLABS_API_KEY: 'sekret-voice-key', ELEVENLABS_VOICE_ID: 'v' };

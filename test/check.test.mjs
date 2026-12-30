@@ -20,6 +20,7 @@ test('ok when everything is set (offline)', async () => {
   const env = { WP_USER: 'n', WP_APP_PASSWORD: 'p' };
   const d = tmp();
   fs.mkdirSync(path.join(d, 'reference/articles'), { recursive: true });
+  fs.mkdirSync(path.join(d, 'reference/voice'));
   fs.writeFileSync(path.join(d, 'reference/articles/a.md'), 'x');
   fs.writeFileSync(path.join(d, 'reference/tags.md'), 'x');
   const r = await check('cirg-create-recipe-draft', { cwd: d, offline: true, env });
@@ -42,6 +43,7 @@ test('references: missing, fresh, stale', () => {
   const d = tmp();
   assert.equal(referencesStatus(d), 'missing');
   fs.mkdirSync(path.join(d, 'reference/articles'), { recursive: true });
+  fs.mkdirSync(path.join(d, 'reference/voice'));
   const f = path.join(d, 'reference/articles/a.md');
   fs.writeFileSync(f, 'x');
   assert.equal(referencesStatus(d), 'missing'); // no tags.md yet

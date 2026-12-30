@@ -5,6 +5,8 @@ import { createRoundupDraft } from '../roundup/create.mjs';
 import { findForRoundup } from '../roundup/find.mjs';
 import { readForRoundup } from '../roundup/read.mjs';
 import { validateRoundup, checkRecipeIds } from '../roundup/validate.mjs';
+import { styleAdvice } from '../copy/check.mjs';
+import { recentTexts } from '../copy/recent.mjs';
 import { readDraft, linkIndex, tagIndex, restLogin } from './draft-files.mjs';
 
 const USAGE = 'Usage: cirg roundup find <search words or recipe links...> (one search per argument; quote a phrase) | read <post links...> | validate <roundup.json> | create-draft <roundup.json>';
@@ -19,7 +21,7 @@ export default async function roundup({ args, cwd }) {
     errors.push(...await checkRecipeIds(article?.items));
     if (!index) warnings.push('reference/links.md not found: internal links were not checked.');
     if (sub === 'validate' || errors.length) {
-      console.log(JSON.stringify({ ok: !errors.length, errors, warnings }, null, 2));
+      console.log(JSON.stringify({ ok: !errors.length, errors, warnings, style: styleAdvice(article, { kind: 'roundup', recent: recentTexts(cwd, rest[0]) }) }, null, 2));
       return errors.length ? 1 : 0;
     }
     const result = await createRoundupDraft({ article, cwd, ...restLogin(cwd) });

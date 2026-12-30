@@ -12,7 +12,7 @@ Usage:
   cirg skills [choose <jobs>]             List the job skills, or save the editor's jobs (keywords, recipe, roundup, images, videos, full-videos, all) in cirg.json
                                           Is the project ready to use? One verdict per skill, with the fix
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)
-  cirg references fetch [--count N]       Save latest articles and link index to reference/
+  cirg references fetch [--count N]       Save latest articles, voice posts and link index to reference/
   cirg keywords check|estimate|run|related|related-save|related-notion|save|notion|lookup  Rank keywords from Ahrefs MCP results, keep them, optionally add to Notion
   cirg mcp install | ahrefs-header        Add the Ahrefs MCP (and the Notion MCP for Claude Code, Cursor, Codex) to each agent's MCP file; the Ahrefs key stays in .env
   cirg notion table <link>                Save which Notion table holds the keywords (for the Notion MCP sign-in)
