@@ -7,7 +7,7 @@ description: Turn a finished, tested recipe from the Cook It Real Good team into
 
 The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. The editor sends a recipe they already cooked and approved. You write the article around it so it reads like the posts already on the site. You never publish anything.
 
-The flow: **inputs, then experience, then the draft shown in chat, then approval part by part (corrections loop back), then a result file, then an optional WordPress draft, then a short wrap-up.**
+The flow: **inputs, then the kitchen story, then the draft written and reviewed, then shown in chat, then approval part by part (corrections loop back), then a result file, then an optional WordPress draft, then a short wrap-up.**
 
 ## Files
 
@@ -16,13 +16,14 @@ Read before writing; never work from memory of other food blogs. The first block
 | File | Use |
 | --- | --- |
 | `references/pattern-context.md` | Map of the knowledge behind every article and which file holds each part. Read first. |
-| `references/recipe-post-template.md` | Voice, the 16-block structure, domain facts, SEO fields, linking rules, guardrails. |
-| `references/keyword-usage.md` | Where the focus keyword and the related keywords go in the article. |
+| `../cirg-copywriting/SKILL.md` | The voice, the kitchen story, the SEO rules and the review before the editor sees the draft. It runs inside Steps 3 to 6; read it and its two references. |
+| `references/recipe-post-template.md` | The 16-block structure, domain facts, guardrails. |
 | `references/occasion.md` | Finding and confirming the occasion (Christmas, summer, all year) and what it changes. |
 | `references/block-markup.md` | Exact WordPress block patterns. |
 | `references/output-format.md` | The `draft.json` format and every field. |
 | `references/example-input.md` | What the editor's recipe document looks like and how to read it. |
-| `reference/articles/` (working folder) | The 10 latest published posts: current voice and format. Copy the pattern, never the sentences. |
+| `reference/articles/` (working folder) | The newest recipe posts and roundups: current layout. Copy the pattern, never the sentences. |
+| `reference/voice/` (working folder) | Five posts that show the house voice. |
 | `reference/links.md` (working folder) | The only allowed source of internal links. |
 | `reference/tags.md` (working folder) | The only allowed source of tags. |
 
@@ -37,7 +38,7 @@ One question per message, then wait. Always ask with your question tool (for exa
 Run `npm run cirg:check cirg-create-recipe-draft`.
 
 - `missing` or `invalid`: stop. Say in one sentence which service is the problem and to say "connect <service>" (the `fix` text), which opens the credentials form from the `cirg-setup` skill in this chat. Never ask for a secret in chat and never read `.env`. For any other problem, point them to `guides/TROUBLESHOOTING.md`. Re-run the check afterwards.
-- `references.status` is `missing` or `stale`: run `npm run cirg:references fetch` yourself, then say "Refreshed the 10 latest articles."
+- `references.status` is `missing` or `stale`: run `npm run cirg:references fetch` yourself, then say "Refreshed the latest articles."
 
 The check lists `optional` accounts. A missing one never stops you; it only limits one step:
 
@@ -75,43 +76,38 @@ Then ask, skipping what is known:
 
 ## Occasion
 
-When the inputs and the questions above are settled, find and confirm the occasion as in `references/occasion.md`, and write the story, intro, serving ideas and meta description for it.
+When the inputs and the questions above are settled, find and confirm the occasion as in `references/occasion.md`, and write the kitchen story, intro, serving ideas and meta description for it.
 
-## Step 3. Personal experience
+## Step 3. Kitchen story
 
-Ask: "Do you have your own cooking experience for {recipe} (what happened in your kitchen, who ate it, what you would change)?" Options:
-
-- **I'll write it** (the editor pastes it; say "Paste your experience here." and wait). Build the story only from it.
-- **Write it for me.** Generate the story as the site's usual narrator (a home cook with a daughter, a son and a husband), using only what is in the recipe.
-
-Generated experience must sound like a person, not a template: plain everyday words, one concrete kitchen detail per paragraph taken from the recipe (a smell, a sound, a step), no stock phrases ("mouthwatering", "culinary journey", "game changer", "a family favourite" with nothing behind it), no padding, nothing the recipe cannot support. No invented failed attempts, counts, years, names, places, brands or health effects; never "I tested this". It is always flagged in Please check as written for them, and the editor can change any sentence in the approval step.
+Ask for it as in `../cirg-copywriting/references/voice.md`, "Asking". Done when `story_source` is settled.
 
 ## Step 4. Plan silently
 
-1. **Categories:** `Recipes` plus 1 to 4 sub-categories by exact name from the template (section 4). `Quick and Easy` only if the whole time, rests included, is 30 minutes or less; `Air Fryer` if made in an air fryer; `Vegetarian` if no meat or fish.
+1. **Categories:** `Recipes` plus 1 to 4 sub-categories by exact name from `../cirg-copywriting/references/seo.md`. `Quick and Easy` only if the whole time, rests included, is 30 minutes or less; `Air Fryer` if made in an air fryer; `Vegetarian` if no meat or fish.
 2. **Tags:** 0 to 5 from `reference/tags.md`, spelled exactly as listed. Include any the editor named if they are in the list; if one is not, leave it out and say so under Please check. `[]` if none fit.
 3. **Optional history H2:** only when the editor supplied the facts or a web search gave a named source. Never as filler.
 4. **Internal links:** 5 to 12 from `reference/links.md`, never a URL that is not in it. The editor's recommended links come first (if one is not in `links.md`, say so and ask whether to use it). If the editor gave none, you choose the best ones and show them as suggestions in Step 5. Same category first, then close cousins. Never link the post to itself.
-5. **External links:** the editor's recommended links first. If none were given, suggest at most 2 you actually opened and read, with the exact URL and a reason. Never link a page you did not read. If you have no way to read pages, suggest none and say so.
-6. **Keywords:** place them following `references/keyword-usage.md`.
+5. **External links:** as in `../cirg-copywriting/references/seo.md`, each with the exact URL and a reason. If you have no way to read pages, say so.
+6. **Keywords:** place them following `../cirg-copywriting/references/seo.md`.
 
 ## Step 5. Write, then show the draft in chat
 
 Write the article following the 16 blocks of the template, `references/block-markup.md` and `references/output-format.md`. Key rules:
 
-- **Voice:** first person, warm, short sentences (about 14 words), contractions, bullets as fragments without a final period. Tips are rules ("Don't skip..."). About 3 exclamation marks. No emoji. Avoid em dashes. Match the newest articles in `reference/articles/`.
-- **Length:** 1,000 to 1,650 words before the recipe card, aim for 1,350, image placeholders excluded.
+- **Voice:** `../cirg-copywriting/references/voice.md`.
+- **Length:** usually 1,000 to 1,300 words before the recipe card, at most 1,650, photo spots excluded. The room goes to the voice, the reasons and useful tips.
 - **Time in the text:** the total time (prep plus cook, rests included) in the summary and meta description.
 - **Facts:** quantities, times and temperatures exactly as given. No added steps, preheat instructions, doneness temperatures or equipment. If the method and notes disagree, or something looks wrong, write the method as given and flag it.
 - **Units:** US cups, tbsp, tsp first; tinned or weighed items as `200 g (7 oz)`; Australian name first with the US term in brackets; air fryer temperatures in °F with the time.
 - **Storing:** only what the editor tested, plus general food safety that needs no source. If none was given, list "storage not provided" under Still missing.
 - **Health:** no medical or weight-loss claims.
-- **FAQ:** 4 to 5 search-style questions, answers of 1 to 4 sentences tied to this recipe.
+- **FAQ:** 2 to 5 questions, as in `seo.md`.
 - **Photo spots:** an `[IMAGE: ...]` placeholder after the summary, after the ingredients heading and after each step paragraph, with alt text. Never claim photos exist.
-- **Outside facts:** one named source at most, only a page you read, with its exact URL; otherwise leave it out or write `[SOURCE NEEDED: claim]`.
+- **Outside facts:** from a named source you read, with its exact URL; otherwise leave it out or write `[SOURCE NEEDED: claim]`.
 - **Closer:** write only the "Before you go" paragraph; the reusable block supplies the social links and the "📋 RECIPE" heading.
 
-Save it to `projects/<recipe>/draft/draft.json` now. `<recipe>` is the **recipe folder**: the focus keyword in lowercase with hyphens (`air fryer garlic bread` → `air-fryer-garlic-bread`), the same name the keyword, image and video skills use, so the image skill finds the title, category and ingredients here. That JSON is the single source of truth: the approval below, the result file and the WordPress draft are all made from it, and the editor never sees it. Do not paste JSON or block markup in chat. Then go straight to Step 6 and show the draft there, part by part, instead of pasting it whole.
+Save it to `projects/<recipe>/draft/draft.json` now. `<recipe>` is the **recipe folder**: the focus keyword in lowercase with hyphens (`air fryer garlic bread` → `air-fryer-garlic-bread`), the same name the keyword, image and video skills use, so the image skill finds the title, category and ingredients here. That JSON is the single source of truth: the approval below, the result file and the WordPress draft are all made from it, and the editor never sees it. Do not paste JSON or block markup in chat. Then review it as in `../cirg-copywriting/SKILL.md`, section 3 (its `validate` command is `npm run cirg:wp validate projects/<recipe>/draft/draft.json`), and only then go to Step 6 and show the draft there, part by part, instead of pasting it whole.
 
 Terms: the editor says "focus keyword"; the JSON, the validator and the template call the same thing the "focus keyphrase" (`seo.focus_keyphrase`, lower case).
 
@@ -119,14 +115,14 @@ Terms: the editor says "focus keyword"; the JSON, the validator and the template
 
 Show and approve the parts in this order, one part per message, each with the question "Is this part okay?" and clickable options "Approved" / "Change something":
 
-1. **Story** (the three paragraphs before the first heading). Say whether it was written by the editor or generated.
+1. **Kitchen story** (the paragraphs before the first heading). Say what it was made from: their own text (with the small fixes you made), their answers, or no story from them, so it has no people or events. Name each opinion in it that is yours, so they can change what they don't share.
 2. **Ingredients and method sections** (the headings and text; the recipe card is copied exactly from the editor's document and is not reviewed here).
 3. **Tips, variations and serving ideas.**
 4. **FAQ.**
 5. **Links:** internal and external, each with the sentence it sits in and why. For links you chose, say they are suggestions the editor can swap.
 6. **SEO fields:** occasion, title, slug, meta description, focus keyword, related keywords and where each is used, categories, tags, times.
 
-On "Change something", ask nothing more: wait for the editor's correction in their own words (a sentence, a word, "make it less formal"), apply only that, re-show that part and ask again. Keep the correction loop going until "Approved". A correction never silently changes another part; if it forces one (a new keyword needs a new H2), say so and re-show that part too. Never change recipe quantities, times or steps because the editor asked for different wording.
+On "Change something", ask nothing more: wait for the editor's correction in their own words (a sentence, a word, "make it less formal"), apply only that (`../cirg-copywriting/SKILL.md`, "After the editor has seen it"), re-show that part and ask again. Keep the correction loop going until "Approved". A correction never silently changes another part; if it forces one (a new keyword needs a new H2), say so and re-show that part too. Never change recipe quantities, times or steps because the editor asked for different wording.
 
 After every approved correction, update `draft.json` before you move on, so the JSON never differs from what the editor approved. Do not wait until the end.
 
@@ -134,7 +130,7 @@ When every part is approved, re-read the JSON once against the approved parts, t
 
 ## Step 7. Validate and write the result file
 
-1. Run `npm run cirg:wp validate projects/<recipe>/draft/draft.json` and fix every error silently. Also check by hand what the validator cannot: the focus keyword placements in `references/keyword-usage.md`, no invented anecdote, quantity, time or source, spelling and units.
+1. Run `npm run cirg:wp validate projects/<recipe>/draft/draft.json` again and fix every error silently; leave its `style` list alone now, the words are approved. Also check by hand what the validator cannot: no invented quantity, time or source, spelling and units.
 2. Ask which file type they want ("Markdown (.md) (Recommended)", "Word/Google-style doc", "PDF"). Build it from `draft.json` (never retype it from the chat) as `output/<recipe>/article-draft.<ext>`; a revision overwrites it: the article, the recipe card, the SEO fields and the Please check list:
    - `.md`: `output/<recipe>/article-draft.md`.
    - Doc: create it with your docs tool or a `.docx` through the `docx` skill if available; otherwise write `.md` and say so.
@@ -165,7 +161,7 @@ Then, in plain words:
 > "{Recipe name} is done. Result file: {path or link}. {WordPress draft: {edit link} (you need to be signed in) / Not sent to WordPress.}
 > What I set: {title, focus keyword, related keywords, meta description, categories, times}."
 
-Then the lists that have items: **Please check** (recipe problems, the story note when generated, guessed cuisine, a keyword that came from a guess, each warning from the result in one plain sentence), **Ideas I added**, **Still missing** (storage, nutrition, any `[SOURCE NEEDED]`). Do not show word or link counts. If a WordPress draft was created, end with:
+Then the lists that have items: **Please check** (recipe problems, guessed cuisine, a related keyword left out, a keyword that came from a guess, each warning from the result in one plain sentence), **Ideas I added**, **Still missing** (storage, nutrition, any `[SOURCE NEEDED]`). Do not show word or link counts. If a WordPress draft was created, end with:
 
 > "Your turn:
 > 1. Each yellow line that starts with [IMAGE: is a photo spot. Add your photo there and delete the yellow line. Or ask your agent to make the images for this recipe: it can add the photos to the draft for you, after showing you a preview.

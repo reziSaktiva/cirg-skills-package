@@ -168,10 +168,11 @@ test('the roundup draft skill writes the article: story first, parts approved li
   const at = (s) => { const i = t.indexOf(s); assert.ok(i >= 0, `missing: ${s}`); return i; };
   assert.match(t, /npm run cirg:references fetch/);
   assert.match(t, /npm run cirg:roundup -- read/);
-  assert.ok(at('your own story') < at('projects/<roundup>/draft/roundup.json'), 'the story is asked for before the article is written');
+  assert.ok(at('## Step 6. Kitchen story') < at('projects/<roundup>/draft/roundup.json'), 'the story is asked for before the article is written');
   assert.ok(at('1. **The recipe list**') < at('2. **Intro'), 'the recipe list is approved first');
-  assert.ok(at('2. **Intro') < at('npm run cirg:roundup -- validate'), 'approval, then validation');
-  assert.ok(at('npm run cirg:roundup -- validate') < at('output/<roundup>/article-draft'), 'validated before the result file is written');
+  assert.ok(at('npm run cirg:roundup -- validate') < at('1. **The recipe list**'), 'reviewed and validated before the editor sees it');
+  assert.ok(at('2. **Intro') < at('Run the `validate` command of Step 6 again'), 'approval, then validation again');
+  assert.ok(at('Run the `validate` command of Step 6 again') < at('output/<roundup>/article-draft'), 'validated before the result file is written');
   assert.match(t, /extra topic sections? only when/i);
   assert.match(t, /makes? no images/i);
   // every file the skill points at exists, its own and the recipe draft's

@@ -63,6 +63,12 @@ function fakeSite(over = {}) {
   return { fetchImpl, calls, writes: () => calls.filter((c) => c.method === 'POST' && !c.rpc), sent: (route) => JSON.parse(calls.find((c) => c.method === 'POST' && c.url === `${API}/${route}`).body) };
 }
 
+// A third entry changes every number the article gives.
+function sayThree(article) {
+  article.title = '3 Easy Salmon Recipes';
+  article.content = article.content.replace('These 2 easy', 'These 3 easy').replace('2 EASY SALMON', '3 EASY SALMON');
+}
+
 async function createDraft(article, { site = fakeSite(), env = 'WP_USER=ed\nWP_APP_PASSWORD="ab cd  ef"\n', files = [] } = {}) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'cirg-'));
   fs.mkdirSync(path.join(cwd, 'reference'));
@@ -90,7 +96,7 @@ async function createDraft(article, { site = fakeSite(), env = 'WP_USER=ed\nWP_A
 
 test('create-draft: a draft List with every entry, then a draft post that embeds it', async () => {
   const article = example();
-  article.title = '3 Easy Salmon Recipes';
+  sayThree(article);
   article.items.push(external());
   const r = await createDraft(article);
   assert.equal(r.code, 0);
@@ -170,7 +176,7 @@ test('create-draft: a recipe ID that is not the link\'s recipe stops before anyt
 test('create-draft: a failure after a photo upload names the photo left in the Media library', async () => {
   for (const over of [{ listFails: true }, { postFails: true }]) {
     const article = example();
-    article.title = '3 Easy Salmon Recipes';
+    sayThree(article);
     article.items.push(external({ image: 'photos/bites.jpg' }));
     await assert.rejects(() => createDraft(article, { site: fakeSite(over), files: ['photos/bites.jpg'] }), /Database is busy[\s\S]*Media library[\s\S]*uploads\/bites\.jpg/);
   }
@@ -184,7 +190,7 @@ test('create-draft: entries the List did not keep are named to the editor', asyn
 
 test('create-draft: the editor\'s photo of another site\'s recipe is uploaded and put on its entry', async () => {
   const article = example();
-  article.title = '3 Easy Salmon Recipes';
+  sayThree(article);
   article.items.push(external({ image: 'projects/easy-salmon-recipes/photos/Bites é.jpg' }));
   const r = await createDraft(article, { files: ['projects/easy-salmon-recipes/photos/Bites é.jpg'] });
   const upload = r.site.calls.find((c) => c.method === 'POST' && c.url.startsWith(`${API}/media`));
@@ -197,14 +203,14 @@ test('create-draft: the editor\'s photo of another site\'s recipe is uploaded an
 
 test('create-draft: a photo that cannot be uploaded is told to the editor, and the draft is still made', async () => {
   const article = example();
-  article.title = '3 Easy Salmon Recipes';
+  sayThree(article);
   article.items.push(external({ image: 'photos/bites.jpg' }));
   const r = await createDraft(article, { site: fakeSite({ uploadFails: true }), files: ['photos/bites.jpg'] });
   assert.equal(r.postId, 777);
   assert.equal(r.site.sent('wprm_list').list.items[2].data.image, 0);
   assert.match(r.warnings.join('\n'), /Salmon Bites[\s\S]*photos\/bites\.jpg[\s\S]*not allowed to upload/);
   const heic = example();
-  heic.title = '3 Easy Salmon Recipes';
+  sayThree(heic);
   heic.items.push(external({ image: 'photos/bites.heic' }));
   const h = await createDraft(heic, { files: ['photos/bites.heic'] });
   assert.match(h.warnings.join('\n'), /photos\/bites\.heic/);

@@ -1,3 +1,5 @@
+import { checkKeyword, checkStory } from '../copy/check.mjs';
+
 export const TOKEN = '[[RECIPE_CARD]]';
 
 const isInt = (n) => Number.isInteger(n) && n >= 0;
@@ -27,14 +29,14 @@ export function checkTerms(d, tagIndex, errors) {
   }
 }
 
-export function checkSeo(d, errors, warnings) {
+export function checkSeo(d, errors) {
   const s = d.seo;
   if (!str(s.focus_keyphrase)) errors.push('seo.focus_keyphrase is required.');
   else if (s.focus_keyphrase !== s.focus_keyphrase.toLowerCase()) errors.push('seo.focus_keyphrase must be lower case.');
   const len = (s.meta_description ?? '').length;
   if (!len) errors.push('seo.meta_description is required.');
   else if (len < 120 || len > 140) errors.push(`seo.meta_description must be 120 to 140 characters (it is ${len}).`);
-  if (str(d.slug) && str(s.focus_keyphrase) && !d.slug.includes(s.focus_keyphrase.replace(/\s+/g, '-'))) warnings.push('The slug does not contain the hyphenated focus keyphrase.');
+  checkKeyword(d, errors);
 }
 
 // Returns {errors, warnings}. Errors block sending; warnings are shown but do not.
@@ -66,7 +68,8 @@ export function validateDraft(d, { linkIndex = null, tagIndex = null } = {}) {
   }
 
   if (!d.seo || typeof d.seo !== 'object') warnings.push('No seo block: the Yoast focus keyphrase and meta description will not be set.');
-  else checkSeo(d, errors, warnings);
+  else checkSeo(d, errors);
+  checkStory(d, { required: false }, errors, warnings);
   return { errors, warnings };
 }
 

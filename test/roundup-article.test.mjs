@@ -13,8 +13,8 @@ const faq = (n) => {
   const q = Array.from({ length: n }, (_, i) => ({ id: `faq-question-179517318700${i}`, question: `Q${i}?`, answer: 'A.', jsonQuestion: `Q${i}?`, jsonAnswer: 'A.', images: [] }));
   return `<!-- wp:yoast/faq-block ${JSON.stringify({ questions: q })} -->\n<div class="schema-faq wp-block-yoast-faq-block"></div>\n<!-- /wp:yoast/faq-block -->`;
 };
-const content = ({ questions = 4, more = true, link = `${S}/seafood-roundup/` } = {}) => [
-  p('Intro.'), h2('WHY YOU’LL LOVE THESE RECIPES'), p('Reasons.'), h2('2 EASY SALMON RECIPES'), '[[RECIPE_LIST]]',
+const content = ({ questions = 4, more = true, link = `${S}/seafood-roundup/`, n = 2 } = {}) => [
+  p('These easy salmon recipes are quick.'), h2('WHY YOU’LL LOVE THESE RECIPES'), p('Reasons.'), h2(`${n} EASY SALMON RECIPES`), '[[RECIPE_LIST]]',
   h2('TIPS'), p('Tips.'), h2('FAQS'), faq(questions),
   ...(more ? [h2('MORE RECIPE COLLECTIONS'), p(`<a href="${link}">Seafood</a>`)] : []), p('Which one will you try?'),
 ].join('\n\n');
@@ -86,8 +86,8 @@ test('validate: the article has the shape of a roundup', async () => {
   assert.match(await errorsOf({ content: good.replace('[[RECIPE_LIST]]', '') }), /\[\[RECIPE_LIST\]\] exactly once/);
   assert.match(await errorsOf({ content: good.replace('WHY YOU’LL LOVE THESE RECIPES', 'ABOUT') }), /Why you.ll love/i);
   assert.match(await errorsOf({ content: good.replace('>TIPS<', '>NOTES<') }), /Tips/);
-  assert.match(await errorsOf({ content: content({ questions: 3 }) }), /4 to 5/);
-  assert.match(await errorsOf({ content: content({ questions: 6 }) }), /4 to 5/);
+  assert.match(await errorsOf({ content: content({ questions: 1 }) }), /2 to 5/);
+  assert.match(await errorsOf({ content: content({ questions: 6 }) }), /2 to 5/);
   assert.match(await errorsOf({ content: content({ more: false }) }), /more roundups/i);
   assert.match(await errorsOf({ content: `${good}\n<img src="x.jpg">` }), /<img>/);
   assert.match(await errorsOf({ content: `${good}\n<!-- wp:paragraph -->` }), /Block comments do not match/);
@@ -122,7 +122,7 @@ test('validate: a photo file must be inside the work folder, and our own recipes
   fs.writeFileSync(outside, 'jpg');
   try {
     for (const image of [outside, `../${path.basename(outside)}`]) {
-      const r = await validate(article({ title: '3 Easy Salmon Recipes', items: [a, b, { ...other, image }] }));
+      const r = await validate(article({ title: '3 Easy Salmon Recipes', content: content({ n: 3 }), items: [a, b, { ...other, image }] }));
       assert.match(r.errors.join('\n'), /items\[2\]\.image[^\n]*work folder/);
     }
   } finally { fs.rmSync(outside); }
@@ -132,7 +132,7 @@ test('validate: a photo file must be inside the work folder, and our own recipes
 test('validate: another site\'s recipe names its source, has no recipe ID, and never outnumbers ours', async () => {
   const [a, b] = article().items;
   const other = { source: 'external', name: 'Salmon Bites', link: 'https://example.com/bites/', credit: 'example.com', summary: 'Small bites. Great for parties.' };
-  assert.deepEqual((await validate(article({ title: '3 Easy Salmon Recipes', items: [a, b, other] }))).errors, []);
+  assert.deepEqual((await validate(article({ title: '3 Easy Salmon Recipes', content: content({ n: 3 }), items: [a, b, other] }))).errors, []);
   assert.match(await errorsOf({ items: [a, { ...other, credit: '' }] }), /items\[1\]\.credit/);
   assert.match(await errorsOf({ items: [a, { ...other, recipeId: 5 }] }), /items\[1\][^\n]*recipeId/);
   assert.match(await errorsOf({ items: [a, { ...other, link: `${S}/miso-salmon-recipe/` }] }), /items\[1\]\.link/);
@@ -142,7 +142,7 @@ test('validate: another site\'s recipe names its source, has no recipe ID, and n
 test('validate: another site\'s recipe takes only a photo file the editor supplied, and our own link is not another site\'s', async () => {
   const [a, b] = article().items;
   const other = { source: 'external', name: 'Salmon Bites', link: 'https://example.com/bites/', credit: 'Example', summary: 'Small bites. Great for parties.' };
-  const with3 = (extra, files) => validate(article({ title: '3 Easy Salmon Recipes', items: [a, b, { ...other, ...extra }] }), files);
+  const with3 = (extra, files) => validate(article({ title: '3 Easy Salmon Recipes', content: content({ n: 3 }), items: [a, b, { ...other, ...extra }] }), files);
   assert.deepEqual((await with3({ image: 'projects/easy-salmon-recipes/photos/bites.jpg' }, ['projects/easy-salmon-recipes/photos/bites.jpg'])).errors, []);
   assert.deepEqual((await with3({ image: '' })).errors, []);
   assert.match((await with3({ image: 'https://example.com/bites.jpg' })).errors.join('\n'), /items\[2\]\.image[^\n]*not a link/);
@@ -151,11 +151,22 @@ test('validate: another site\'s recipe takes only a photo file the editor suppli
   assert.match((await with3({ link: 'https://cookitrealgood.com/miso-salmon-recipe/' })).errors.join('\n'), /items\[2\]\.link/);
 });
 
-test('validate: a story written for the editor is flagged under Please check', async () => {
+test('validate: story_source says where the kitchen story came from', async () => {
   assert.match(await errorsOf({ story_source: undefined }), /story_source/);
-  assert.match(await errorsOf({ story_source: 'written' }), /story[^\n]*Please check/i);
-  assert.deepEqual((await validate(article({ story_source: 'written', please_check: ['The story was written for you.'] }))).errors, []);
+  assert.match(await errorsOf({ story_source: 'written' }), /story_source must be/);
+  for (const story_source of ['editor', 'answers', 'none']) assert.equal(await errorsOf({ story_source }), '');
 });
+
+test('validate: the intro, list heading and meta description give the number of recipes on the list', async () => {
+  const found = await errorsOf({ content: content({ n: 3 }).replace('These easy', 'These four easy') });
+  assert.match(found, /list heading says "3 EASY SALMON RECIPES" but the list has 2/);
+  assert.match(found, /intro says "four easy salmon recipes" but the list has 2/);
+  const seo = { ...article().seo, meta_description: 'Try 8 easy salmon and rice recipes for quick dinners, from crisp air fryer fillets to sticky miso ones, all ready in half an hour.' };
+  assert.match(await errorsOf({ seo }), /meta description says "8 easy salmon and rice recipes"/);
+  const fine = content().replace('are quick.', 'are quick: 20 minute dinners, 5 ingredient sides, and <a href="' + S + '/seafood-roundup/">7 seafood recipes</a> for later.');
+  assert.equal(await errorsOf({ content: fine }), '');
+});
+
 
 test('validate: a file that is not JSON, or no file, is one plain sentence', async () => {
   await assert.rejects(() => validate('{'), /Cannot read roundup\.json as JSON/);

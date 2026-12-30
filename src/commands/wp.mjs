@@ -3,6 +3,8 @@ import path from 'node:path';
 import { createWp } from '../wp/client.mjs';
 import { WP_URL } from '../services.mjs';
 import { validateDraft } from '../wp/validate.mjs';
+import { styleAdvice } from '../copy/check.mjs';
+import { recentTexts } from '../copy/recent.mjs';
 import { createDraft } from '../wp/create.mjs';
 import { readDraft, linkIndex, tagIndex, wpLogin } from './draft-files.mjs';
 import { writeRecord } from '../wp/record.mjs';
@@ -17,7 +19,7 @@ export default async function wp({ args, cwd }) {
   if (!index) warnings.push('reference/links.md not found: internal links were not checked.');
 
   if (sub === 'validate' || errors.length) {
-    console.log(JSON.stringify({ ok: !errors.length, errors, warnings }, null, 2));
+    console.log(JSON.stringify({ ok: !errors.length, errors, warnings, style: styleAdvice(draft, { kind: 'recipe', recent: recentTexts(cwd, file) }) }, null, 2));
     return errors.length ? 1 : 0;
   }
 

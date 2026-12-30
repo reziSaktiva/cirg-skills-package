@@ -1,6 +1,6 @@
 # 0003. Generic skills; references are fetched into a gitignored `reference/` folder
 
-Status: accepted (supersedes the Notion-hosted house style idea)
+Status: accepted (supersedes the Notion-hosted house style idea). Which posts are fetched is changed by ADR 0039
 
 The skills hold only generic procedure (the repo was private because of the brand fonts, see ADR 0013; it is public now). Notion is used only for the keywords table (`NOTION_KEYWORDS_DB`); `cirg-recipe-draft` does not use Notion. The WordPress URL lives in `.env`.
 

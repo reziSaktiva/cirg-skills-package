@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { FRONT_URL } from '../references/fetch.mjs';
 import { str, checkContent, checkTerms, checkSeo } from '../wp/validate.mjs';
+import { checkCounts, checkStory } from '../copy/check.mjs';
 import { siteReader, slugOf, cardIds } from './site.mjs';
 
 export const LIST_TOKEN = '[[RECIPE_LIST]]';
@@ -21,7 +22,7 @@ function checkShape(content, errors) {
   if (!headings(after).some((h) => /^more\b/i.test(h))) errors.push('content needs a "More ..." heading with links to more roundups after [[RECIPE_LIST]].');
   let questions = 0;
   try { questions = JSON.parse(after.match(/<!-- wp:yoast\/faq-block (\{.*\}) -->/)[1]).questions.length; } catch { /* no readable FAQ block */ }
-  if (questions < 4 || questions > 5) errors.push(`content needs a Yoast FAQ block with 4 to 5 questions after [[RECIPE_LIST]] (found ${questions}).`);
+  if (questions < 2 || questions > 5) errors.push(`content needs a Yoast FAQ block with 2 to 5 questions after [[RECIPE_LIST]] (found ${questions}).`);
 }
 
 // Why a photo file the editor supplied cannot be used. Only files inside the work folder are ever uploaded.
@@ -95,7 +96,7 @@ export function validateRoundup(d, { linkIndex = null, tagIndex = null, cwd = nu
   checkTerms(d, tagIndex, errors);
   for (const c of ['Recipes', 'Recipe Roundups']) if (!d.categories?.includes?.(c)) errors.push(`categories must include "${c}".`);
   if (!d.seo || typeof d.seo !== 'object') errors.push('seo is required.');
-  else checkSeo(d, errors, warnings);
+  else checkSeo(d, errors);
 
   checkContent(d.content, LIST_TOKEN, linkIndex, errors);
   if (str(d.content)) checkShape(d.content, errors);
@@ -103,7 +104,8 @@ export function validateRoundup(d, { linkIndex = null, tagIndex = null, cwd = nu
   const count = Number(String(d.title ?? '').match(/^\s*(\d+)\b/)?.[1]);
   if (count && Array.isArray(d.items) && d.items.length && count !== d.items.length) errors.push(`The title says ${count} but the list has ${d.items.length}.`);
 
-  if (!['editor', 'written'].includes(d.story_source)) errors.push('story_source must be "editor" or "written".');
-  if (d.story_source === 'written' && !d.please_check?.some?.((x) => /story/i.test(x))) errors.push('The story was written for the editor: flag the story under Please check (please_check).');
+  checkCounts(d, LIST_TOKEN, errors);
+
+  checkStory(d, { required: true }, errors, warnings);
   return { errors, warnings };
 }

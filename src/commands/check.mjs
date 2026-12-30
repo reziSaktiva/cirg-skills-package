@@ -10,7 +10,8 @@ const REFERENCE_MAX_AGE_DAYS = 7;
 
 export function referencesStatus(cwd, now = Date.now()) {
   const dir = path.join(cwd, 'reference', 'articles');
-  if (!fs.existsSync(dir) || !fs.existsSync(path.join(cwd, 'reference', 'tags.md'))) return 'missing';
+  // No voice folder: fetched by a version before cirg-copywriting.
+  if (!fs.existsSync(dir) || !fs.existsSync(path.join(cwd, 'reference', 'voice')) || !fs.existsSync(path.join(cwd, 'reference', 'tags.md'))) return 'missing';
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md'));
   if (!files.length) return 'missing';
   const newest = Math.max(...files.map((f) => fs.statSync(path.join(dir, f)).mtimeMs));

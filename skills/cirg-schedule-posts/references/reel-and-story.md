@@ -26,7 +26,7 @@ Characters are counted as Buffer counts them (an emoji counts 2, a bold Unicode 
 
 ## Writing each one
 
-Write from the recipe draft and keyword in the brand voice (`skills/cirg-create-recipe-draft/references/recipe-post-template.md`): first person, warm, short sentences, contractions, plain text.
+Write from the recipe draft and keyword in the brand voice (`skills/cirg-copywriting/references/voice.md`, "The sound"): first person, warm, short sentences, contractions, plain text.
 
 - **TikTok**: one or two short lines. Lead with the dish and the one thing that makes it good; end with a nudge to save it. A few hashtags at most (the dish, `#airfryer` style), at the end.
 - **YouTube Short title**: the dish and the payoff in plain words ("Crispy Air Fryer Garlic Bread in 8 Minutes"), with the focus keyword near the front. No `<`, `>`, or clickbait caps.

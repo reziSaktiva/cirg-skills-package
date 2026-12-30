@@ -7,10 +7,11 @@ import { createDraft, yoastArgs } from '../src/wp/create.mjs';
 const good = () => ({
   title: 'Test Recipe',
   slug: 'test-recipe',
-  content: '<!-- wp:paragraph -->\n<p>Hi</p>\n<!-- /wp:paragraph -->\n\n[[RECIPE_CARD]]\n',
+  story_source: 'none',
+  content: '<!-- wp:paragraph -->\n<p>This test recipe is quick.</p>\n<!-- /wp:paragraph -->\n\n[[RECIPE_CARD]]\n',
   categories: ['Recipes'],
   recipe: { name: 'Test Recipe', servings: 2, prep_time: 5, cook_time: 10, ingredients: [{ items: [{ amount: '1', unit: 'cup', name: 'rice' }] }], instructions: [{ steps: ['Cook.'] }] },
-  seo: { focus_keyphrase: 'test recipe', meta_description: 'x'.repeat(130) },
+  seo: { focus_keyphrase: 'test recipe', meta_description: `Test recipe ${'x'.repeat(118)}` },
 });
 
 test('validate: a good draft passes', () => {
@@ -35,7 +36,7 @@ test('validate: catches token, img, brackets, numbers, meta length, keyphrase ca
 test('validate: internal links must be in the index; external links are fine', () => {
   const idx = parseLinkIndex('- https://www.cookitrealgood.com/beef-stir-fry-recipe/ x');
   const d = good();
-  d.content = d.content.replace('<p>Hi</p>', '<p><a href="https://www.cookitrealgood.com/beef-stir-fry-recipe/">a</a> <a href="https://www.cookitrealgood.com/made-up/">b</a> <a href="https://example.com/x">c</a></p>');
+  d.content = d.content.replace('<p>This test recipe is quick.</p>', '<p>Test recipe: <a href="https://www.cookitrealgood.com/beef-stir-fry-recipe/">a</a> <a href="https://www.cookitrealgood.com/made-up/">b</a> <a href="https://example.com/x">c</a></p>');
   assert.deepEqual(validateDraft(d, { linkIndex: idx }).errors, ['Internal link not in the link index: https://www.cookitrealgood.com/made-up/']);
 });
 
@@ -81,7 +82,7 @@ test('create: sets Yoast fields after the draft; a Yoast failure only adds a war
   let s = mk(false);
   let out = await createDraft({ wp: createWp({ url: 'https://w', user: 'u', password: 'p', fetchImpl: s.fetchImpl }), draft: good() });
   assert.equal(out.seo, 'set');
-  assert.deepEqual(s.calls.at(-1).body.params.arguments, { post_id: 7, focus_keyphrase: 'test recipe', meta_description: 'x'.repeat(130) });
+  assert.deepEqual(s.calls.at(-1).body.params.arguments, { post_id: 7, focus_keyphrase: 'test recipe', meta_description: `Test recipe ${'x'.repeat(118)}` });
   s = mk(true);
   out = await createDraft({ wp: createWp({ url: 'https://w', user: 'u', password: 'p', fetchImpl: s.fetchImpl }), draft: good() });
   assert.equal(out.seo, 'failed');
@@ -101,7 +102,7 @@ test('errors: plugin failure, auth failure and missing ability are plain message
 test('yoastArgs returns null when it cannot map the fields', () => {
   assert.equal(yoastArgs({ properties: { foo: {} } }, 1, good().seo), null);
   const real = yoastArgs({ properties: { post_id: {}, meta_description: {}, seo_title: {} } }, 5, good().seo); // the live site: no keyphrase field
-  assert.deepEqual(real.args, { post_id: 5, meta_description: 'x'.repeat(130) });
+  assert.deepEqual(real.args, { post_id: 5, meta_description: `Test recipe ${'x'.repeat(118)}` });
   assert.deepEqual(real.unset, ['focus keyphrase']);
   assert.equal(yoastArgs(null, 1, good().seo), null);
 });

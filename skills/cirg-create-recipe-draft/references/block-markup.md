@@ -139,9 +139,9 @@ it, which is why the ability that creates the draft also creates the recipe.
 ## Order of blocks in a post
 
 1. Summary paragraph (`<em>`), then `wp:more`.
-2. Featured image, then the 3 story paragraphs.
+2. Featured image, then the kitchen story.
 3. H2 sections with paragraphs, lists and step images, in the order of
-   `recipe-post-template.md` § 2.
+   `recipe-post-template.md` § 1.
 4. H2 `FAQs`, then the Yoast FAQ block.
 5. H3 "MORE ... TO TRY" and its list.
 6. "Before you go" paragraph, the reusable block, the recipe card block.

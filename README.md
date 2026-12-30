@@ -121,8 +121,8 @@ node bin/cirg.mjs --help
 ```
 
 Layout: `bin/` entry, `src/` commands, `skills/` installed by `init`, `test/`. Runtime dependencies: `sharp` and `opentype.js` (ADR 0011) and `ffmpeg-static` (ADR 0014; on macOS Homebrew's ffmpeg-full is used instead, ADR 0028); Node 20+. The package bundles the brand fonts (ADR 0013).
-Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-create-roundup-draft, cirg-image-edit, cirg-create-short-videos, cirg-create-full-videos, cirg-schedule-posts, cirg-assistant (read-only questions, installed for everyone), cirg-setup (onboarding).
-`cirg-create-recipe-draft` rules are ported (template, block markup, output format); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.
+Skills: cirg-keyword-research, cirg-create-recipe-draft, cirg-create-roundup-draft, cirg-image-edit, cirg-create-short-videos, cirg-create-full-videos, cirg-schedule-posts, cirg-assistant (read-only questions, installed for everyone), cirg-copywriting (voice, kitchen story and SEO rules the two draft skills use; installed for everyone, not a job; ADR 0039), cirg-setup (onboarding).
+`cirg-create-recipe-draft` rules are ported (template, block markup, output format; voice and SEO are in `cirg-copywriting`); tried end to end once (stir-fry draft saved to WordPress); the Yoast focus keyphrase is not set automatically.
 
 ## Release
 
