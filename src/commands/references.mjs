@@ -13,7 +13,7 @@ export default async function references({ args, flags, cwd }) {
   const base = DEFAULT_BASE;
   try {
     const r = await fetchReferences({ cwd, base, count });
-    console.log(`Saved ${r.articles} articles to reference/articles/, ${r.links} links to reference/links.md and ${r.tags} tags to reference/tags.md.`);
+    console.log(`Saved ${r.articles} articles to reference/articles/, ${r.voice} voice posts to reference/voice/, ${r.links} links to reference/links.md and ${r.tags} tags to reference/tags.md.`);
     return 0;
   } catch (e) {
     console.error(`Could not fetch references: ${e.message}`);

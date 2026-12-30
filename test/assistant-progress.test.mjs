@@ -226,3 +226,30 @@ test('a video step with every output only a draft is not done and next is schedu
   assert.equal(statuses(r.json)[7], 'not started');
   assert.deepEqual([r.json.next.n, r.json.next.skill], [7, 'cirg-schedule-posts']);
 });
+
+const sentRecord = (d, sent) => write(d, `projects/${RECIPE}/draft/wordpress.json`, JSON.stringify({ postId: 101, recipeId: 202, ...(sent && { sent }) }));
+
+test('step 5 is done once the record says images were set, and the detail names the empty spots', async () => {
+  const d = workFolder();
+  write(d, `projects/${RECIPE}/draft/draft.json`, JSON.stringify({}));
+  await allImages(d);
+  sentRecord(d, { at: '2026-12-17T09:00:00Z', empty: ['chopped garlic', 'bread in the basket'] });
+  let r = await progress(d);
+  assert.equal(statuses(r.json)[5], 'done');
+  assert.match(r.json.steps[4].detail, /photo spots still empty: chopped garlic, bread in the basket/);
+  assert.equal(r.json.next.n, 6);
+  sentRecord(d, { at: '2026-12-17T09:00:00Z', empty: [] });
+  r = await progress(d);
+  assert.equal(statuses(r.json)[5], 'done');
+  assert.doesNotMatch(r.json.steps[4].detail, /empty/);
+});
+
+test('a record with nothing sent leaves step 5 by hand, and it does not block the next step', async () => {
+  const d = workFolder();
+  write(d, `projects/${RECIPE}/draft/draft.json`, JSON.stringify({}));
+  await allImages(d);
+  sentRecord(d, null);
+  const r = await progress(d);
+  assert.equal(statuses(r.json)[5], 'by hand');
+  assert.equal(r.json.next.n, 6);
+});

@@ -36,6 +36,7 @@ test('init installs the skill, its script and output notes; the doctor finds the
   const bare = await doctor({ cwd: d, offline: true, env: {} });
   assert.match(format(bare), /Reference articles are missing[\s\S]*cirg:references fetch/);
   fs.mkdirSync(path.join(d, 'reference', 'articles'), { recursive: true });
+  fs.mkdirSync(path.join(d, 'reference', 'voice'));
   fs.writeFileSync(path.join(d, 'reference', 'articles', 'a.md'), '# A');
   fs.writeFileSync(path.join(d, 'reference', 'tags.md'), '- salmon (3)\n');
   const r = await doctor({ cwd: d, offline: true, env: {} });

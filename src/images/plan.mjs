@@ -11,13 +11,17 @@ const SKIP_CATEGORIES = new Set(['recipes', 'uncategorized']);
 export const listImages = (dir) =>
   fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => IMAGE_EXT.test(f)).sort() : [];
 
+/** The recipe's subfolder for step photos (ADR 0038). They are not recipe photos. */
+export const STEPS_FOLDER = 'steps';
+const photoFolders = (dir) => fs.readdirSync(dir, { withFileTypes: true })
+  .filter((e) => e.isDirectory() && e.name.toLowerCase() !== STEPS_FOLDER && listImages(path.join(dir, e.name)).length)
+  .map((e) => e.name)
+  .sort();
+
 /** One recipe if the folder holds photos; otherwise one per subfolder that does. */
 export function findRecipeFolders(dir) {
   if (listImages(dir).length) return [dir];
-  return fs.readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && listImages(path.join(dir, e.name)).length)
-    .map((e) => path.join(dir, e.name))
-    .sort();
+  return photoFolders(dir).map((name) => path.join(dir, name));
 }
 
 export { slugify };
@@ -77,10 +81,7 @@ export function validatePlan(plan, only = null) {
 /** Subfolders with photos that are ignored because the folder also holds photos itself. */
 export function strayFolders(dir) {
   if (!listImages(dir).length) return [];
-  return fs.readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && listImages(path.join(dir, e.name)).length)
-    .map((e) => e.name)
-    .sort();
+  return photoFolders(dir);
 }
 
 /**

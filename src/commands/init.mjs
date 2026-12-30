@@ -225,6 +225,7 @@ Put the raw material for each recipe in its own folder here, named after the foc
 \`\`\`
 footage/air-fryer-garlic-bread/
   photo-1.jpg, photo-2.jpg ...   the photos for the images
+  steps/                         your photos of the cooking steps, for the article (optional)
   side/                          clips from the side camera
   top/                           clips from the top camera
   voiceover.m4a                  the recorded voice-over for the story (optional)

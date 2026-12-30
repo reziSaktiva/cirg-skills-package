@@ -9,6 +9,7 @@ You write one file, `projects/<recipe>/draft/draft.json` (`<recipe>` is the focu
   "content": "<!-- wp:paragraph -->...[[RECIPE_CARD]]",
   "categories": ["Recipes", "Dinner"],
   "tags": [],
+  "story_source": "answers",
   "recipe": {
     "name": "Beef Stir-Fry",
     "summary": "same text as the meta description",
@@ -34,12 +35,13 @@ You write one file, `projects/<recipe>/draft/draft.json` (`<recipe>` is the focu
 | --- | --- |
 | title | the recipe name with hyphens turned into spaces (same words as the keyphrase), at most one qualifier ("Easy", "Homemade") |
 | slug | keyphrase, hyphenated |
-| categories | `Recipes` plus sub-categories, by exact names (template section 4) |
+| categories | `Recipes` plus sub-categories, by exact names (`cirg-copywriting`, `seo.md`) |
 | tags | 0 to 5 names from `reference/tags.md`, exactly as listed; otherwise `[]` |
+| story_source | where the kitchen story came from: `editor` (their finished text), `answers` (their answers or notes) or `none` |
 | seo.focus_keyphrase | lower case recipe name |
-| seo.meta_description | 120 to 140 characters, starts with an action verb, includes the total time and 3 or 4 key ingredients |
+| seo.meta_description | 120 to 140 characters, as in `seo.md` |
 | SEO title | not sent; the site default `{title} - Cook it Real Good` is used |
-| Featured image alt | the keyphrase (in the `[IMAGE: ...]` placeholder) |
+| Photo alt text | what the photo shows (in the `[IMAGE: ...]` placeholder) |
 | recipe.summary | same as the meta description |
 | recipe.servings / servings_unit | number and unit ("4" and "servings", "12" and "eggs") |
 | recipe.prep_time, cook_time, total_time | whole minutes; total = prep + cook, rests included if counted |

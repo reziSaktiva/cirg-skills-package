@@ -25,14 +25,14 @@ The recipe workflow has eight steps. Each shows as `done`, `not started`, `by ha
 | 2 | The final recipe, cooked and tested | `by hand` | the team, on purpose |
 | 3 | The article draft | `done` or `not started` | `cirg-create-recipe-draft` |
 | 4 | Edit the images | `done` or `not started` | `cirg-image-edit` |
-| 5 | Put the images into the draft | `by hand` | by hand for now |
+| 5 | Put the images into the draft | `done` once `cirg-image-edit` has set images, otherwise `by hand` | `cirg-image-edit`, or by hand |
 | 6 | Post the images | `done` or `not started` | `cirg-schedule-posts` |
 | 7 | Short video, then post it | `done` or `not started` | `cirg-create-short-videos`, `cirg-schedule-posts` |
 | 8 | Full video, then post it | `done` or `not started` | `cirg-create-full-videos`, `cirg-schedule-posts` |
 
 A posting step is `done` only when every output of the step is scheduled or sent; a draft waiting in Buffer is not posted, and the step's detail says how many are posted (for example "1 of 2 posted") and which ones wait as a draft, so say that and offer `cirg-schedule-posts`.
 
-Steps 2 and 5 are done by hand on purpose: never say a skill is missing for them, and never guess step 1.
+Step 2 is done by hand on purpose: never say a skill is missing for it, and never guess step 1. Step 5 `by hand` blocks nothing, because the editor may have added the images on WordPress; say `cirg-image-edit` can add them. When step 5 is `done`, name any photo spots its detail lists as still empty.
 
 1. Run `npm run cirg:assistant -- progress <recipe>`. The recipe is its folder name (the focus keyword, like `air-fryer-garlic-bread`). It reads the work folder (logs, `output/<recipe>/`, the post records, the draft files) and checks the site for the live article. It writes nothing.
 2. Show the eight steps in a short list with each status, and say what the post records show was posted and where (so nothing is posted twice). Then give the next step, name the skill that does it, and ask whether to go ahead. The next step comes from the command; do not work it out yourself.

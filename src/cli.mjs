@@ -12,13 +12,16 @@ Usage:
   cirg skills [choose <jobs>]             List the job skills, or save the editor's jobs (keywords, recipe, roundup, images, videos, full-videos, all) in cirg.json
                                           Is the project ready to use? One verdict per skill, with the fix
   cirg check <skill> [--offline]          Report missing or invalid credentials (JSON)
-  cirg references fetch [--count N]       Save latest articles and link index to reference/
+  cirg references fetch [--count N]       Save latest articles, voice posts and link index to reference/
   cirg keywords check|estimate|run|related|related-save|related-notion|save|notion|lookup  Rank keywords from Ahrefs MCP results, keep them, optionally add to Notion
   cirg mcp install | ahrefs-header        Add the Ahrefs MCP (and the Notion MCP for Claude Code, Cursor, Codex) to each agent's MCP file; the Ahrefs key stays in .env
   cirg notion table <link>                Save which Notion table holds the keywords (for the Notion MCP sign-in)
   cirg mcp env [--remove]                 Set AHREFS_MCP_KEY from .env for agents that cannot read .env (Cursor, Codex, Gemini CLI, OpenCode)
   cirg images plan <folder> | apply [plan] [--only=roles]
                                           Make the 8 branded images from recipe photos
+  cirg images preview <recipe> [--post=<id>]
+                                          Show the recipe's WordPress draft with its finished images, as a page on this computer (reads the site, sends nothing)
+  cirg images send <recipe>               Add the images of the last preview to the WordPress draft (only after the editor's yes)
   cirg video plan <folder> | frames [plan] [--rendered] | apply [plan] [--only=reel,story]
                                           Cut raw side and top clips into a reel and a story
   cirg posts plan <recipe> [--outputs=..] [--versions=..] [--found=<file>] [--captions=<file>] [--again=<target>]

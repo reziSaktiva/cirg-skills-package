@@ -1,6 +1,6 @@
 <!-- Example of the final recipe the editor sends (input). The published post made from
 it is /beef-stir-fry-recipe/. It has no prep or cook time and no test notes, which is
-normal: the skill asks for the times and writes the story as the site's narrator. -->
+normal: the skill asks for the times and the kitchen story. -->
 
 # **Beef Stir-Fry (3 Servings)**
 

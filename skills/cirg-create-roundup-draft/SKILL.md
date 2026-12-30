@@ -7,7 +7,7 @@ description: Draft a Cook It Real Good recipe roundup, a post collecting several
 
 The user is a content editor, not a developer: plain English, no raw JSON, command output or tool names unless asked; explain any problem in one sentence with what to do. A **recipe roundup** collects several recipes around one theme. A guide or buying article ("Best Air Fryers") is not a roundup: say so and stop.
 
-The flow: **inputs, then existing roundups, then the recipe list, then the story, then the article approved part by part, then the result file, then a WordPress draft only on a yes, then the log.**
+The flow: **inputs, then existing roundups, then the recipe list, then the kitchen story, then the article written, reviewed and approved part by part, then the result file, then a WordPress draft only on a yes, then the log.**
 
 ## Files
 
@@ -17,10 +17,11 @@ Read before Step 6; never work from memory of other food blogs.
 | --- | --- |
 | `references/roundup-article.md` | The article's shape, the `roundup.json` fields and the result file's layout. |
 | `../cirg-create-recipe-draft/references/occasion.md` | Finding and confirming the occasion and what it changes. Read it before Step 3. |
-| `../cirg-create-recipe-draft/references/recipe-post-template.md` | Voice (section 1), SEO fields and linking rules (section 4), guardrails (section 5). |
-| `../cirg-create-recipe-draft/references/keyword-usage.md` | Where the focus and related keywords go (skip the recipe card lines). |
+| `../cirg-copywriting/SKILL.md` | The voice, the kitchen story, the SEO rules and the review before the editor sees the draft. It runs inside Steps 6 to 8; read it and its two references (skip the recipe card lines). |
+| `../cirg-create-recipe-draft/references/recipe-post-template.md` | Domain facts (section 2) and guardrails (section 3). |
 | `../cirg-create-recipe-draft/references/block-markup.md` | Exact WordPress block patterns. |
-| `reference/articles/` (working folder) | The latest published posts: current voice. Copy the pattern, never the sentences. |
+| `reference/articles/` (working folder) | The newest recipe posts and roundups: current layout. Copy the pattern, never the sentences. |
+| `reference/voice/` (working folder) | Five posts that show the house voice. |
 | `reference/links.md`, `reference/tags.md` (working folder) | The only allowed sources of internal links and tags. |
 
 If a file is missing, say so and stop.
@@ -48,7 +49,7 @@ All of theme, focus keyword and at least one related keyword must be known befor
 
 ## Occasion
 
-With the inputs known, find and confirm the occasion as in `occasion.md`. The theme still decides which recipes belong: the occasion only shapes which of them you propose first, the story, intro, meta description and internal links. Never pad the list for an occasion.
+With the inputs known, find and confirm the occasion as in `occasion.md`. The theme still decides which recipes belong: the occasion only shapes which of them you propose first, the kitchen story, intro, meta description and internal links. Never pad the list for an occasion.
 
 ## Step 3. Search the site
 
@@ -99,12 +100,9 @@ Write `output/<roundup>/recipe-list.md`, overwriting it on a later revision:
 
 Then go on to the article. A later change to the list (Step 8) updates this file too.
 
-## Step 6. Story, then write
+## Step 6. Kitchen story, then write
 
-Ask: "Do you have your own story for this roundup (why this theme, what your kitchen does with it)?" Options:
-
-- **I'll write it:** say "Paste your story here." and wait. Build the story only from it.
-- **Write it for me:** a few sentences, shorter than a recipe post's story, in the site's voice, from the theme and the recipes only. Invent no facts: no events about family or health, no counts, no "I tested this". Set `story_source` to `written` and flag it under Please check.
+Ask for it as in `../cirg-copywriting/references/voice.md`, "Asking", and set `story_source`.
 
 Then read every entry, one link per command: `npm run cirg:roundup -- read <link>`. For our recipe it gives the post's `text`, the `recipes` with their `recipeId`, and photo (`image`).
 
@@ -112,17 +110,19 @@ Then read every entry, one link per command: `npm run cirg:roundup -- read <link
 - **Another site's recipe:** the same summary in our own words from its page, and name the source (`credit`); copy no text and no photo. Ask once per entry: "Do you have a photo of it that the team may use?" ("No photo (Recommended)" / "Yes, here is the file"). Only a file they supply goes in: copy it to `footage/<roundup>/` and put that path in `image`.
 - **Our photos:** each of our entries uses the recipe's existing photo, with a marked spot for the editor's own. The skill makes no images.
 - **Shape:** as in `references/roundup-article.md`. Extra topic sections only when the editor asks.
-- **SEO, categories, tags, internal links:** the recipe draft's rules (the template's sections 4 and 5, and `keyword-usage.md`). Internal links count the entries; the editor's recommended links come first. External links only ones the editor gave or you read, at most 2 besides the listed recipes.
+- **SEO, categories, tags, internal links:** `../cirg-copywriting/references/seo.md` and the template's guardrails. Internal links count the entries; the editor's recommended links come first. The listed recipes are not external links.
 - **Facts:** health, history and food-safety claims need a named source you read; otherwise leave them out.
 
 Save it all to `projects/<roundup>/draft/roundup.json`. That JSON is the single source of truth: the approval, the result file and later the website draft are made from it, and the editor never sees it or any block markup. It keeps each recipe's `recipeId`.
+
+Then review it as in `../cirg-copywriting/SKILL.md`, section 3. Its `validate` command is `npm run cirg:roundup -- validate projects/<roundup>/draft/roundup.json`, which also reads the site to check each recipe ID; if it cannot read the site, run it again.
 
 ## Step 7. Approval, part by part
 
 One part per message, each with "Is this part okay?" ("Approved" / "Change something"):
 
 1. **The recipe list**: the numbered entries with name, link, summary and photo; another site's also with its source.
-2. **Intro, story and "Why you'll love these"**: say whether the story is the editor's or written for them.
+2. **Intro, story and "Why you'll love these"**: say what the kitchen story was made from: their own text (with the small fixes you made), their answers, or no story from them, so it has no people or events. Name each opinion in it that is yours, so they can change what they don't share.
 3. **Tips** and any extra section the editor asked for.
 4. **FAQ.**
 5. **More roundups and closing.**
@@ -131,11 +131,11 @@ One part per message, each with "Is this part okay?" ("Approved" / "Change somet
 
 ## Step 8. Corrections
 
-On "Change something", wait for the correction in the editor's own words, apply only that, update `roundup.json`, re-show the part and ask again, until "Approved". When a correction forces another part to change (an added or removed recipe changes the title's number), say so and re-show that part too. Never change a recipe's facts to suit new wording.
+On "Change something", wait for the correction in the editor's own words, apply only that, update `roundup.json`, re-show the part and ask again, until "Approved". The rest stays as approved (`../cirg-copywriting/SKILL.md`, "After the editor has seen it"). When a correction forces another part to change (an added or removed recipe changes the number in the title, intro, list heading and meta description), say so and re-show that part too. Never change a recipe's facts to suit new wording.
 
 ## Step 9. Validate, then write the result file
 
-1. Run `npm run cirg:roundup -- validate projects/<roundup>/draft/roundup.json`. It also reads the site to check each recipe ID; if it cannot read the site, run it again. Fix every error silently; if a fix changes words the editor approved, re-show that part. Also check by hand: the keyword placements, and no invented fact, quantity or source.
+1. Run the `validate` command of Step 6 again. Fix every error silently; if a fix changes words the editor approved, re-show that part. Leave its `style` list alone now, the words are approved. Also check by hand: no invented fact, quantity or source.
 2. Ask the file type ("Markdown (.md) (Recommended)", "Word/Google-style doc", "PDF"). Build `output/<roundup>/article-draft.<ext>` from the JSON, as laid out in `references/roundup-article.md`; a revision overwrites it. A doc uses your docs tool or the `docx` skill, a PDF the `pdf` skill; with neither, write `.md` and say so.
 3. Give the editor the file path or link.
 

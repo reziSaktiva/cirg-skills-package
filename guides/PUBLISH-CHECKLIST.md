@@ -9,6 +9,8 @@ The agent saves a draft. Nothing is live until you press **Publish**. Work throu
 - [ ] No claims about health or weight loss.
 
 ## 2. Photos
+If the agent set the images in the article, check them here: only the spots it left empty still have a yellow line. Otherwise ask it to "set the images in the article", or add them yourself.
+
 - [ ] Each yellow `[IMAGE: ...]` line is replaced with your photo, and the yellow line is deleted.
 - [ ] Every photo has alt text that describes what is in it.
 - [ ] The featured image is set.
