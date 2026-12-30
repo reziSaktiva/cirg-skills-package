@@ -16,4 +16,4 @@ Drafts sounded alike: 9 of 15 recent recipe posts told the same story (first try
 - Two skills, copywriting and SEO: two late rewrites can undo each other, and "SEO" reads like keyword research.
 - Keeping "Write it for me" with a note to the editor: readers would still be told things that did not happen.
 
-Published posts and video scripts are out of scope here; short-video scripts are planned next. The research is in `research_notes/Copywriting and SEO skills/`.
+Published posts and video scripts are out of scope here. We tried short-video scripts in this voice on 2026-12-30, and the owner chose the old ones in 6 of 6 pairs: with 30 seconds, a clear opening, short even steps and a simple ending beat jokes and clever hooks. Their wording stays in `cirg-create-short-videos`. The research is in `research_notes/Copywriting and SEO skills/`.
